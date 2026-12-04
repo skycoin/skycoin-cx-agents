@@ -4,6 +4,8 @@
 //
 //	deskrunner [cx flags] FOLDER ++host-client-command=backendstore ++model-backend-url=URL ...
 //
+// FOLDER cx-agent runs the cx-agent sources built into deskrunner.
+//
 // An osproc.Run whose words start with the ++host-client-command of the
 // arguments (backendstore when it has none) is answered as backendstore
 // answers post, head and listdir. Any other command fails to start. A post
@@ -45,7 +47,7 @@ const proxyDialTimeout = 20 * time.Second
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: deskrunner [cx flags] FOLDER ++name=value ...")
+		fmt.Fprintln(os.Stderr, "usage: deskrunner [cx flags] FOLDER ++name=value ..., FOLDER cx-agent is built in")
 		os.Exit(2)
 	}
 	os.Exit(programRun(os.Args[1:], os.Stdout, os.Stderr, httpClientMake(os.Getenv)))
@@ -55,6 +57,11 @@ func main() {
 // The files are the host's, the working directory unless --sandbox names
 // another, as cx.wasm would otherwise run on an empty ram disk.
 func programRun(arguments []string, stdout, stderr io.Writer, client *http.Client) (code int) {
+	arguments, err := builtInAgentArguments(arguments)
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, "deskrunner: writing the built in cx-agent:", err)
+		return 2
+	}
 	clientWords, closed := api.RunClientCommandWords(hostClientCommandOf(arguments))
 	if !closed || len(clientWords) == 0 {
 		_, _ = fmt.Fprintln(stderr, "deskrunner: the ++host-client-command has no words")
