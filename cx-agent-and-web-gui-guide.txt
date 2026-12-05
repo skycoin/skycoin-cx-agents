@@ -393,7 +393,7 @@ the other three agents.
 Start the stub model in one terminal, as in section 8. Then, in the
 skycoin-cx-agents folder, start the chat:
 
-    sh cxtui-cx.tools/run.sh cx-agent
+    sh t0-cxtui-cx.tools/run.sh cx-agent
 
 Type a message and press Enter. It shows each model round and tool call,
 then the answer:
@@ -426,11 +426,11 @@ model at all.
 
 Record:
 
-    sh cxtui-cx.tools/run.sh cx-agent ++host-calls=record ++recording-file=my-session.tape
+    sh t0-cxtui-cx.tools/run.sh cx-agent ++host-calls=record ++recording-file=my-session.tape
 
 Play it back. Type the same messages in the same order:
 
-    sh cxtui-cx.tools/run.sh cx-agent ++host-calls=replay ++recording-file=my-session.tape
+    sh t0-cxtui-cx.tools/run.sh cx-agent ++host-calls=replay ++recording-file=my-session.tape
 
 The tape is saved in build/cxtui/cx-agent. Type exactly the same
 messages as when you recorded. The stub does not have to be running.

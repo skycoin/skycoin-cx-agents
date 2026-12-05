@@ -45,7 +45,7 @@ test-wasm: cx-wasm ## Run every agent test on cx.wasm under Node, and the desk c
 	GOOS=js GOARCH=wasm go test -exec="$$(go env GOROOT)/lib/wasm/go_js_wasm_exec" ./t1-cx-tools-deskrunner
 
 test-tui: ## Replay each agent through cx-tui and compare the output
-	sh cxtui-cx.tools/run-tests.sh
+	sh t0-cxtui-cx.tools/run-tests.sh
 
 replay: ## Replay the scripted stub runs of the coding benchmark only
 	TESTS=codingbench/ sh microagents-cx.tools/run-tests.sh

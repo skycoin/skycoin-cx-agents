@@ -1,0 +1,42 @@
+The files of t0-cxtui-cx in import order, each with what it holds. A file
+is named N<system><file>-<system>-<object>-<what>.cx: the system is the
+common prefix of its files and has its own hundred, numbered in import
+order, and the last words name the operation or content of the file. A file
+named for its object alone holds the type of that name. Each file declares
+one type at most.
+
+The agent folders t0-cxtui-cx.cx-agent, .femtoclaw, .mimiclaw and .zclaw hold
+the files that differ by agent, numbered in the same sequence: systems 12 to
+15 and the main of the agent, which replaces the main of its port. compose.sh
+puts the port, this folder and the agent folder in one folder to run.
+
+N00101-tui-terminal-escape-text.cx  This file holds the type TuiTerminalEscapeText, an ANSI escape sequence the TUI writes.
+N00102-tui-terminal-escape-sequences.cx  This file holds the variables of the escape sequences: clear the screen, dim, bold, three colors and the reset.
+N00201-tui-terminal-input-line-text.cx  This file holds the type TuiTerminalInputLineText, one line typed on the terminal.
+N00202-tui-terminal-input-line-read.cx  This file holds the function tuiTerminalInputLineRead, which reads one line with the terminal library.
+N00301-tui-prompt-text.cx  This file holds the type TuiPromptText, the prompt written before a line is typed.
+N00302-tui-prompt-wording.cx  This file holds the variables TuiPromptUserRequest and TuiPromptProgramSourceLine.
+N00303-tui-prompt-print.cx  This file holds the function tuiPromptPrint, which writes a prompt without a new line.
+N00401-tui-line-print.cx  This file holds the function tuiLinePrint, which writes text in a style and resets it.
+N00501-tui-agent-name.cx  This file holds the type TuiAgentName, the name of the agent the TUI chats with.
+N00601-tui-state.cx  This file holds the type TuiState, the state of the TUI between lines.
+N00602-tui-state-global.cx  This file holds the variable gTuiState.
+N00701-tui-help-print.cx  This file holds the function tuiHelpPrint, which lists what the TUI takes.
+N00801-tui-buffer-text-convert.cx  This file holds the function tuiBufferTextConvert, the first bytes of a buffer as text.
+N00901-tui-program-path-text.cx  This file holds the type TuiProgramPathText, the sandbox path of a CX program the TUI runs.
+N00902-tui-program-source-text.cx  This file holds the type TuiProgramSourceText, the source of a CX program the TUI runs.
+N00903-tui-program-source-run.cx  This file holds the function tuiProgramSourceRun, which compiles source with the compiler library and runs it.
+N00904-tui-program-file-run.cx  This file holds the function tuiProgramFileRun, which runs the CX program in a sandbox file.
+N00905-tui-program-examples-list.cx  This file holds the function tuiProgramExamplesList, which lists the files ending in .cx.txt.
+N00906-tui-program-typed-run.cx  This file holds the function tuiProgramTypedRun, which reads a typed program up to a line with a single . and runs it.
+N01001-tui-command-codes.cx  This file holds the constants of TuiCommandCode, what a typed line asks the TUI for.
+N01002-tui-command-resolve.cx  This file holds the function tuiCommandResolve, the code of a typed line.
+N01101-tui-session-run.cx  This file holds the function tuiSessionRun, the TUI loop until /quit or the end of the input.
+
+In each agent folder:
+N01201-tui-text-join.cx  The function textJoin.
+N01202-tui-text-lines-split.cx  The function textLinesSplit.
+N01301-tui-model-round-show.cx  The function tuiModelRoundShow, which shows a model reply and its tool calls.
+N01401-tui-agent-turn-run.cx  The function tuiAgentTurnRun, one turn of the agent.
+N01501-tui-agent-user-request-queue-end.cx  The function tuiAgentUserRequestQueueEnd.
+N01502-tui-agent-user-request-order-empty-append.cx  The functions tuiAgentUserRequestOrderEmpty and tuiAgentUserRequestOrderAppend, in t0-cxtui-cx.cx-agent only.

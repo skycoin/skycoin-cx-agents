@@ -1,13 +1,13 @@
 package main
 
-// The main of the cx-tui build of femtoclaw. Its execute stage is the TUI
+// The main of the cx-tui build of zclaw. Its execute stage is the TUI
 // session, which reads each message from the terminal and runs the tick
-// systems for it, see tui-agent-turn-run.cx.
+// systems for it, see N01401-tui-agent-turn-run.cx.
 func main() { global gAgentState
 	var state *AgentState = &gAgentState
 	agentRunStageInit(state)
 	agentRunStageSetup(state)
 	agentRunStageLoad(state)
-	tuiSessionRun(TuiAgentName{TuiAgentNameStr: "femtoclaw"})
+	tuiSessionRun(TuiAgentName{TuiAgentNameStr: "zclaw"})
 	agentRunStageFinish(state)
 }

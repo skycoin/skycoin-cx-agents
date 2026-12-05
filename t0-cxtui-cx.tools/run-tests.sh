@@ -3,7 +3,7 @@
 # micro agent. The TUI replays the agent's replay-determinism tape, typed
 # one line per recorded message on its terminal input, then runs the
 # squares example with /run. Its output must equal
-# cxtui-cx.test/AGENT-replay.expected-output.txt. UPDATE=1 rewrites those.
+# t0-cxtui-cx.test/AGENT-replay.expected-output.txt. UPDATE=1 rewrites those.
 # cx is $CX, else built from SKYCOIN_CX_DIR, else the version go.mod pins.
 set -u
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -41,11 +41,11 @@ failed=0
 for agent in femtoclaw mimiclaw zclaw cx-agent; do
 	run=$work/$agent
 	rm -rf "$run"
-	sh "$root/cxtui-cx.tools/compose.sh" "$agent" "$run" || exit 1
-	cp "$(sh "$root/cxtui-cx.tools/port-folder.sh" "$agent").test/replay-determinism.tape.txt" "$run/tape.txt"
+	sh "$root/t0-cxtui-cx.tools/compose.sh" "$agent" "$run" || exit 1
+	cp "$(sh "$root/t0-cxtui-cx.tools/port-folder.sh" "$agent").test/replay-determinism.tape.txt" "$run/tape.txt"
 	awk -F'\t' '$1 == "inbound" { print $NF }' "$run/tape.txt" > "$run/typed.txt"
 	echo "/run squares.cx.txt" >> "$run/typed.txt"
-	expected=$root/cxtui-cx.test/$agent-replay.expected-output.txt
+	expected=$root/t0-cxtui-cx.test/$agent-replay.expected-output.txt
 	(cd "$run" && "$cx" --enable=file,net,osproc,compiler,cxir . ++host-calls=replay ++recording-file=tape.txt < typed.txt > out.txt 2> err.txt)
 	code=$?
 	if [ "${UPDATE:-}" = 1 ] && [ $code -eq 0 ]; then

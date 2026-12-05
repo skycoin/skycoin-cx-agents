@@ -30,7 +30,7 @@ iterations=${ITERATIONS:-10}
 executor=${EXECUTOR:-old}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-port=$(sh "$root/cxtui-cx.tools/port-folder.sh" "$agent")
+port=$(sh "$root/t0-cxtui-cx.tools/port-folder.sh" "$agent")
 cp "$port.test/$test.tape.txt" "$work/tape.txt"
 program=$work/program
 mkdir "$program"

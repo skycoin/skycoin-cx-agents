@@ -24,7 +24,7 @@ func TestGeneratedFilesCurrent(t *testing.T) {
 // calls, so the generator writes only the operations the agent uses.
 func TestGeneratedOperationsCalled(t *testing.T) {
 	var sources strings.Builder
-	for _, pattern := range []string{"../t0-cx-agent-cx/*.cx", "../cxtui-cx.cx-agent/*.cx"} {
+	for _, pattern := range []string{"../t0-cx-agent-cx/*.cx", "../t0-cxtui-cx.cx-agent/*.cx"} {
 		paths, err := filepath.Glob(pattern)
 		if err != nil {
 			t.Fatal(err)

@@ -67,7 +67,7 @@ modelstub-go/            the deterministic stub model of backendstore stub (Go)
 t0-cx-agent-cx/ t0-cx-agent-cx.test/ t0-cx-tools-cxagent/
 cxprogramhost-go/        runs a cx program in the calling process and answers its run client calls, for deskrunner and the skywire visor (Go)
 t1-cx-tools-deskrunner/  runs cx-agent in one js/wasm process, for the skywire wasm visor desk (Go)
-cxtui-cx/ cxtui-cx.*/    the terminal UI that drives an agent
+t0-cxtui-cx/ t0-cxtui-cx.*/    the terminal UI that drives an agent
 modelbackend-go/         provider forwarding, translations, store key and prices (Go)
 agentserver-go/          the agent server: HTTP API, runs, keys, sandboxes, history, for the command and the skywire visor (Go)
 agent-server-main-go/    the agent-server command
@@ -106,7 +106,7 @@ with `++code-tools-enabled`.
 ```
 cx --enable=file,net,osproc t0-cx-agent-cx ++task="Write /spiffs/hello.cx" ++model-backend-url=http://127.0.0.1:18080 ++host-client-command=build/microagents/backendstore
 codingbench -mode record -scripted -run NAME -agents cx-agent ...
-sh cxtui-cx.tools/run.sh cx-agent
+sh t0-cxtui-cx.tools/run.sh cx-agent
 ```
 
 One `AgentState` holds all of the agent's state in RAM; no state lives
