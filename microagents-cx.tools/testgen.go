@@ -126,8 +126,8 @@ func generate(dir, agent, testsDir string) ([]string, error) {
 			}
 		}
 	}
-	for _, testName := range t.order {
-		if err := write("chain-"+testName, t.chains[testName]); err != nil {
+	for _, chainName := range t.order {
+		if err := write("chain-"+chainName, t.chains[chainName]); err != nil {
 			return nil, err
 		}
 	}
