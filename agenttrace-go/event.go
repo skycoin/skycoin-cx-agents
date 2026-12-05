@@ -134,6 +134,8 @@ type Event struct {
 	State string `json:"state,omitempty"`
 }
 
+//go:generate go run ../jsoncodec-gen-main-go -out jsoncodec_generated.go
+
 // EventsWrite writes events as NDJSON, one line each.
 func EventsWrite(w io.Writer, events []Event) error {
 	encoder := json.NewEncoder(w)

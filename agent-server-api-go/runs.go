@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/skycoin/skycoin-cx-agents/jsoncodec-go"
 )
 
 // Run states. A run is one conversation of one agent in one sandbox, a
@@ -258,7 +260,10 @@ var RunClientRoutes = []Route{RouteRunClientPost, RouteRunClientTool, RouteRunCl
 
 func (c *Client) RunStart(in RunStart) (Run, error) {
 	var out Run
-	return out, c.call(RouteRunStart, nil, nil, in, &out)
+	if err := c.call(RouteRunStart, nil, nil, in, &out); err != nil {
+		return out, err
+	}
+	return out, nil
 }
 
 func (c *Client) RunList(filter RunListFilter) ([]RunSummary, error) {
@@ -272,37 +277,58 @@ func (c *Client) RunList(filter RunListFilter) ([]RunSummary, error) {
 		query.Set("limit", strconv.Itoa(filter.Limit))
 	}
 	var out []RunSummary
-	return out, c.call(RouteRunList, nil, query, nil, &out)
+	if err := c.call(RouteRunList, nil, query, nil, listRead(&out)); err != nil {
+		return out, err
+	}
+	return out, nil
 }
 
 func (c *Client) RunShow(run string) (Run, error) {
 	var out Run
-	return out, c.call(RouteRunShow, []string{run}, nil, nil, &out)
+	if err := c.call(RouteRunShow, []string{run}, nil, nil, &out); err != nil {
+		return out, err
+	}
+	return out, nil
 }
 
 func (c *Client) RunDelete(run string) (Deleted, error) {
 	var out Deleted
-	return out, c.call(RouteRunDelete, []string{run}, nil, nil, &out)
+	if err := c.call(RouteRunDelete, []string{run}, nil, nil, &out); err != nil {
+		return out, err
+	}
+	return out, nil
 }
 
 func (c *Client) RunSend(run, message string, images ...string) (RunSent, error) {
 	var out RunSent
-	return out, c.call(RouteRunSend, []string{run}, nil, RunSend{Message: message, Images: images}, &out)
+	if err := c.call(RouteRunSend, []string{run}, nil, RunSend{Message: message, Images: images}, &out); err != nil {
+		return out, err
+	}
+	return out, nil
 }
 
 func (c *Client) RunPause(run string) (Run, error) {
 	var out Run
-	return out, c.call(RouteRunPause, []string{run}, nil, struct{}{}, &out)
+	if err := c.call(RouteRunPause, []string{run}, nil, emptyObject{}, &out); err != nil {
+		return out, err
+	}
+	return out, nil
 }
 
 func (c *Client) RunResume(run string, in RunResume) (Run, error) {
 	var out Run
-	return out, c.call(RouteRunResume, []string{run}, nil, in, &out)
+	if err := c.call(RouteRunResume, []string{run}, nil, in, &out); err != nil {
+		return out, err
+	}
+	return out, nil
 }
 
 func (c *Client) RunStop(run string, force bool) (Run, error) {
 	var out Run
-	return out, c.call(RouteRunStop, []string{run}, nil, RunStop{Force: force}, &out)
+	if err := c.call(RouteRunStop, []string{run}, nil, RunStop{Force: force}, &out); err != nil {
+		return out, err
+	}
+	return out, nil
 }
 
 // RunClientCall is a run client request: the body in, the bytes out.
@@ -339,7 +365,10 @@ var (
 
 func (c *Client) CacheShow() (Cache, error) {
 	var out Cache
-	return out, c.call(RouteCacheShow, nil, nil, nil, &out)
+	if err := c.call(RouteCacheShow, nil, nil, nil, &out); err != nil {
+		return out, err
+	}
+	return out, nil
 }
 
 // CacheClear removes the entries older than olderDays (all when 0) of
@@ -353,7 +382,10 @@ func (c *Client) CacheClear(olderDays float64, backend string) (CacheCleared, er
 		query.Set("backend", backend)
 	}
 	var out CacheCleared
-	return out, c.call(RouteCacheClear, nil, query, nil, &out)
+	if err := c.call(RouteCacheClear, nil, query, nil, &out); err != nil {
+		return out, err
+	}
+	return out, nil
 }
 
 // Operation is one row of the operations list: a model round, a tool call,
@@ -433,13 +465,19 @@ func (c *Client) RunEvents(run string, filter EventsFilter, follow bool) (io.Rea
 
 func (c *Client) RunOperations(run string, filter EventsFilter) ([]Operation, error) {
 	var out []Operation
-	return out, c.call(RouteRunOperations, []string{run}, filter.query(), nil, &out)
+	if err := c.call(RouteRunOperations, []string{run}, filter.query(), nil, listRead(&out)); err != nil {
+		return out, err
+	}
+	return out, nil
 }
 
 // RunOperationShow is the full event of one operation, as raw JSON.
 func (c *Client) RunOperationShow(run string, seq int) (json.RawMessage, error) {
 	var out json.RawMessage
-	return out, c.call(RouteRunOperationShow, []string{run, strconv.Itoa(seq)}, nil, nil, &out)
+	if err := c.call(RouteRunOperationShow, []string{run, strconv.Itoa(seq)}, nil, nil, rawJSON{raw: &out}); err != nil {
+		return out, err
+	}
+	return out, nil
 }
 
 // RevertRequest is the request of revert: before is run, turn:N or op:SEQ.
@@ -504,7 +542,10 @@ func (c *Client) RunDiff(run string, turn int, path string) (string, error) {
 
 func (c *Client) RunRevert(run string, in RevertRequest) (RevertResult, error) {
 	var out RevertResult
-	return out, c.call(RouteRunRevert, []string{run}, nil, in, &out)
+	if err := c.call(RouteRunRevert, []string{run}, nil, in, &out); err != nil {
+		return out, err
+	}
+	return out, nil
 }
 
 // ReplayStart is the request of replay.
@@ -567,17 +608,26 @@ var (
 
 func (c *Client) RunReplay(run, executor string) (Run, error) {
 	var out Run
-	return out, c.call(RouteRunReplay, []string{run}, nil, ReplayStart{Executor: executor}, &out)
+	if err := c.call(RouteRunReplay, []string{run}, nil, ReplayStart{Executor: executor}, &out); err != nil {
+		return out, err
+	}
+	return out, nil
 }
 
 func (c *Client) RunCheck(run string, in CheckStart) (Check, error) {
 	var out Check
-	return out, c.call(RouteRunCheck, []string{run}, nil, in, &out)
+	if err := c.call(RouteRunCheck, []string{run}, nil, in, &out); err != nil {
+		return out, err
+	}
+	return out, nil
 }
 
 func (c *Client) CheckShow(check string) (Check, error) {
 	var out Check
-	return out, c.call(RouteCheckShow, []string{check}, nil, nil, &out)
+	if err := c.call(RouteCheckShow, []string{check}, nil, nil, &out); err != nil {
+		return out, err
+	}
+	return out, nil
 }
 
 var (
@@ -602,5 +652,8 @@ func (c *Client) RunImport(archive io.Reader) (Run, error) {
 		return out, err
 	}
 	defer response.Body.Close()
-	return out, json.NewDecoder(response.Body).Decode(&out)
+	if err := jsoncodec.StreamDecode(response.Body, &out); err != nil {
+		return out, err
+	}
+	return out, nil
 }

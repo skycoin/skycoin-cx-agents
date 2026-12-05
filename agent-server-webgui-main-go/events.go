@@ -4,11 +4,12 @@ package main
 
 import (
 	"bufio"
-	"encoding/json"
 	"fmt"
 	"strings"
 	"syscall/js"
 	"time"
+
+	"github.com/skycoin/skycoin-cx-agents/jsoncodec-go"
 
 	api "github.com/skycoin/skycoin-cx-agents/agent-server-api-go"
 	agenttrace "github.com/skycoin/skycoin-cx-agents/agenttrace-go"
@@ -73,7 +74,7 @@ func (p *page) eventsFollow(run string, after int, each func(agenttrace.Event)) 
 		scanner.Buffer(make([]byte, 0, 1<<16), 1<<28)
 		for scanner.Scan() {
 			var e agenttrace.Event
-			if json.Unmarshal(scanner.Bytes(), &e) != nil {
+			if jsoncodec.Decode(scanner.Bytes(), &e) != nil {
 				continue
 			}
 			after = e.Sequence

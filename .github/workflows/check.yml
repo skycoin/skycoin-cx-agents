@@ -26,6 +26,20 @@ jobs:
           go-version-file: go.mod
       - name: install the C compiler and libcjson for the C references
         run: sudo apt-get update && sudo apt-get install -y gcc libcjson-dev
+      - name: install the 0magnet TinyGo fork, which builds the web GUI
+        env:
+          TINYGO_RELEASE: v0.46.0-dev-skywire.1
+          TINYGO_SHA256: aff1a2ae36c4e9a1dcddaf849091ba0246cd0fc00452286e6c71cf3b7c51a771
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o tinygo.tar.gz "https://github.com/0magnet/tinygo/releases/download/${TINYGO_RELEASE}/tinygo.linux-amd64.tar.gz"
+          echo "${TINYGO_SHA256}  tinygo.tar.gz" | sha256sum -c -
+          tar -xzf tinygo.tar.gz
+          echo "$RUNNER_TEMP/tinygo/bin" >> "$GITHUB_PATH"
+      - name: the generated JSON methods match their types
+        run: make generate && git diff --exit-code
+      - run: make webgui
       - run: make vet
       - run: make test-go
       - name: agent tests on native cx, with the scripted stub replays of codingbench

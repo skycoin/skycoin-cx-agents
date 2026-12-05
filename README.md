@@ -73,7 +73,9 @@ agentserver-go/          the agent server: HTTP API, runs, keys, sandboxes, hist
 agent-server-main-go/    the agent-server command
 agent-server-cli-main-go/ its CLI, every operation one API call
 agent-server-api-go/     the API types, error codes, routes and Go client
-agent-server-webgui-main-go/ the web GUI, Go js/wasm on the same API
+agent-server-webgui-main-go/ the web GUI on the same API, built with TinyGo
+jsoncodec-go/            reads and writes JSON without reflection, for the GUI under TinyGo (Go)
+jsoncodec-gen-main-go/   writes the JSONRead and JSONWrite methods of a package from its json tags
 ```
 
 [agent-server-main-go/README.md](agent-server-main-go/README.md) says how to run

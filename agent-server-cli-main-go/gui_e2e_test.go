@@ -11,30 +11,35 @@ import (
 	api "github.com/skycoin/skycoin-cx-agents/agent-server-api-go"
 )
 
-// webguiBuild builds the GUI into a folder for the server's -webgui.
+// webguiBuild builds the GUI with TinyGo, as make webgui does, into a
+// folder for the server's -webgui. It skips without tinygo on PATH.
 func webguiBuild(t *testing.T) string {
 	t.Helper()
+	tinygo, err := exec.LookPath("tinygo")
+	if err != nil {
+		t.Skip("tinygo is not on PATH, and the GUI is built with it")
+	}
 	binariesBuild(t)
 	dir := filepath.Join(binariesDir, "webgui")
 	if _, err := os.Stat(filepath.Join(dir, "agent-server.wasm")); err == nil {
 		return dir
 	}
 	os.MkdirAll(dir, 0o755)
-	command := exec.Command("go", "build", "-o", filepath.Join(dir, "agent-server.wasm"), "./agent-server-webgui-main-go")
+	command := exec.Command(tinygo, "build", "-target", "wasm", "-no-debug", "-o", filepath.Join(dir, "agent-server.wasm"), "./agent-server-webgui-main-go")
 	command.Dir = ".."
-	command.Env = append(os.Environ(), "GOWORK=off", "GOOS=js", "GOARCH=wasm")
+	command.Env = append(os.Environ(), "GOWORK=off")
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("build the GUI: %v\n%s", err, output)
 	}
-	goroot, err := exec.Command("go", "env", "GOROOT").Output()
+	tinygoRoot, err := exec.Command(tinygo, "env", "TINYGOROOT").Output()
 	if err != nil {
 		t.Fatal(err)
 	}
 	copies := map[string]string{
-		filepath.Join(strings.TrimSpace(string(goroot)), "lib", "wasm", "wasm_exec.js"): "wasm_exec.js",
-		filepath.Join("..", "agentserver-go", "webgui", "index.html"):             "index.html",
-		filepath.Join("..", "agentserver-go", "webgui", "style.css"):              "style.css",
-		filepath.Join("..", "agentserver-go", "webgui", "loader.js"):              "loader.js",
+		filepath.Join(strings.TrimSpace(string(tinygoRoot)), "targets", "wasm_exec.js"): "wasm_exec.js",
+		filepath.Join("..", "agentserver-go", "webgui", "index.html"):                   "index.html",
+		filepath.Join("..", "agentserver-go", "webgui", "style.css"):                    "style.css",
+		filepath.Join("..", "agentserver-go", "webgui", "loader.js"):                    "loader.js",
 	}
 	for from, to := range copies {
 		content, err := os.ReadFile(from)
