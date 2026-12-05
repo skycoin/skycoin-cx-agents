@@ -49,6 +49,19 @@ answer or child environment. Each run has a cost limit (`-max-cost-usd`,
 default 1); a run that reaches it pauses with reason `cost_limit` until
 `run resume RUN -max-cost-usd N`.
 
+A backend can hold no key and reach a model through a proxy, such as the
+model key service of a skywire visor, which adds the key itself. `proxy`
+takes a socks5, socks5h or http URL. The visor's dmsgweb resolves `.dmsg`
+names, and PK is the base32 key of the visor that serves the model:
+
+```
+backend shared
+provider anthropic
+model claude-haiku-5-5
+upstream http://PK.dmsg:18560/v1/messages
+proxy socks5h://127.0.0.1:4445
+```
+
 ## How a run works
 
 A run is one conversation; each message is one turn, one cx process. The

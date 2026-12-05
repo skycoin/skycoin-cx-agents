@@ -125,6 +125,12 @@ func RequestCacheMark(body []byte) ([]byte, error) {
 // Forward sends an Anthropic request body to the provider at
 // upstream and returns the reply as an Anthropic reply.
 func Forward(provider, upstream, apiKey, apiVersion string, body []byte) (int, []byte, error) {
+	return ForwardThrough(http.DefaultClient, provider, upstream, apiKey, apiVersion, body)
+}
+
+// ForwardThrough is Forward with client, such as one whose transport goes
+// through a proxy to an upstream only the proxy can resolve.
+func ForwardThrough(client *http.Client, provider, upstream, apiKey, apiVersion string, body []byte) (int, []byte, error) {
 	if upstream == "" {
 		return 0, nil, errors.New("a live request with no upstream")
 	}
@@ -153,7 +159,7 @@ func Forward(provider, upstream, apiKey, apiVersion string, body []byte) (int, [
 	default:
 		return 0, nil, fmt.Errorf("unknown provider %q", provider)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return 0, nil, err
 	}

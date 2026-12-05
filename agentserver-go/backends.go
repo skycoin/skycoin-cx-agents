@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -26,6 +27,8 @@ type backendConfig struct {
 	apiVersion  string
 	promptCache bool
 	price       *modelbackend.Price
+	// httpClient goes through the proxy of the backend, nil without one.
+	httpClient *http.Client
 }
 
 // backendsDefault is the free stub, always present unless the backends
@@ -45,6 +48,7 @@ func backendStubMake() *backendConfig {
 //	max_reply_tokens N
 //	reasoning off|low|default
 //	prompt_cache on
+//	proxy URL
 //	price_input_usd_per_million X
 //	price_output_usd_per_million Y
 func backendsParse(content []byte) ([]*backendConfig, error) {
@@ -88,6 +92,8 @@ func backendsParse(content []byte) ([]*backendConfig, error) {
 		case "reasoning":
 			current.listing.Reasoning = lineArgument
 			_, err = modelbackend.ReasoningJSON(lineArgument)
+		case "proxy":
+			current.httpClient, err = backendProxyClient(lineArgument)
 		case "prompt_cache":
 			current.promptCache = lineArgument == "on"
 		case "price_input_usd_per_million", "price_output_usd_per_million":
@@ -344,7 +350,11 @@ func (s *server) backendForward(backend *backendConfig, info api.Run, body []byt
 			return 0, nil, err
 		}
 	}
-	return modelbackend.Forward(backend.listing.Provider, backend.listing.Upstream, backend.key, backend.apiVersion, forwarded)
+	client := http.DefaultClient
+	if backend.httpClient != nil {
+		client = backend.httpClient
+	}
+	return modelbackend.ForwardThrough(client, backend.listing.Provider, backend.listing.Upstream, backend.key, backend.apiVersion, forwarded)
 }
 
 // forwardLimits are the reply limit and reasoning of the forwarded copy:
@@ -368,3 +378,19 @@ const (
 	cacheMiss = "miss"
 	cacheOff  = "off"
 )
+
+// backendProxyClient is a client whose requests go through the proxy at
+// proxyText, socks5h://127.0.0.1:4445 for the skywire visor's dmsgweb, so
+// an upstream such as http://PK.dmsg:18560/v1/messages resolves there.
+func backendProxyClient(proxyText string) (*http.Client, error) {
+	proxyURL, err := url.Parse(proxyText)
+	if err != nil {
+		return nil, err
+	}
+	switch proxyURL.Scheme {
+	case "socks5", "socks5h", "http", "https":
+	default:
+		return nil, fmt.Errorf("proxy %q is not socks5, socks5h, http or https", proxyText)
+	}
+	return &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxyURL)}}, nil
+}
