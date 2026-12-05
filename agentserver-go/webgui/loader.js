@@ -2,7 +2,7 @@
 (function () {
   const loading = document.getElementById("loading");
   if (typeof Go === "undefined") {
-    loading.textContent = "The GUI is not built into this server. Run make server in skycoin-cx-agents.";
+    loading.textContent = "The GUI could not load wasm_exec.js. Run make webgui in skycoin-cx-agents.";
     return;
   }
   const go = new Go();

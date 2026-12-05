@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"embed"
+	"io"
 	"io/fs"
 	"net/http"
 	"os"
@@ -11,8 +12,8 @@ import (
 	"sync"
 )
 
-// webguiFiles are the web GUI: index.html, style.css and loader.js, and
-// agent-server.wasm and wasm_exec.js once make server has built them.
+// webguiFiles are the web GUI: index.html, style.css, loader.js,
+// wasm_exec.js and agent-server.wasm.gz, which make webgui builds.
 //
 //go:embed webgui
 var webguiFiles embed.FS
@@ -27,6 +28,7 @@ func (s *server) webguiServe() http.Handler {
 		files, _ = fs.Sub(webguiFiles, "webgui")
 	}
 	fileServer := http.FileServerFS(files)
+	wasmCache := &webguiWasmCache{files: files, read: map[string]webguiWasmFile{}}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		header := w.Header()
 		header.Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
@@ -36,39 +38,64 @@ func (s *server) webguiServe() http.Handler {
 		if strings.HasSuffix(r.URL.Path, ".wasm") {
 			header.Set("Content-Type", "application/wasm")
 			header.Add("Vary", "Accept-Encoding")
-			if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
-				if packed := webguiGzip(files, strings.TrimPrefix(r.URL.Path, "/")); packed != nil {
-					header.Set("Content-Encoding", "gzip")
-					w.Write(packed)
+			packed, plain := wasmCache.wasmRead(strings.TrimPrefix(r.URL.Path, "/"))
+			if packed != nil && strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+				header.Set("Content-Encoding", "gzip")
+				w.Write(packed)
+				return
+			}
+			if plain != nil {
+				w.Write(plain)
+				return
+			}
+			if packed != nil {
+				reader, err := gzip.NewReader(bytes.NewReader(packed))
+				if err != nil {
+					http.Error(w, err.Error(), http.StatusInternalServerError)
 					return
 				}
+				io.Copy(w, reader)
+				return
 			}
 		}
 		fileServer.ServeHTTP(w, r)
 	})
 }
 
-var (
-	webguiGzipMu    sync.Mutex
-	webguiGzipFiles = map[string][]byte{}
-)
+// webguiWasmFile is a wasm file of the GUI, gzip compressed and plain.
+type webguiWasmFile struct {
+	packed []byte
+	plain  []byte
+}
 
-// webguiGzip is a file of the GUI compressed with gzip, made once. The
-// wasm is about a quarter of its size compressed.
-func webguiGzip(files fs.FS, fileName string) []byte {
-	webguiGzipMu.Lock()
-	defer webguiGzipMu.Unlock()
-	if packed, found := webguiGzipFiles[fileName]; found {
-		return packed
+// webguiWasmCache holds the wasm files of one GUI folder once read.
+type webguiWasmCache struct {
+	files fs.FS
+	mu    sync.Mutex
+	read  map[string]webguiWasmFile
+}
+
+// wasmRead is fileName compressed with gzip, and plain when the folder
+// holds it plain, read once. The built in GUI holds only fileName.gz, which
+// webguiServe decompresses for a client that does not take gzip. A -webgui
+// folder may hold the plain file only, which is compressed here.
+func (cache *webguiWasmCache) wasmRead(fileName string) (packed, plain []byte) {
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	if found, cached := cache.read[fileName]; cached {
+		return found.packed, found.plain
 	}
-	content, err := fs.ReadFile(files, fileName)
-	if err != nil {
-		return nil
+	var found webguiWasmFile
+	if content, err := fs.ReadFile(cache.files, fileName+".gz"); err == nil {
+		found.packed = content
+	} else if content, err := fs.ReadFile(cache.files, fileName); err == nil {
+		found.plain = content
+		var out bytes.Buffer
+		writer, _ := gzip.NewWriterLevel(&out, gzip.BestCompression)
+		writer.Write(content)
+		writer.Close()
+		found.packed = out.Bytes()
 	}
-	var out bytes.Buffer
-	writer, _ := gzip.NewWriterLevel(&out, gzip.BestCompression)
-	writer.Write(content)
-	writer.Close()
-	webguiGzipFiles[fileName] = out.Bytes()
-	return out.Bytes()
+	cache.read[fileName] = found
+	return found.packed, found.plain
 }

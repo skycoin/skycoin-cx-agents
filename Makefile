@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: generate cx cx-opcount cx-wasm tools webgui deskrunner server vet test-go test test-wasm test-tui replay replay-results check-names check help
+.PHONY: generate cx cx-opcount cx-wasm tools webgui webgui-check deskrunner server vet test-go test test-wasm test-tui replay replay-results check-names check help
 
 export GOWORK := off
 BUILD := build/microagents
@@ -19,9 +19,18 @@ tools: ## Build backendstore and codingbench (one program) into build/microagent
 	go build -o $(BUILD)/backendstore ./microagents-cx.tools
 	cp $(BUILD)/backendstore $(BUILD)/codingbench
 
-webgui: ## Build the web GUI with TinyGo (wasm) into agentserver-go/webgui for the server to embed
-	$(TINYGO) build -target wasm -no-debug -o agentserver-go/webgui/agent-server.wasm ./agent-server-webgui-main-go
+webgui: ## Build the web GUI with TinyGo into agentserver-go/webgui/agent-server.wasm.gz, committed and built into the server
+	mkdir -p build
+	$(TINYGO) build -target wasm -no-debug -o build/agent-server.wasm ./agent-server-webgui-main-go
+	gzip -9 -n -c build/agent-server.wasm > agentserver-go/webgui/agent-server.wasm.gz
 	install -m 644 "$$($(TINYGO) env TINYGOROOT)/targets/wasm_exec.js" agentserver-go/webgui/wasm_exec.js
+
+webgui-check: ## Check that the committed web GUI is what make webgui builds, the TinyGo build being reproducible
+	mkdir -p build
+	gzip -dc agentserver-go/webgui/agent-server.wasm.gz > build/agent-server.committed.wasm
+	$(MAKE) webgui
+	cmp build/agent-server.committed.wasm build/agent-server.wasm
+	git diff --exit-code agentserver-go/webgui/wasm_exec.js
 
 deskrunner: ## Build the desk cx runner, cx-agent in the skywire wasm visor desk, into build/microagents/deskrunner.wasm
 	GOOS=js GOARCH=wasm go build -trimpath -ldflags=-s -o $(BUILD)/deskrunner.wasm ./t1-cx-tools-deskrunner
@@ -60,7 +69,7 @@ replay-results: ## Replay every live model run of codingbench-cx.results without
 check-names: ## Check the Go names against the Naming section of AGENTS.md, see names-allowlist.txt
 	go run github.com/skycoin/skycoin-cx/t0-cx-tools-names -check names-allowlist.txt .
 
-check: vet check-names test-go test test-wasm test-tui ## Everything CI runs on linux
+check: webgui-check vet check-names test-go test test-wasm test-tui ## Everything CI runs on linux
 
 help: ## Show this help
 	@awk -F':.*## ' '/^[a-z-]+:.*## / { printf "%-10s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)

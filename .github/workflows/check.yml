@@ -39,7 +39,8 @@ jobs:
           echo "$RUNNER_TEMP/tinygo/bin" >> "$GITHUB_PATH"
       - name: the generated JSON methods match their types
         run: make generate && git diff --exit-code
-      - run: make webgui
+      - name: the committed web GUI matches a fresh TinyGo build
+        run: make webgui-check
       - run: make vet
       - run: make test-go
       - name: agent tests on native cx, with the scripted stub replays of codingbench

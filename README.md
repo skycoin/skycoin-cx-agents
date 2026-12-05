@@ -42,6 +42,11 @@ make test-tui     # each agent through the TUI
 `make help` lists every target. `CX=/path/to/cx` or
 `SKYCOIN_CX_DIR=/path/to/skycoin-cx` tests another cx.
 
+The web GUI is committed built, as `agentserver-go/webgui/agent-server.wasm.gz`
+with TinyGo's `wasm_exec.js`, so `go build` and `go install` need no TinyGo.
+After a change to the GUI, `make webgui` builds it again with the TinyGo
+release that CI installs, and CI checks that the committed file matches.
+
 ## Layout
 
 Every folder sits at the root and holds only files, named `NAME-LANGUAGE`,
