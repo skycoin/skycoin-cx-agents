@@ -250,6 +250,10 @@ func TestIntegrationCodingbenchScriptedRun(t *testing.T) {
 	if err != nil || !strings.Contains(out, "1 of 7 runs changed their verdict") || !strings.Contains(out, "summary cx-agent: solved 2 of 3 tasks; easy 2 of 3,") || !strings.Contains(out, "1 task(s) skipped") {
 		t.Fatalf("rejudge of a run that fails: %v\n%s", err, out)
 	}
+	noted := regexp.MustCompile(`\| fix-bug-greeting-typo \|.*\| cx-agent \| 2 \| no \|.* s \| not solved: .+ \|`)
+	if got := fileRead(t, resultsPath); !noted.MatchString(got) {
+		t.Errorf("the rejudged results keep no note for the failing run\n%s", got)
+	}
 
 	// A one-shot tape that lost its message cannot be replayed.
 	tapePath := filepath.Join(stubs, "life.cx-agent.report-fix-typo.tape.txt")
@@ -497,14 +501,19 @@ func TestIntegrationCodingbenchCompare(t *testing.T) {
 			t.Errorf("the pass chart lacks %q", want)
 		}
 	}
-	widths := regexp.MustCompile(`<rect x="[0-9.]+" y="[0-9.]+" width="([0-9.]+)" height="24.0" rx="4" fill="`+regexp.QuoteMeta(shade.unsolved)+`"/>`).FindAllStringSubmatch(chart, -1)
+	widths := regexp.MustCompile(`<rect x="([0-9.]+)" y="[0-9.]+" width="([0-9.]+)" height="24.0" rx="4" fill="`+regexp.QuoteMeta(shade.unsolved)+`"/>`).FindAllStringSubmatch(chart, -1)
 	if len(widths) < 2 {
 		t.Fatalf("%d bars in the pass chart", len(widths))
 	}
-	all, hard := widths[0][1], widths[len(widths)-1][1]
+	barStart, all, hard := widths[0][1], widths[0][2], widths[len(widths)-1][2]
+	var barX float64
+	fmt.Sscanf(barStart, "%f", &barX)
 	var allWidth, hardWidth float64
 	fmt.Sscanf(all, "%f", &allWidth)
 	fmt.Sscanf(hard, "%f", &hardWidth)
+	if span := float64(figureWidth - barX - 200); allWidth < span-0.1 || allWidth > span+0.1 {
+		t.Errorf("the longest bar is %s wide, want the whole span of %v", all, span)
+	}
 	if ratio := allWidth / hardWidth; ratio < 7.4 || ratio > 7.9 {
 		t.Errorf("the bar of 23 tasks is %s wide and the bar of 3 tasks %s, want 23 to 3", all, hard)
 	}
