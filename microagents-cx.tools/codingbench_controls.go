@@ -31,7 +31,7 @@ func solutionApply(steps [][]toolCall, spiffs string) (report string, ran bool, 
 				OldString string `json:"old_string"`
 				NewString string `json:"new_string"`
 			}
-			switch call.Tool {
+			switch call.ToolName {
 			case "say":
 				if err := json.Unmarshal(call.Input, &report); err != nil {
 					return "", false, fmt.Errorf("say takes a string: %w", err)
@@ -45,17 +45,17 @@ func solutionApply(steps [][]toolCall, spiffs string) (report string, ran bool, 
 			case "read_file":
 			case "write_file", "edit_file":
 			default:
-				return "", false, fmt.Errorf("unknown tool %s", call.Tool)
+				return "", false, fmt.Errorf("unknown tool %s", call.ToolName)
 			}
 			if err := json.Unmarshal(call.Input, &fields); err != nil {
-				return "", false, fmt.Errorf("%s: %w", call.Tool, err)
+				return "", false, fmt.Errorf("%s: %w", call.ToolName, err)
 			}
 			rel, found := strings.CutPrefix(fields.Path, "/spiffs/")
 			path := filepath.Join(spiffs, filepath.FromSlash(rel))
 			if !found || !strings.HasPrefix(path, spiffs+string(filepath.Separator)) {
-				return "", false, fmt.Errorf("%s %s is not below /spiffs", call.Tool, fields.Path)
+				return "", false, fmt.Errorf("%s %s is not below /spiffs", call.ToolName, fields.Path)
 			}
-			if call.Tool == "read_file" {
+			if call.ToolName == "read_file" {
 				data, _ := os.ReadFile(path)
 				results[len(results)-1] = string(data)
 				continue
@@ -64,7 +64,7 @@ func solutionApply(steps [][]toolCall, spiffs string) (report string, ran bool, 
 				mark := fmt.Sprintf("{{result %d}}", n+1)
 				fields.Content = strings.ReplaceAll(fields.Content, mark, text)
 			}
-			if call.Tool == "edit_file" {
+			if call.ToolName == "edit_file" {
 				data, err := os.ReadFile(path)
 				if err != nil {
 					return "", false, err

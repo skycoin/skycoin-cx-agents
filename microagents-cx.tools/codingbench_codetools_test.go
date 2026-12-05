@@ -118,7 +118,7 @@ func TestCodeToolDefinitionsInPorts(t *testing.T) {
 		registry := read(files[2])
 		agentHarness := read(filepath.Dir(files[0]) + ".tools/harness.c")
 		for _, d := range codeToolDefinitions {
-			quoted := []string{strconv.Quote(d.Name), strconv.Quote(d.Description), strconv.Quote(string(d.InputSchema))}
+			quoted := []string{strconv.Quote(d.ToolName), strconv.Quote(d.Description), strconv.Quote(string(d.InputSchema))}
 			for _, q := range quoted {
 				if !strings.Contains(definitions, q) {
 					t.Errorf("%s: %s lacks %s", agent, files[0], q)
@@ -144,7 +144,7 @@ func TestCodeToolDefinitionsInPorts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal(data, &described); err != nil || len(described) != 2 || described[0].Name != codeToolRunCx {
+	if err := json.Unmarshal(data, &described); err != nil || len(described) != 2 || described[0].ToolName != codeToolRunCx {
 		t.Fatalf("-describe gives %s: %v", data, err)
 	}
 }
@@ -162,8 +162,8 @@ func TestCodeToolsScriptedStep(t *testing.T) {
 	}
 	c := &config{root: root, codeTools: []string{codeToolRunCx, codeToolCheck}}
 	steps := [][]toolCall{
-		{{Tool: "write_file", Input: json.RawMessage(`{}`)}},
-		{{Tool: "say", Input: json.RawMessage(`"done\nTESTS: not-run\nRESULT: pass"`)}},
+		{{ToolName: "write_file", Input: json.RawMessage(`{}`)}},
+		{{ToolName: "say", Input: json.RawMessage(`"done\nTESTS: not-run\nRESULT: pass"`)}},
 	}
 	got, err := codeToolsScriptedStep(c, "demo", steps)
 	if err != nil {

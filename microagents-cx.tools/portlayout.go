@@ -168,7 +168,7 @@ func moduleImportCheck(paths []string) (problems []string) {
 }
 
 type portFile struct {
-	name     string
+	fileName string
 	code     string
 	declared []string
 }
@@ -194,13 +194,13 @@ func portlayoutMain() {
 		problems = append(problems, systemNumberingCheck(paths)...)
 	}
 	for i, path := range paths {
-		name := filepath.Base(path)
-		if !systemLayout && !fileNamePattern.MatchString(name) {
-			problems = append(problems, name+": name is not n0001-name.cx")
+		fileName := filepath.Base(path)
+		if !systemLayout && !fileNamePattern.MatchString(fileName) {
+			problems = append(problems, fileName+": name is not n0001-name.cx")
 		}
 		want := fmt.Sprintf("n%04d-", i+1)
-		if !systemLayout && !strings.HasPrefix(name, want) {
-			problems = append(problems, name+": expected number "+want)
+		if !systemLayout && !strings.HasPrefix(fileName, want) {
+			problems = append(problems, fileName+": expected number "+want)
 		}
 		source, err := os.ReadFile(path)
 		if err != nil {
@@ -231,7 +231,7 @@ func portlayoutMain() {
 				stateType = stateType || t[1] == "State"
 			}
 			nounVerbFiles = append(nounVerbFiles, nounVerbFile{
-				fileName:    name,
+				fileName:    fileName,
 				packageName: packageName,
 				types:       len(types),
 				nouns:       len(types) + len(vars),
@@ -246,13 +246,13 @@ func portlayoutMain() {
 			(len(vars) >= 1 && len(funcs) == 0 && len(types) == 0) ||
 			(len(funcs) == 0 && len(types) == 0 && len(vars) == 0 && methodsOfOneType(code))
 		if !single {
-			problems = append(problems, fmt.Sprintf("%s: %d funcs, %d types, %d constants and vars; want one func, one type, the methods of one type or one constant group", name, len(funcs), len(types), len(vars)))
+			problems = append(problems, fmt.Sprintf("%s: %d funcs, %d types, %d constants and vars; want one func, one type, the methods of one type or one constant group", fileName, len(funcs), len(types), len(vars)))
 		}
-		file := portFile{name: name, code: code}
+		file := portFile{fileName: fileName, code: code}
 		for _, group := range [][][]string{funcs, types, vars} {
 			for _, m := range group {
 				if previous, taken := declaredIn[m[1]]; taken {
-					problems = append(problems, fmt.Sprintf("%s: %s already declared in %s", name, m[1], files[previous].name))
+					problems = append(problems, fmt.Sprintf("%s: %s already declared in %s", fileName, m[1], files[previous].fileName))
 				}
 				declaredIn[m[1]] = i
 				file.declared = append(file.declared, m[1])
@@ -267,7 +267,7 @@ func portlayoutMain() {
 			at, declared := declaredIn[ident]
 			if declared && at > i && !seen[ident] {
 				seen[ident] = true
-				problems = append(problems, fmt.Sprintf("%s uses %s, declared later in %s", file.name, ident, files[at].name))
+				problems = append(problems, fmt.Sprintf("%s uses %s, declared later in %s", file.fileName, ident, files[at].fileName))
 			}
 		}
 	}
@@ -377,12 +377,12 @@ func fileListCheck(dir string, files []portFile) (problems []string) {
 	}
 	var listed []string
 	for _, line := range strings.Split(string(text), "\n") {
-		name, sentence, found := strings.Cut(line, "  ")
-		if found && strings.HasSuffix(name, ".cx") {
+		listedFileName, sentence, found := strings.Cut(line, "  ")
+		if found && strings.HasSuffix(listedFileName, ".cx") {
 			if !strings.HasSuffix(sentence, ".") {
-				problems = append(problems, "FILES.txt: the line of "+name+" is not a full sentence")
+				problems = append(problems, "FILES.txt: the line of "+listedFileName+" is not a full sentence")
 			}
-			listed = append(listed, name)
+			listed = append(listed, listedFileName)
 		}
 	}
 	if len(listed) != len(files) {
@@ -390,8 +390,8 @@ func fileListCheck(dir string, files []portFile) (problems []string) {
 		return problems
 	}
 	for i, file := range files {
-		if listed[i] != file.name {
-			problems = append(problems, fmt.Sprintf("FILES.txt line %d names %s, the folder's file is %s", i+1, listed[i], file.name))
+		if listed[i] != file.fileName {
+			problems = append(problems, fmt.Sprintf("FILES.txt line %d names %s, the folder's file is %s", i+1, listed[i], file.fileName))
 		}
 	}
 	return problems

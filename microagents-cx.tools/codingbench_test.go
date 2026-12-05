@@ -89,17 +89,17 @@ func TestChecksOnFiles(t *testing.T) {
 // TestSummaryCountsPassesOfRepeats checks that a task counts as solved when
 // at least passes of its runs solved it, and that skipped tasks are left out.
 func TestSummaryCountsPassesOfRepeats(t *testing.T) {
-	easy := task{name: "write-program-a", tier: "easy", category: "write-program"}
-	hard := task{name: "fix-bug-b", tier: "hard", category: "fix-bug"}
-	skipped := task{name: "fix-bug-c", tier: "easy", category: "fix-bug", skip: "needs a shell"}
-	var results []result
+	easy := task{taskName: "write-program-a", tier: "easy", category: "write-program"}
+	hard := task{taskName: "fix-bug-b", tier: "hard", category: "fix-bug"}
+	skipped := task{taskName: "fix-bug-c", tier: "easy", category: "fix-bug", skip: "needs a shell"}
+	var results []taskRunResult
 	for repeat, solved := range []string{"yes", "no", "yes"} {
-		results = append(results, result{task: easy, agent: "femtoclaw", repeat: repeat + 1, solved: solved})
+		results = append(results, taskRunResult{task: easy, agent: "femtoclaw", repeat: repeat + 1, solved: solved})
 	}
 	for repeat, solved := range []string{"yes", "no", "no"} {
-		results = append(results, result{task: hard, agent: "femtoclaw", repeat: repeat + 1, solved: solved})
+		results = append(results, taskRunResult{task: hard, agent: "femtoclaw", repeat: repeat + 1, solved: solved})
 	}
-	results = append(results, result{task: skipped, agent: "femtoclaw", repeat: 1, solved: "skip"})
+	results = append(results, taskRunResult{task: skipped, agent: "femtoclaw", repeat: 1, solved: "skip"})
 	for _, tc := range []struct {
 		passes int
 		want   string

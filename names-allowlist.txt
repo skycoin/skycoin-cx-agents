@@ -94,7 +94,6 @@ microagents-cx.tools/codingbench.go|local_variable|config.runSettingsRead|data
 microagents-cx.tools/codingbench.go|local_variable|config.taskMetaRead|data
 microagents-cx.tools/codingbench.go|local_variable|runTaskSetRead|data
 microagents-cx.tools/codingbench.go|local_variable|startServer|data
-microagents-cx.tools/codingbench.go|local_variable|taskMessage|data
 microagents-cx.tools/codingbench.go|local_variable|testFilesUnpack|data
 microagents-cx.tools/codingbench_metrics.go|local_variable|harnessMetricsRead|data
 microagents-cx.tools/codingbench_metrics.go|local_variable|metricsRead|data

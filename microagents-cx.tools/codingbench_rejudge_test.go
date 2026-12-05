@@ -26,7 +26,7 @@ func TestTaskMessageEndsWithReference(t *testing.T) {
 		if !found {
 			continue
 		}
-		message, err := taskMessage(&c, name, "femtoclaw")
+		message, err := taskUserRequestText(&c, name, "femtoclaw")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -43,11 +43,11 @@ func TestTaskMessageEndsWithReference(t *testing.T) {
 // and tabs included, from the tape.
 func TestTapeInboundMessage(t *testing.T) {
 	tape := "clock\t1\ninbound\ttelegram\t1\tCreate a.cx\\n\\nCX reference\\tend\nnet-request\turl\t{}\n"
-	message, found := tapeInboundMessage([]byte(tape))
+	message, found := tapeUserRequestText([]byte(tape))
 	if !found || message != "Create a.cx\n\nCX reference\tend" {
 		t.Fatalf("got %q %v", message, found)
 	}
-	if _, found := tapeInboundMessage([]byte("clock\t1\n")); found {
+	if _, found := tapeUserRequestText([]byte("clock\t1\n")); found {
 		t.Fatal("found a message on a tape without one")
 	}
 }

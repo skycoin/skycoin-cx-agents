@@ -37,10 +37,10 @@ func TestConditionErrorTypes(t *testing.T) {
 		"codingbench-cx.test/large.results.md":  "| fix-bug-x | easy | fix-bug | no | pi | 1 | yes | 3 | 2 | 10 | 20 | 5 | 6 | 0.000 | 0.000 | 1.0 | 2.0 | 3.4 s |  |\n",
 	})
 	c := &config{root: root, runs: filepath.Join(root, "codingbench-cx.test")}
-	x := task{name: "fix-bug-x"}
+	x := task{taskName: "fix-bug-x"}
 	conditions := []conditionRun{
-		{label: "small", run: compareRun{name: "small"}, runs: map[string]map[string][]agentRun{"pi": {"fix-bug-x": {{task: x, solved: false}, {task: x, solved: true}}}}},
-		{label: "large", run: compareRun{name: "large"}, runs: map[string]map[string][]agentRun{"pi": {"fix-bug-x": {{task: x, solved: true}, {task: x, solved: true}}}}},
+		{label: "small", run: compareRun{runName: "small"}, runs: map[string]map[string][]agentRun{"pi": {"fix-bug-x": {{task: x, solved: false}, {task: x, solved: true}}}}},
+		{label: "large", run: compareRun{runName: "large"}, runs: map[string]map[string][]agentRun{"pi": {"fix-bug-x": {{task: x, solved: true}, {task: x, solved: true}}}}},
 	}
 	var md strings.Builder
 	if err := conditionErrorTypesWrite(c, &md, conditions, []string{"pi"}, []string{"fix-bug-plain", "fix-bug-x"}); err != nil {

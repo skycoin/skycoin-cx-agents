@@ -40,16 +40,16 @@ func requestStreamStrip(body []byte) ([]byte, bool, error) {
 // anthropicReplyEventsWrite writes a Messages reply as the server-sent events
 // a streaming request receives, one delta per content block.
 func anthropicReplyEventsWrite(w io.Writer, reply []byte) error {
-	var message map[string]json.RawMessage
-	if err := json.Unmarshal(reply, &message); err != nil {
+	var replyFields map[string]json.RawMessage
+	if err := json.Unmarshal(reply, &replyFields); err != nil {
 		return err
 	}
 	var blocks []map[string]json.RawMessage
-	if err := json.Unmarshal(message["content"], &blocks); err != nil {
+	if err := json.Unmarshal(replyFields["content"], &blocks); err != nil {
 		return err
 	}
 	start := map[string]json.RawMessage{}
-	for k, v := range message {
+	for k, v := range replyFields {
 		start[k] = v
 	}
 	start["content"] = json.RawMessage("[]")
@@ -78,11 +78,11 @@ func anthropicReplyEventsWrite(w io.Writer, reply []byte) error {
 		}
 		events = append(events, map[string]any{"type": "content_block_stop", "index": i})
 	}
-	usage := message["usage"]
+	usage := replyFields["usage"]
 	if usage == nil {
 		usage = json.RawMessage("{}")
 	}
-	stopReason := message["stop_reason"]
+	stopReason := replyFields["stop_reason"]
 	if stopReason == nil {
 		stopReason = json.RawMessage("null")
 	}

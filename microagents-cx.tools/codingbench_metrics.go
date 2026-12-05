@@ -205,7 +205,7 @@ func metricsRows(c *config, t task, agent string, repeat int, run harnessRun, ta
 	rounds := tapeRounds(tape)
 	base := metricsRow{run: c.run, repeat: repeat, model: metricsModel(c, rounds), tokens: metricsTokenSource(c, rounds),
 		agent: agent, harness: run.harness, phase: run.phase, networkSource: run.networkSource,
-		task: t.name, tier: t.tier, category: t.category, network: t.network, solved: run.solved}
+		task: t.taskName, tier: t.tier, category: t.category, network: t.network, solved: run.solved}
 	total := base
 	total.round = "total"
 	var rows []metricsRow
@@ -457,11 +457,11 @@ func tokensEstimated(rows []metricsRow) bool {
 }
 
 // tokenHeader marks a token column estimated when any row is.
-func tokenHeader(rows []metricsRow, name string) string {
+func tokenHeader(rows []metricsRow, columnName string) string {
 	if tokensEstimated(rows) {
-		return name + " (estimated)"
+		return columnName + " (estimated)"
 	}
-	return name
+	return columnName
 }
 
 // metricsSection is the part of NAME.results.md made from the metrics.

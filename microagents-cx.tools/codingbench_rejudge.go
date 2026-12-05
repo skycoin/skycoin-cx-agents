@@ -32,12 +32,12 @@ func rejudge(c *config, keep string) error {
 	if err := c.runSettingsRead(); err != nil {
 		return err
 	}
-	var results []result
+	var results []taskRunResult
 	var changes []rejudgeChange
 	for _, t := range c.tasks {
 		for _, agent := range c.agents {
 			if t.skip != "" {
-				results = append(results, result{task: t, agent: agent, repeat: 1, solved: "skip", note: t.skip})
+				results = append(results, taskRunResult{task: t, agent: agent, repeat: 1, solved: "skip", note: t.skip})
 				continue
 			}
 			for repeat := 1; repeat <= c.repeats; repeat++ {
@@ -46,7 +46,7 @@ func rejudge(c *config, keep string) error {
 					continue
 				}
 				if err != nil {
-					return fmt.Errorf("%s %s run %d: %w", t.name, agent, repeat, err)
+					return fmt.Errorf("%s %s run %d: %w", t.taskName, agent, repeat, err)
 				}
 				results = append(results, r)
 				if change != nil {
@@ -76,24 +76,24 @@ func rejudge(c *config, keep string) error {
 
 // rejudgeOne rebuilds and judges one run, and rewrites its summary when the
 // verdict changed.
-func rejudgeOne(c *config, t task, agent string, repeat int, keep string) (result, *rejudgeChange, error) {
-	r := result{task: t, agent: agent, repeat: repeat}
-	tape, err := os.ReadFile(c.runFile(agent, t.name, repeat, "tape.txt"))
+func rejudgeOne(c *config, t task, agent string, repeat int, keep string) (taskRunResult, *rejudgeChange, error) {
+	r := taskRunResult{task: t, agent: agent, repeat: repeat}
+	tape, err := os.ReadFile(c.runFile(agent, t.taskName, repeat, "tape.txt"))
 	if err != nil {
 		return r, nil, err
 	}
-	summaryPath := c.runFile(agent, t.name, repeat, "summary.txt")
+	summaryPath := c.runFile(agent, t.taskName, repeat, "summary.txt")
 	summary, err := os.ReadFile(summaryPath)
 	if err != nil {
 		return r, nil, err
 	}
-	report, _ := os.ReadFile(c.runFile(agent, t.name, repeat, "report.txt"))
+	report, _ := os.ReadFile(c.runFile(agent, t.taskName, repeat, "report.txt"))
 	work, err := os.MkdirTemp("", "codingbench-rejudge-")
 	if err != nil {
 		return r, nil, err
 	}
 	defer os.RemoveAll(work)
-	if err := setupFiles(c, t.name, work); err != nil {
+	if err := setupFiles(c, t.taskName, work); err != nil {
 		return r, nil, err
 	}
 	spiffs := filepath.Join(work, "spiffs")
@@ -108,9 +108,9 @@ func rejudgeOne(c *config, t task, agent string, repeat int, keep string) (resul
 	if err != nil {
 		return r, nil, err
 	}
-	r.solved, r.note = judge(c, t.name, spiffs, string(report), codeToolsRan(tape))
+	r.solved, r.note = judge(c, t.taskName, spiffs, string(report), codeToolsRan(tape))
 	if keep != "" {
-		dst := filepath.Join(keep, fmt.Sprintf("%s.%s.repeat-%d", agent, t.name, repeat))
+		dst := filepath.Join(keep, fmt.Sprintf("%s.%s.repeat-%d", agent, t.taskName, repeat))
 		if err := os.RemoveAll(dst); err != nil {
 			return r, nil, err
 		}
@@ -126,7 +126,7 @@ func rejudgeOne(c *config, t task, agent string, repeat int, keep string) (resul
 	if err := os.WriteFile(summaryPath, []byte(updated), 0o644); err != nil {
 		return r, nil, err
 	}
-	return r, &rejudgeChange{agent: agent, task: t.name, repeat: repeat, before: before, after: r.solved, note: r.note}, nil
+	return r, &rejudgeChange{agent: agent, task: t.taskName, repeat: repeat, before: before, after: r.solved, note: r.note}, nil
 }
 
 // tapeFileWritesApply rebuilds the files a CX port wrote below spiffs from
@@ -158,7 +158,7 @@ func tapeFileWritesApply(tape []byte, spiffs string) error {
 
 // rejudgeMetricsWrite puts the new verdicts into the record rows of
 // NAME.metrics.tsv, which the agents report reads.
-func rejudgeMetricsWrite(c *config, results []result) error {
+func rejudgeMetricsWrite(c *config, results []taskRunResult) error {
 	path := filepath.Join(c.runs, c.run+".metrics.tsv")
 	rows, err := metricsRead(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -173,7 +173,7 @@ func rejudgeMetricsWrite(c *config, results []result) error {
 	}
 	verdict := map[key]string{}
 	for _, r := range results {
-		verdict[key{r.agent, r.task.name, r.repeat}] = r.solved
+		verdict[key{r.agent, r.task.taskName, r.repeat}] = r.solved
 	}
 	for i, row := range rows {
 		if v, found := verdict[key{row.agent, row.task, row.repeat}]; found && row.phase == "record" && row.solved != "" {
@@ -189,15 +189,15 @@ var rejudgeRow = regexp.MustCompile(`^(\| (\S+) \| \S+ \| \S+ \| \S+ \| (\S+) \|
 
 // rejudgeResultsWrite puts the new verdicts and notes into the run rows of
 // NAME.results.md and writes its summary table again.
-func rejudgeResultsWrite(c *config, results []result) error {
+func rejudgeResultsWrite(c *config, results []taskRunResult) error {
 	path := filepath.Join(c.runs, c.run+".results.md")
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return err
 	}
-	byRun := map[string]result{}
+	byRun := map[string]taskRunResult{}
 	for _, r := range results {
-		byRun[fmt.Sprintf("%s %s %d", r.task.name, r.agent, r.repeat)] = r
+		byRun[fmt.Sprintf("%s %s %d", r.task.taskName, r.agent, r.repeat)] = r
 	}
 	lines := strings.Split(string(data), "\n")
 	summaryStart, summaryEnd := -1, -1

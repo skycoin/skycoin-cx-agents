@@ -56,7 +56,7 @@ func compareAgents(c *config) error {
 		k := runKey{r.agent, r.task, r.repeat}
 		ar := runs[k]
 		if ar == nil {
-			ar = &agentRun{task: task{name: r.task, tier: r.tier, category: r.category}}
+			ar = &agentRun{task: task{taskName: r.task, tier: r.tier, category: r.category}}
 			runs[k] = ar
 			keys = append(keys, k)
 		}
@@ -122,7 +122,7 @@ func compareAgents(c *config) error {
 	for _, a := range agents {
 		kept := byAgent[a][:0]
 		for _, ar := range byAgent[a] {
-			if _, found := common[ar.task.name]; found {
+			if _, found := common[ar.task.taskName]; found {
 				kept = append(kept, ar)
 			}
 		}
@@ -133,16 +133,16 @@ func compareAgents(c *config) error {
 		passes := map[string]int{}
 		for _, ar := range byAgent[agent] {
 			if ar.solved {
-				passes[ar.task.name]++
+				passes[ar.task.taskName]++
 			}
 		}
 		k, n := 0, 0
-		for name, t := range common {
+		for taskName, t := range common {
 			if group != "all" && group != t.tier && group != t.category {
 				continue
 			}
 			n++
-			if passes[name] >= c.passes {
+			if passes[taskName] >= c.passes {
 				k++
 			}
 		}
@@ -236,15 +236,15 @@ func compareAgents(c *config) error {
 	passChart("Tasks solved by category, "+model, "pass-rate-category", taskCategories)
 
 	var names []string
-	for name := range common {
-		names = append(names, name)
+	for taskName := range common {
+		names = append(names, taskName)
 	}
 	sort.Strings(names)
 	var gridRows []gridRow
-	for _, name := range names {
-		r := gridRow{task: name, category: common[name].category, tier: common[name].tier}
+	for _, taskName := range names {
+		r := gridRow{task: taskName, category: common[taskName].category, tier: common[taskName].tier}
 		for _, a := range agents {
-			outcomes := runsOf[a][name]
+			outcomes := runsOf[a][taskName]
 			k := 0
 			for _, ok := range outcomes {
 				if ok {

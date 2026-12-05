@@ -54,7 +54,7 @@ func compareConditions(c *config, labelList string) error {
 	var conditions []conditionRun
 	for i, r := range runs {
 		rc := *c
-		rc.run = r.name
+		rc.run = r.runName
 		if err := rc.runSettingsRead(); err != nil {
 			return err
 		}
@@ -64,7 +64,7 @@ func compareConditions(c *config, labelList string) error {
 				cr.runs[row.agent] = map[string][]agentRun{}
 				cr.agents = append(cr.agents, row.agent)
 			}
-			ar := agentRun{task: task{name: row.task, tier: row.tier, category: row.category}, solved: row.solved == "yes",
+			ar := agentRun{task: task{taskName: row.task, tier: row.tier, category: row.category}, solved: row.solved == "yes",
 				calls: row.calls, tokensIn: row.tokensIn, tokensOut: row.tokensOut, cacheRead: row.tokensCacheRead, cacheW: row.tokensCacheWrite,
 				wallSeconds: float64(row.wall) / 1e6}
 			if row.tokens == "reply" {
@@ -77,9 +77,9 @@ func compareConditions(c *config, labelList string) error {
 			rounds[fmt.Sprintf("%s %s %d", row.agent, row.task, row.repeat)]++
 		}
 		for agent, tasks := range cr.runs {
-			for name, ars := range tasks {
+			for taskName, ars := range tasks {
 				for k := range ars {
-					ars[k].rounds = rounds[fmt.Sprintf("%s %s %d", agent, name, k+1)]
+					ars[k].rounds = rounds[fmt.Sprintf("%s %s %d", agent, taskName, k+1)]
 				}
 			}
 		}
@@ -91,7 +91,7 @@ func compareConditions(c *config, labelList string) error {
 	for _, cr := range conditions[1:] {
 		if (cr.run.model != model && c.conditionVary != "model") || !slices.Equal(cr.agents, agents) || (cr.run.passes != conditions[0].run.passes && c.conditionVary != "model") {
 			return fmt.Errorf("%s has model %s, agents %v and passes %d, %s has %s, %v and %d: the runs differ in more than one condition",
-				cr.run.name, cr.run.model, cr.agents, cr.run.passes, conditions[0].run.name, model, agents, conditions[0].run.passes)
+				cr.run.runName, cr.run.model, cr.agents, cr.run.passes, conditions[0].run.runName, model, agents, conditions[0].run.passes)
 		}
 	}
 	if c.conditionVary == "model" {
@@ -105,26 +105,26 @@ func compareConditions(c *config, labelList string) error {
 	}
 	// Only tasks every condition ran for every agent are compared.
 	common := map[string]task{}
-	for name, ars := range conditions[0].runs[agents[0]] {
+	for taskName, ars := range conditions[0].runs[agents[0]] {
 		all := true
 		for _, cr := range conditions {
 			for _, a := range agents {
-				all = all && len(cr.runs[a][name]) > 0
+				all = all && len(cr.runs[a][taskName]) > 0
 			}
 		}
 		if all {
-			common[name] = ars[0].task
+			common[taskName] = ars[0].task
 		}
 	}
 	var names []string
-	for name := range common {
-		names = append(names, name)
+	for taskName := range common {
+		names = append(names, taskName)
 	}
 	sort.Strings(names)
 	passesText := conditionPassesText(conditions)
-	solvedTask := func(cr conditionRun, agent, name string) bool {
+	solvedTask := func(cr conditionRun, agent, taskName string) bool {
 		k := 0
-		for _, ar := range cr.runs[agent][name] {
+		for _, ar := range cr.runs[agent][taskName] {
 			if ar.solved {
 				k++
 			}
@@ -133,14 +133,14 @@ func compareConditions(c *config, labelList string) error {
 	}
 	solved := func(cr conditionRun, agentList []string, group string) (int, int) {
 		k, n := 0, 0
-		for _, name := range names {
-			t := common[name]
+		for _, taskName := range names {
+			t := common[taskName]
 			if group != "all" && group != t.tier && group != t.category {
 				continue
 			}
 			for _, a := range agentList {
 				n++
-				if solvedTask(cr, a, name) {
+				if solvedTask(cr, a, taskName) {
 					k++
 				}
 			}
@@ -150,9 +150,9 @@ func compareConditions(c *config, labelList string) error {
 	runsOf := func(cr conditionRun, group string) []agentRun {
 		var out []agentRun
 		for _, a := range agents {
-			for _, name := range names {
-				if group == "all" || common[name].category == group {
-					out = append(out, cr.runs[a][name]...)
+			for _, taskName := range names {
+				if group == "all" || common[taskName].category == group {
+					out = append(out, cr.runs[a][taskName]...)
 				}
 			}
 		}
@@ -178,7 +178,7 @@ func compareConditions(c *config, labelList string) error {
 		len(conditions), model, strings.Join(agents, ", "), len(names), passesText)
 	md.WriteString("| Condition | Run |\n|---|---|\n")
 	for _, cr := range conditions {
-		fmt.Fprintf(&md, "| %s | [%s](%s.results.md) |\n", cr.label, cr.run.name, cr.run.name)
+		fmt.Fprintf(&md, "| %s | [%s](%s.results.md) |\n", cr.label, cr.run.runName, cr.run.runName)
 	}
 	groups := append(append([]string{"all"}, taskTiers...), taskCategories...)
 	md.WriteString("\n## Tasks solved\n\nEach cell counts agent and task pairs, N of M.\n\n| Condition | Agent | " + strings.Join(groups, " | ") + " |\n|---|---|" + strings.Repeat("---|", len(groups)) + "\n")
@@ -222,22 +222,22 @@ func compareConditions(c *config, labelList string) error {
 	}
 	md.WriteString("\n## Tasks whose outcome changed\n\nA task of an agent is listed when the conditions do not all agree on it.\n\n| Agent | Task | " + strings.Join(conditionLabels(conditions), " | ") + " |\n|---|---|" + strings.Repeat("---|", len(conditions)) + "\n")
 	for _, a := range agents {
-		for _, name := range names {
+		for _, taskName := range names {
 			var cells []string
 			same := true
 			for _, cr := range conditions {
-				ok := solvedTask(cr, a, name)
-				same = same && ok == solvedTask(conditions[0], a, name)
+				ok := solvedTask(cr, a, taskName)
+				same = same && ok == solvedTask(conditions[0], a, taskName)
 				k := 0
-				for _, ar := range cr.runs[a][name] {
+				for _, ar := range cr.runs[a][taskName] {
 					if ar.solved {
 						k++
 					}
 				}
-				cells = append(cells, fmt.Sprintf("%s %d of %d", map[bool]string{true: "solved", false: "not solved"}[ok], k, len(cr.runs[a][name])))
+				cells = append(cells, fmt.Sprintf("%s %d of %d", map[bool]string{true: "solved", false: "not solved"}[ok], k, len(cr.runs[a][taskName])))
 			}
 			if !same {
-				fmt.Fprintf(&md, "| %s | %s | %s |\n", a, name, strings.Join(cells, " | "))
+				fmt.Fprintf(&md, "| %s | %s | %s |\n", a, taskName, strings.Join(cells, " | "))
 			}
 		}
 	}
@@ -277,15 +277,15 @@ func compareConditions(c *config, labelList string) error {
 	}
 	for _, a := range agents {
 		var rows []gridRow
-		for _, name := range names {
-			r := gridRow{task: name, category: common[name].category, tier: common[name].tier}
+		for _, taskName := range names {
+			r := gridRow{task: taskName, category: common[taskName].category, tier: common[taskName].tier}
 			for _, cr := range conditions {
 				var outcomes []bool
-				for _, ar := range cr.runs[a][name] {
+				for _, ar := range cr.runs[a][taskName] {
 					outcomes = append(outcomes, ar.solved)
 				}
 				r.runs = append(r.runs, outcomes)
-				r.solved = append(r.solved, solvedTask(cr, a, name))
+				r.solved = append(r.solved, solvedTask(cr, a, taskName))
 			}
 			rows = append(rows, r)
 		}
@@ -385,15 +385,15 @@ func conditionMean(v []float64) float64 {
 // type, with the runs of each agent that failed them under each condition,
 // and then every failed run with the judge's note from its results.md.
 func conditionErrorTypesWrite(c *config, md *strings.Builder, conditions []conditionRun, agents, names []string) error {
-	type errorTask struct{ errorType, name string }
+	type errorTask struct{ errorType, taskName string }
 	var tasks []errorTask
-	for _, name := range names {
-		t, err := c.taskMetaRead(name)
+	for _, taskName := range names {
+		t, err := c.taskMetaRead(taskName)
 		if err != nil {
 			return err
 		}
 		if t.errorType != "" {
-			tasks = append(tasks, errorTask{t.errorType, name})
+			tasks = append(tasks, errorTask{t.errorType, taskName})
 		}
 	}
 	if len(tasks) == 0 {
@@ -407,13 +407,13 @@ func conditionErrorTypesWrite(c *config, md *strings.Builder, conditions []condi
 			var hits []string
 			for _, a := range agents {
 				failed := 0
-				for _, ar := range cr.runs[a][et.name] {
+				for _, ar := range cr.runs[a][et.taskName] {
 					if !ar.solved {
 						failed++
 					}
 				}
 				if failed > 0 {
-					hits = append(hits, fmt.Sprintf("%s %d of %d", a, failed, len(cr.runs[a][et.name])))
+					hits = append(hits, fmt.Sprintf("%s %d of %d", a, failed, len(cr.runs[a][et.taskName])))
 				}
 			}
 			if len(hits) == 0 {
@@ -421,11 +421,11 @@ func conditionErrorTypesWrite(c *config, md *strings.Builder, conditions []condi
 			}
 			cells = append(cells, strings.Join(hits, ", "))
 		}
-		fmt.Fprintf(md, "| %s | %s | %s |\n", et.errorType, et.name, strings.Join(cells, " | "))
+		fmt.Fprintf(md, "| %s | %s | %s |\n", et.errorType, et.taskName, strings.Join(cells, " | "))
 	}
 	md.WriteString("\n## Failed runs\n\nEvery run that failed, with the first 200 bytes of the judge's note.\n\n| Condition | Agent | Task | Run | Note |\n|---|---|---|---|---|\n")
 	for _, cr := range conditions {
-		data, err := os.ReadFile(filepath.Join(c.runs, cr.run.name+".results.md"))
+		data, err := os.ReadFile(filepath.Join(c.runs, cr.run.runName+".results.md"))
 		if err != nil {
 			return err
 		}

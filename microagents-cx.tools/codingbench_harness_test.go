@@ -390,7 +390,7 @@ func tapeToolDefinitions(t *testing.T, tape []byte) []codeToolDefinition {
 		}
 		var defs []codeToolDefinition
 		for _, d := range request.Tools {
-			if d.Name == codeToolRunCx || d.Name == codeToolCheck {
+			if d.ToolName == codeToolRunCx || d.ToolName == codeToolCheck {
 				var schema any
 				json.Unmarshal(d.InputSchema, &schema)
 				d.InputSchema, _ = json.Marshal(schema)
@@ -416,7 +416,7 @@ func TestCodeToolParityAcrossHarnesses(t *testing.T) {
 		var schema any
 		json.Unmarshal(d.InputSchema, &schema)
 		d.InputSchema, _ = json.Marshal(schema)
-		want = append(want, codeToolDefinition{Name: d.Name, Description: d.Description, InputSchema: d.InputSchema})
+		want = append(want, codeToolDefinition{ToolName: d.ToolName, Description: d.Description, InputSchema: d.InputSchema})
 	}
 	compared := 0
 	for _, task := range runTaskNames(t, c) {
@@ -665,7 +665,7 @@ func TestMalformedModelReplies(t *testing.T) {
 			t.Errorf("%q: a final reply of %q", events, text)
 		}
 	}
-	if _, found := tapeInboundMessage([]byte("inbound\ttelegram\t1\n")); found {
+	if _, found := tapeUserRequestText([]byte("inbound\ttelegram\t1\n")); found {
 		t.Error("a cut inbound record holds a message")
 	}
 }

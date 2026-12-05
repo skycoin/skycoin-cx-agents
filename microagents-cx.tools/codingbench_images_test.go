@@ -74,7 +74,7 @@ func TestImageTasksJudged(t *testing.T) {
 		if problem := startingFilesCheck(c, name); problem != "" {
 			t.Errorf("%s: %s", name, problem)
 		}
-		message, err := taskMessage(c, name, "femtoclaw")
+		message, err := taskUserRequestText(c, name, "femtoclaw")
 		if err != nil || strings.Contains(message, "CX") && !strings.Contains(name, "read-text") {
 			t.Errorf("%s: message %q %v", name, message, err)
 		}

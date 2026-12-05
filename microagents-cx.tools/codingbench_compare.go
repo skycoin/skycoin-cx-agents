@@ -26,9 +26,9 @@ const (
 
 // compareRun is one recorded model run and its settings.
 type compareRun struct {
-	name, model string
-	passes      int
-	rows        []metricsRow
+	runName, model string
+	passes         int
+	rows           []metricsRow
 }
 
 // compareRecordRounds are the round rows of the recording, with the model.
@@ -54,20 +54,20 @@ func (r compareRun) recordTotals() []metricsRow {
 
 func compareRunsRead(c *config, names []string) ([]compareRun, error) {
 	var runs []compareRun
-	for _, name := range names {
+	for _, runName := range names {
 		rc := *c
-		rc.run = name
+		rc.run = runName
 		if err := rc.runSettingsRead(); err != nil {
 			return nil, err
 		}
 		if rc.scripted {
-			return nil, fmt.Errorf("%s is scripted: a harness check, not a model run, and is not compared", name)
+			return nil, fmt.Errorf("%s is scripted: a harness check, not a model run, and is not compared", runName)
 		}
-		rows, err := metricsRead(filepath.Join(c.runs, name+".metrics.tsv"))
+		rows, err := metricsRead(filepath.Join(c.runs, runName+".metrics.tsv"))
 		if err != nil {
 			return nil, err
 		}
-		run := compareRun{name: name, passes: rc.passes, rows: rows}
+		run := compareRun{runName: runName, passes: rc.passes, rows: rows}
 		for _, row := range rows {
 			if row.phase == "record" {
 				run.model = row.model
@@ -75,7 +75,7 @@ func compareRunsRead(c *config, names []string) ([]compareRun, error) {
 			}
 		}
 		if run.model == "" {
-			return nil, fmt.Errorf("%s.metrics.tsv has no recording rows", name)
+			return nil, fmt.Errorf("%s.metrics.tsv has no recording rows", runName)
 		}
 		if err := modelbackend.PriceLoad(run.model, c.priceList); err != nil {
 			return nil, err
@@ -141,10 +141,10 @@ func compareSVG(height int, body string) string {
 
 func compareLegend(b *strings.Builder, y float64, names, colors []string) float64 {
 	x := 0.0
-	for i, name := range names {
-		chartRect(b, x, y-13, 16, 16, colors[i], name)
-		chartText(b, x+22, y, "t", "start", name)
-		x += 44 + float64(len(name))*9
+	for i, legendName := range names {
+		chartRect(b, x, y-13, 16, 16, colors[i], legendName)
+		chartText(b, x+22, y, "t", "start", legendName)
+		x += 44 + float64(len(legendName))*9
 	}
 	return y + 14
 }
@@ -221,16 +221,16 @@ func compareTaskGrid(runs []compareRun) []chartSection {
 		}
 	}
 	var names []string
-	for name := range meta {
-		names = append(names, name)
+	for taskName := range meta {
+		names = append(names, taskName)
 	}
 	sort.Strings(names)
 	var rows []gridRow
-	for _, name := range names {
-		r := gridRow{task: name, category: meta[name].category, tier: meta[name].tier}
+	for _, taskName := range names {
+		r := gridRow{task: taskName, category: meta[taskName].category, tier: meta[taskName].tier}
 		for i := range runs {
 			for _, agent := range agents {
-				k := key{agent, name}
+				k := key{agent, taskName}
 				r.runs = append(r.runs, outcomes[i][k])
 				r.solved = append(r.solved, solved[i][k])
 			}
@@ -326,7 +326,7 @@ func compareTokens(runs []compareRun, out bool) chartSection {
 		colors = append(colors, compareModelColors[i])
 	}
 	y := compareLegend(&b, 20, names, colors) + 6
-	value := func(r metricsRow) int {
+	tokenCount := func(r metricsRow) int {
 		if out {
 			return r.tokensOut
 		}
@@ -341,7 +341,7 @@ func compareTokens(runs []compareRun, out bool) chartSection {
 	for i, run := range runs {
 		for _, r := range run.recordTotals() {
 			k := key{i, r.task}
-			sum[k] += value(r)
+			sum[k] += tokenCount(r)
 			count[k]++
 			taskSet[r.task] = true
 		}
@@ -436,7 +436,7 @@ func compareHarness(runs []compareRun) chartSection {
 	parts := []chartTimePart{chartTimeParts[0], chartTimeParts[1], chartTimeParts[3]}
 	var names, colors []string
 	for _, p := range parts {
-		names = append(names, p.name)
+		names = append(names, p.partName)
 		colors = append(colors, p.color)
 	}
 	y := compareLegend(&b, 20, names, colors) + 6
@@ -459,7 +459,7 @@ func compareHarness(runs []compareRun) chartSection {
 					}
 					l.rounds++
 					for i, p := range parts {
-						l.values[i] += float64(p.value(r))
+						l.values[i] += float64(p.partValue(r))
 					}
 				}
 				if l.rounds == 0 {
@@ -490,7 +490,7 @@ func compareHarness(runs []compareRun) chartSection {
 			total := 0.0
 			for i, p := range parts {
 				w := barWidth * l.values[i] / maxValue
-				chartRect(&b, x, y-18, w, 24, p.color, fmt.Sprintf("%s %s %.3f ms per round over %d rounds", l.label, p.name, l.values[i], l.rounds))
+				chartRect(&b, x, y-18, w, 24, p.color, fmt.Sprintf("%s %s %.3f ms per round over %d rounds", l.label, p.partName, l.values[i], l.rounds))
 				x += w
 				total += l.values[i]
 			}
@@ -567,9 +567,9 @@ func compareModelRuns(c *config) error {
 }
 
 // compareMarkdown holds the numbers of the charts as tables.
-func compareMarkdown(name string, runs []compareRun) string {
+func compareMarkdown(compareName string, runs []compareRun) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Coding benchmark %s\n\nThis file puts the model runs side by side. `codingbench -mode compare` writes it and [%s.compare.html](%s.compare.html) from the metrics.tsv of each run. Every number is measured on real model replies. The scripted stub run is a harness check with scripted answers and is kept out.\n\n", name, name, name)
+	fmt.Fprintf(&b, "# Coding benchmark %s\n\nThis file puts the model runs side by side. `codingbench -mode compare` writes it and [%s.compare.html](%s.compare.html) from the metrics.tsv of each run. Every number is measured on real model replies. The scripted stub run is a harness check with scripted answers and is kept out.\n\n", compareName, compareName, compareName)
 	var categories []string
 	for _, cat := range taskCategories {
 		for _, run := range runs {
@@ -599,7 +599,7 @@ func compareMarkdown(name string, runs []compareRun) string {
 				}
 				return fmt.Sprintf("%d of %d", solved, total)
 			}
-			fmt.Fprintf(&b, "| %s | %s | %s | %s |", run.model, agent, run.name, count(func(compareTask) bool { return true }))
+			fmt.Fprintf(&b, "| %s | %s | %s | %s |", run.model, agent, run.runName, count(func(compareTask) bool { return true }))
 			for _, tier := range taskTiers {
 				fmt.Fprintf(&b, " %s |", count(func(t compareTask) bool { return t.tier == tier }))
 			}

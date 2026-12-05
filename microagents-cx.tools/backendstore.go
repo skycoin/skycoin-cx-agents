@@ -241,16 +241,16 @@ func (s *memoServer) lookup(key string) (int, []byte, bool, error) {
 
 func (s *memoServer) store(key string, request []byte, status int, response []byte) error {
 	return s.db.Update(func(tx *bolt.Tx) error {
-		for name, value := range map[string][]byte{
+		for bucketName, bucketBytes := range map[string][]byte{
 			string(responsesBucket): response,
 			string(statusesBucket):  []byte(strconv.Itoa(status)),
 			string(requestsBucket):  request,
 		} {
-			bucket, err := tx.CreateBucketIfNotExists([]byte(name))
+			bucket, err := tx.CreateBucketIfNotExists([]byte(bucketName))
 			if err != nil {
 				return err
 			}
-			if err := bucket.Put([]byte(key), value); err != nil {
+			if err := bucket.Put([]byte(key), bucketBytes); err != nil {
 				return err
 			}
 		}
@@ -581,8 +581,8 @@ func runListDirectory(args []string) error {
 	if err != nil {
 		return err
 	}
-	for _, name := range names {
-		fmt.Println(name)
+	for _, fileName := range names {
+		fmt.Println(fileName)
 	}
 	return nil
 }

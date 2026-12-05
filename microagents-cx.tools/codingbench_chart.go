@@ -34,8 +34,8 @@ type chartSection struct {
 
 // chartTimePart is one part of a stacked time bar.
 type chartTimePart struct {
-	name, color string
-	value       func(metricsRow) int64
+	partName, color string
+	partValue       func(metricsRow) int64
 }
 
 var chartTimeParts = []chartTimePart{
@@ -56,9 +56,9 @@ var chartAgentColors = map[string]string{"femtoclaw": "var(--series-1)", "mimicl
 
 // chartMetric is one metric of the per agent and agent against agent charts.
 type chartMetric struct {
-	name, unit string
-	time       bool
-	value      func(metricsRow) float64
+	metricName, unit string
+	time             bool
+	metricValue      func(metricsRow) float64
 }
 
 func chartMetrics(rows []metricsRow) []chartMetric {
@@ -99,10 +99,10 @@ func chartText(b *strings.Builder, x, y float64, class, anchor, text string) {
 // the y below it.
 func chartLegend(b *strings.Builder, names, colors []string) float64 {
 	x, y := 0.0, 16.0
-	for i, name := range names {
-		chartRect(b, x, y-9, 10, 10, colors[i], name)
-		chartText(b, x+14, y, "t", "start", name)
-		x += 24 + float64(len(name))*7
+	for i, legendName := range names {
+		chartRect(b, x, y-9, 10, 10, colors[i], legendName)
+		chartText(b, x+14, y, "t", "start", legendName)
+		x += 24 + float64(len(legendName))*7
 	}
 	return y + 14
 }
@@ -190,7 +190,7 @@ func chartHarness(rows, totals []metricsRow, agent string) chartSection {
 	var b strings.Builder
 	names, colors := []string{}, []string{}
 	for _, p := range chartTimeParts {
-		names, colors = append(names, p.name), append(colors, p.color)
+		names, colors = append(names, p.partName), append(colors, p.color)
 	}
 	y := chartLegend(&b, names, colors) + 10
 	chartText(&b, chartLabelWidth+10, y, "m", "start", "harness")
@@ -222,9 +222,9 @@ func chartHarness(rows, totals []metricsRow, agent string) chartSection {
 				chartText(&b, chartLabelWidth+180, y-4, "t", "end", strconv.Itoa(roundCount(rows, r)))
 				x := barX
 				for _, p := range chartTimeParts {
-					w := barWidth * float64(p.value(r)) / float64(maxTotal)
+					w := barWidth * float64(p.partValue(r)) / float64(maxTotal)
 					if w > 0 {
-						chartRect(&b, x, y-12, w, 10, p.color, fmt.Sprintf("%s %s %s: %s %s ms", task, label, agent, p.name, milliseconds(p.value(r))))
+						chartRect(&b, x, y-12, w, 10, p.color, fmt.Sprintf("%s %s %s: %s %s ms", task, label, agent, p.partName, milliseconds(p.partValue(r))))
 						x += w + 1
 					}
 				}
@@ -259,7 +259,7 @@ func chartAgent(rows, totals []metricsRow, agent string) chartSection {
 	for i, m := range metrics {
 		for _, r := range totals {
 			if r.agent == agent && chartHarnessColors[harnessLabel(r)] != "" {
-				maxima[i] = max(maxima[i], m.value(chartWithTurns(rows, r)))
+				maxima[i] = max(maxima[i], m.metricValue(chartWithTurns(rows, r)))
 			}
 		}
 		if maxima[i] == 0 {
@@ -274,8 +274,8 @@ func chartAgent(rows, totals []metricsRow, agent string) chartSection {
 	y := chartLegend(&b, labels, colors) + 14
 	for i, m := range metrics {
 		x := float64(chartLabelWidth) + float64(i)*columnWidth
-		name, estimated, _ := strings.Cut(m.name, " (")
-		chartText(&b, x, y, "m", "start", name)
+		metricName, estimated, _ := strings.Cut(m.metricName, " (")
+		chartText(&b, x, y, "m", "start", metricName)
 		if estimated != "" {
 			chartText(&b, x, y+13, "m", "start", "("+estimated)
 		}
@@ -299,14 +299,14 @@ func chartAgent(rows, totals []metricsRow, agent string) chartSection {
 					if !found {
 						continue
 					}
-					v := m.value(r)
+					v := m.metricValue(r)
 					chartRect(&b, x, y+3+float64(k)*6, (columnWidth-14)*v/maxima[i], 5, chartHarnessColors[label],
-						fmt.Sprintf("%s %s %s: %s", task, label, m.name, chartNumber(v, m.unit)))
+						fmt.Sprintf("%s %s %s: %s", task, label, m.metricName, chartNumber(v, m.unit)))
 				}
 				continue
 			}
-			v := m.value(reference)
-			chartRect(&b, x, y+6, barMax*v/maxima[i], 9, "var(--series-1)", fmt.Sprintf("%s %s: %s", task, m.name, chartNumber(v, m.unit)))
+			v := m.metricValue(reference)
+			chartRect(&b, x, y+6, barMax*v/maxima[i], 9, "var(--series-1)", fmt.Sprintf("%s %s: %s", task, m.metricName, chartNumber(v, m.unit)))
 			chartText(&b, x+barMax*v/maxima[i]+4, y+14, "m", "start", chartNumber(v, ""))
 		}
 		y += rowHeight
@@ -341,13 +341,13 @@ func chartAgentVersus(rows, totals []metricsRow, harness string) chartSection {
 		maximum := 0.0
 		for _, r := range totals {
 			if harnessLabel(r) == harness {
-				maximum = max(maximum, m.value(chartWithTurns(rows, r)))
+				maximum = max(maximum, m.metricValue(chartWithTurns(rows, r)))
 			}
 		}
 		if maximum == 0 {
 			maximum = 1
 		}
-		title := m.name
+		title := m.metricName
 		if m.time {
 			title += ", " + harness
 		}
@@ -362,9 +362,9 @@ func chartAgentVersus(rows, totals []metricsRow, harness string) chartSection {
 				if !found {
 					continue
 				}
-				v := m.value(chartWithTurns(rows, r))
+				v := m.metricValue(chartWithTurns(rows, r))
 				chartRect(&b, px+labelWidth, ty+float64(a)*6, barWidth*v/maximum, 5, chartAgentColors[agent],
-					fmt.Sprintf("%s %s %s: %s", task, agent, m.name, chartNumber(v, m.unit)))
+					fmt.Sprintf("%s %s %s: %s", task, agent, m.metricName, chartNumber(v, m.unit)))
 			}
 		}
 	}
@@ -383,7 +383,7 @@ func chartTokens(rows, totals []metricsRow) chartSection {
 	y := chartLegend(&b, agents, []string{chartAgentColors[agents[0]], chartAgentColors[agents[1]]}) + 10
 	panelWidth := float64(chartWidth-chartLabelWidth-40) / 2
 	headers := []string{tokenHeader(rows, "tokens in"), tokenHeader(rows, "tokens out")}
-	value := []func(metricsRow) int{func(r metricsRow) int { return r.tokensIn }, func(r metricsRow) int { return r.tokensOut }}
+	tokenColumn := []func(metricsRow) int{func(r metricsRow) int { return r.tokensIn }, func(r metricsRow) int { return r.tokensOut }}
 	maxima := []int{1, 1}
 	for _, r := range totals {
 		maxima[0], maxima[1] = max(maxima[0], r.tokensIn), max(maxima[1], r.tokensOut)
@@ -415,7 +415,7 @@ func chartTokens(rows, totals []metricsRow) chartSection {
 					if !found {
 						continue
 					}
-					v := value[p](r)
+					v := tokenColumn[p](r)
 					chartRect(&b, x, y-10+float64(a)*6, (panelWidth-60)*float64(v)/float64(maxima[p]), 5, chartAgentColors[agent],
 						fmt.Sprintf("%s %s %s: %d", task, agent, headers[p], v))
 				}

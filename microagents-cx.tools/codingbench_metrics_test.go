@@ -44,7 +44,7 @@ func TestMetricsRowsSumTheRounds(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := &config{run: "r"}
-	rows := metricsRows(c, task{name: "t", tier: "easy", category: "fix-bug", network: "no"}, "femtoclaw", 2, run, tape)
+	rows := metricsRows(c, task{taskName: "t", tier: "easy", category: "fix-bug", network: "no"}, "femtoclaw", 2, run, tape)
 	if len(rows) != 3 {
 		t.Fatalf("%d rows, want 3", len(rows))
 	}

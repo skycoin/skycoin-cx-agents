@@ -34,7 +34,7 @@ const (
 // codeToolDefinition is a code tool as the model sees it. The CX ports and
 // the C references hold the same strings, see TestCodeToolDefinitionsInPorts.
 type codeToolDefinition struct {
-	Name        string          `json:"name"`
+	ToolName    string          `json:"name"`
 	Description string          `json:"description"`
 	InputSchema json.RawMessage `json:"input_schema"`
 	PromptLine  string          `json:"-"`
@@ -42,13 +42,13 @@ type codeToolDefinition struct {
 
 var codeToolDefinitions = []codeToolDefinition{
 	{
-		Name:        codeToolRunCx,
+		ToolName:    codeToolRunCx,
 		Description: "Compile and run CX files with cx and return the exit code, standard output and standard error. The program runs in a copy of /spiffs, so files it writes are discarded.",
 		InputSchema: json.RawMessage(`{"type":"object","properties":{"files":{"type":"array","items":{"type":"string"},"description":"CX files to run together, each a path starting with /spiffs/"},"args":{"type":"array","items":{"type":"string"},"description":"Optional arguments for the program"}},"required":["files"]}`),
 		PromptLine:  "- run_cx: Compile and run CX files on SPIFFS and get their output.\n",
 	},
 	{
-		Name:        codeToolCheck,
+		ToolName:    codeToolCheck,
 		Description: "Run the checks of the task on the files in /spiffs and return PASS or FAIL for each, with the difference when a program prints the wrong text.",
 		InputSchema: json.RawMessage(`{"type":"object","properties":{},"required":[]}`),
 		PromptLine:  "- check: Run the task's checks on the files on SPIFFS.\n",
@@ -65,9 +65,9 @@ func codeToolsParse(list string) ([]string, error) {
 		return nil, nil
 	}
 	names := strings.Split(list, ",")
-	for _, name := range names {
-		if name != codeToolRunCx && name != codeToolCheck {
-			return nil, fmt.Errorf("unknown code tool %q, want %s or %s", name, codeToolRunCx, codeToolCheck)
+	for _, toolName := range names {
+		if toolName != codeToolRunCx && toolName != codeToolCheck {
+			return nil, fmt.Errorf("unknown code tool %q, want %s or %s", toolName, codeToolRunCx, codeToolCheck)
 		}
 	}
 	return names, nil
@@ -76,7 +76,7 @@ func codeToolsParse(list string) ([]string, error) {
 // runTool is backendstore tool.
 func runTool(args []string) error {
 	fs := flag.NewFlagSet("tool", flag.ContinueOnError)
-	name := fs.String("name", "", "tool to run, run_cx or check")
+	toolName := fs.String("name", "", "tool to run, run_cx or check")
 	inputFile := fs.String("input", "", "file holding the tool input JSON")
 	cx := fs.String("cx", "", "cx binary")
 	spiffs := fs.String("spiffs", "spiffs", "folder of the agent's files, its /spiffs")
@@ -94,7 +94,7 @@ func runTool(args []string) error {
 		}
 		var defs []codeToolDefinition
 		for _, d := range codeToolDefinitions {
-			if slices.Contains(names, d.Name) {
+			if slices.Contains(names, d.ToolName) {
 				defs = append(defs, d)
 			}
 		}
@@ -111,13 +111,13 @@ func runTool(args []string) error {
 	}
 	c := &config{cx: *cx, root: *checks}
 	var output string
-	switch *name {
+	switch *toolName {
 	case codeToolRunCx:
 		output = codeToolRunCxOutput(c, *spiffs, input)
 	case codeToolCheck:
 		output = codeToolCheckOutput(c, *spiffs, *taskName)
 	default:
-		return fmt.Errorf("unknown tool %q", *name)
+		return fmt.Errorf("unknown tool %q", *toolName)
 	}
 	_, err = os.Stdout.WriteString(output)
 	return err
@@ -412,17 +412,17 @@ func codeToolsScriptedStep(c *config, taskName string, steps [][]toolCall) ([][]
 		if err != nil {
 			return nil, err
 		}
-		step = append(step, toolCall{Tool: codeToolRunCx, Input: input})
+		step = append(step, toolCall{ToolName: codeToolRunCx, Input: input})
 		break
 	}
 	if slices.Contains(c.codeTools, codeToolCheck) {
-		step = append(step, toolCall{Tool: codeToolCheck, Input: json.RawMessage(`{}`)})
+		step = append(step, toolCall{ToolName: codeToolCheck, Input: json.RawMessage(`{}`)})
 	}
 	if len(step) == 0 {
 		return steps, nil
 	}
 	at := len(steps)
-	if at > 0 && len(steps[at-1]) == 1 && steps[at-1][0].Tool == "say" {
+	if at > 0 && len(steps[at-1]) == 1 && steps[at-1][0].ToolName == "say" {
 		at--
 		var say string
 		if err := json.Unmarshal(steps[at][0].Input, &say); err != nil {
@@ -432,7 +432,7 @@ func codeToolsScriptedStep(c *config, taskName string, steps [][]toolCall) ([][]
 		if err != nil {
 			return nil, err
 		}
-		steps[at] = []toolCall{{Tool: "say", Input: ran}}
+		steps[at] = []toolCall{{ToolName: "say", Input: ran}}
 	}
 	return slices.Insert(steps, at, step), nil
 }

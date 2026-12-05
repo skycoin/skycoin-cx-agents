@@ -39,9 +39,9 @@ var palette = color.Palette{colorWhite, colorBlack, colorRed, colorBlue, colorGr
 
 // imageUse is one image and the tasks whose starting files hold it.
 type imageUse struct {
-	name  string
-	draw  func() *image.Paletted
-	tasks []string
+	imageName string
+	draw      func() *image.Paletted
+	tasks     []string
 }
 
 var imageUses = []imageUse{
@@ -156,8 +156,8 @@ func imageEncode(picture *image.Paletted) ([]byte, error) {
 }
 
 // imageFileName is the starting file of task that holds image name.
-func imageFileName(dir, task, name string) string {
-	return filepath.Join(dir, task+".spiffs+images+"+name)
+func imageFileName(dir, task, imageName string) string {
+	return filepath.Join(dir, task+".spiffs+images+"+imageName)
 }
 
 func main() {
@@ -170,7 +170,7 @@ func main() {
 			os.Exit(1)
 		}
 		for _, task := range use.tasks {
-			if err := os.WriteFile(imageFileName(*dir, task, use.name), data, 0o644); err != nil {
+			if err := os.WriteFile(imageFileName(*dir, task, use.imageName), data, 0o644); err != nil {
 				fmt.Fprintln(os.Stderr, err)
 				os.Exit(1)
 			}

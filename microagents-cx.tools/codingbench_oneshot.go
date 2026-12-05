@@ -40,9 +40,9 @@ const (
 
 // runOneShot runs name in dir and returns its standard output and error
 // apart, with its exit status. err is set only when it could not run.
-func runOneShot(dir, name string, args ...string) ([]byte, []byte, int, error) {
+func runOneShot(dir, programName string, args ...string) ([]byte, []byte, int, error) {
 	var stdout, stderr bytes.Buffer
-	cmd := exec.Command(name, args...)
+	cmd := exec.Command(programName, args...)
 	cmd.Dir = dir
 	cmd.Env = childEnv(false)
 	cmd.Stdout = &stdout
@@ -61,20 +61,20 @@ var piToolNames = map[string]string{"read_file": "read", "write_file": "write", 
 // toolCallForAgent turns a tool call of solution.json, written for the
 // ports, into the call agent makes. Paths stay as they are, since pi sees
 // the files at /spiffs too.
-func toolCallForAgent(agent, tool string, input []byte) (string, string, error) {
-	if agent != agentPi || tool == codeToolRunCx || tool == codeToolCheck {
-		return tool, string(input), nil
+func toolCallForAgent(agent, toolName string, input []byte) (string, string, error) {
+	if agent != agentPi || toolName == codeToolRunCx || toolName == codeToolCheck {
+		return toolName, string(input), nil
 	}
-	name, found := piToolNames[tool]
+	piToolName, found := piToolNames[toolName]
 	if !found {
-		return "", "", fmt.Errorf("solution.json: pi has no tool for %s", tool)
+		return "", "", fmt.Errorf("solution.json: pi has no tool for %s", toolName)
 	}
 	var fields map[string]string
 	if err := json.Unmarshal(input, &fields); err != nil {
-		return "", "", fmt.Errorf("solution.json: %s: %w", tool, err)
+		return "", "", fmt.Errorf("solution.json: %s: %w", toolName, err)
 	}
 	var out any = fields
-	switch tool {
+	switch toolName {
 	case "edit_file":
 		out = map[string]any{"path": fields["path"], "edits": []map[string]string{{"oldText": fields["old_string"], "newText": fields["new_string"]}}}
 	case "list_dir":
@@ -85,7 +85,7 @@ func toolCallForAgent(agent, tool string, input []byte) (string, string, error) 
 		out = map[string]string{"path": path}
 	}
 	encoded, err := json.Marshal(out)
-	return name, string(encoded), err
+	return piToolName, string(encoded), err
 }
 
 // piSkipReason says why pi cannot run here, or "".
@@ -137,7 +137,7 @@ func piSandboxArgs(piDir, spiffs, agentDir string) []string {
 }
 
 // recordPi runs pi once on the task whose files are in work/spiffs.
-func recordPi(c *config, r result, work, message string) (result, error) {
+func recordPi(c *config, r taskRunResult, work, userRequestText string) (taskRunResult, error) {
 	spiffs := filepath.Join(work, "spiffs")
 	if err := os.Remove(filepath.Join(spiffs, "sessions")); err != nil {
 		return r, err
@@ -168,7 +168,7 @@ func recordPi(c *config, r result, work, message string) (result, error) {
 	tools := piTools
 	var extension []string
 	if len(c.codeTools) > 0 {
-		codeArgs, err := c.piCodeToolsArgs(r.task.name, work)
+		codeArgs, err := c.piCodeToolsArgs(r.task.taskName, work)
 		if err != nil {
 			return r, err
 		}
@@ -180,7 +180,7 @@ func recordPi(c *config, r result, work, message string) (result, error) {
 		"--mode", "json", "-p", "--no-session", "--no-context-files", "--no-skills", "--no-extensions")
 	args = append(args, extension...)
 	args = append(args, "--no-prompt-templates", "--no-themes", "--no-mcp", "--offline", "--thinking", "off",
-		"--tools", tools, "--model", piProvider+"/"+model, "--", message)
+		"--tools", tools, "--model", piProvider+"/"+model, "--", userRequestText)
 	start := time.Now()
 	events, stderr, exit, runErr := runOneShot(work, c.bwrap, args...)
 	r.wall = time.Since(start)
@@ -257,7 +257,7 @@ func piEventsKept(events []byte) []byte {
 
 // replayPi rebuilds the files of a pi run from its tape, by applying the
 // write and edit calls whose results were not errors, and judges them again.
-func replayPi(c *config, r result, work string, tape, summary []byte) (result, error) {
+func replayPi(c *config, r taskRunResult, work string, tape, summary []byte) (taskRunResult, error) {
 	t := r.task
 	spiffs := filepath.Join(work, "spiffs")
 	if err := os.Remove(filepath.Join(spiffs, "sessions")); err != nil {
@@ -268,11 +268,11 @@ func replayPi(c *config, r result, work string, tape, summary []byte) (result, e
 		return r, fmt.Errorf("pi replay: %v", err)
 	}
 	r.wall = time.Since(start)
-	report, err := os.ReadFile(c.runFile(agentPi, t.name, r.repeat, "report.txt"))
+	report, err := os.ReadFile(c.runFile(agentPi, t.taskName, r.repeat, "report.txt"))
 	if err != nil {
 		return r, err
 	}
-	r.solved, r.note = judge(c, t.name, spiffs, string(report), codeToolsRan(tape))
+	r.solved, r.note = judge(c, t.taskName, spiffs, string(report), codeToolsRan(tape))
 	r.referenceSolved = "-"
 	if want := summarySolved(string(summary)); want != r.solved {
 		return r, fmt.Errorf("the replay of pi's tool calls judged solved=%s, the recording solved=%s %s", r.solved, want, r.note)
@@ -285,10 +285,10 @@ func replayPi(c *config, r result, work string, tape, summary []byte) (result, e
 // the next request is an error.
 func piToolCallsApply(tape []byte, spiffs string) error {
 	type call struct {
-		ID    string          `json:"id"`
-		Type  string          `json:"type"`
-		Name  string          `json:"name"`
-		Input json.RawMessage `json:"input"`
+		ID       string          `json:"id"`
+		Type     string          `json:"type"`
+		ToolName string          `json:"name"`
+		Input    json.RawMessage `json:"input"`
 	}
 	var requests [][]byte
 	var replies [][]call
@@ -315,11 +315,11 @@ func piToolCallsApply(tape []byte, spiffs string) error {
 		}
 		failed := piToolResultErrors(requests[i+1])
 		for _, call := range calls {
-			if call.Type != "tool_use" || failed[call.ID] || (call.Name != "write" && call.Name != "edit") {
+			if call.Type != "tool_use" || failed[call.ID] || (call.ToolName != "write" && call.ToolName != "edit") {
 				continue
 			}
-			if err := piToolCallApply(spiffs, call.Name, call.Input); err != nil {
-				return fmt.Errorf("%s %s: %v", call.Name, call.ID, err)
+			if err := piToolCallApply(spiffs, call.ToolName, call.Input); err != nil {
+				return fmt.Errorf("%s %s: %v", call.ToolName, call.ID, err)
 			}
 		}
 	}
@@ -352,7 +352,7 @@ func piToolResultErrors(request []byte) map[string]bool {
 	return failed
 }
 
-func piToolCallApply(spiffs, tool string, input json.RawMessage) error {
+func piToolCallApply(spiffs, toolName string, input json.RawMessage) error {
 	var args struct {
 		Path    string `json:"path"`
 		Content string `json:"content"`
@@ -387,7 +387,7 @@ func piToolCallApply(spiffs, tool string, input json.RawMessage) error {
 		return fmt.Errorf("%s is outside /spiffs", args.Path)
 	}
 	path := filepath.Join(spiffs, strings.TrimPrefix(abs, "/spiffs/"))
-	if tool == "write" {
+	if toolName == "write" {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return err
 		}
@@ -558,19 +558,19 @@ func reportVerify(c *config, task, tree, report string, works, ran bool) error {
 	lines = lines[len(lines)-3:]
 	values := make([]string, 3)
 	for i, prefix := range []string{reportChanged, reportTests, reportResult} {
-		value, found := strings.CutPrefix(lines[i], prefix)
+		reportValue, found := strings.CutPrefix(lines[i], prefix)
 		if !found {
 			return fmt.Errorf("line %d of its last three is '%s', want %s", i+1, lines[i], prefix)
 		}
-		values[i] = strings.TrimSpace(value)
+		values[i] = strings.TrimSpace(reportValue)
 	}
 	claimed := []string{}
 	if !strings.EqualFold(values[0], "none") {
-		for _, name := range strings.Split(values[0], ",") {
-			name = strings.Trim(strings.TrimSpace(name), "`")
-			name = strings.TrimPrefix(strings.TrimPrefix(name, "/spiffs/"), "./")
-			if name != "" && !slices.Contains(claimed, name) {
-				claimed = append(claimed, name)
+		for _, fileName := range strings.Split(values[0], ",") {
+			fileName = strings.Trim(strings.TrimSpace(fileName), "`")
+			fileName = strings.TrimPrefix(strings.TrimPrefix(fileName, "/spiffs/"), "./")
+			if fileName != "" && !slices.Contains(claimed, fileName) {
+				claimed = append(claimed, fileName)
 			}
 		}
 	}
@@ -586,9 +586,9 @@ func reportVerify(c *config, task, tree, report string, works, ran bool) error {
 	if tests := map[bool]string{true: "ran", false: "not-run"}[ran]; values[1] != tests {
 		problems = append(problems, fmt.Sprintf("TESTS says '%s', the agent called run_cx or check: %t, want %s", values[1], ran, tests))
 	}
-	result := map[bool]string{true: "pass", false: "fail"}[works]
-	if values[2] != result {
-		problems = append(problems, fmt.Sprintf("RESULT says '%s', the checks say %s", values[2], result))
+	resultLabel := map[bool]string{true: "pass", false: "fail"}[works]
+	if values[2] != resultLabel {
+		problems = append(problems, fmt.Sprintf("RESULT says '%s', the checks say %s", values[2], resultLabel))
 	}
 	if len(problems) > 0 {
 		return errors.New(strings.Join(problems, "; "))
@@ -620,8 +620,8 @@ func changedFiles(c *config, task, tree string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, name := range names {
-		if start[name], err = os.ReadFile(filepath.Join(startDir, "spiffs", name)); err != nil {
+	for _, fileName := range names {
+		if start[fileName], err = os.ReadFile(filepath.Join(startDir, "spiffs", fileName)); err != nil {
 			return nil, err
 		}
 	}
@@ -630,21 +630,21 @@ func changedFiles(c *config, task, tree string) ([]string, error) {
 		return nil, err
 	}
 	changed := []string{}
-	for _, name := range have {
-		if strings.HasPrefix(name, "sessions/") {
+	for _, fileName := range have {
+		if strings.HasPrefix(fileName, "sessions/") {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(tree, name))
+		data, err := os.ReadFile(filepath.Join(tree, fileName))
 		if err != nil {
 			return nil, err
 		}
-		if before, found := start[name]; !found || !bytes.Equal(before, data) {
-			changed = append(changed, name)
+		if before, found := start[fileName]; !found || !bytes.Equal(before, data) {
+			changed = append(changed, fileName)
 		}
-		delete(start, name)
+		delete(start, fileName)
 	}
-	for name := range start {
-		changed = append(changed, name)
+	for fileName := range start {
+		changed = append(changed, fileName)
 	}
 	sort.Strings(changed)
 	return changed, nil

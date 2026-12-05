@@ -23,15 +23,15 @@ var tools = map[string]func(){
 }
 
 func main() {
-	name := strings.TrimSuffix(filepath.Base(os.Args[0]), ".exe")
-	if tool, ok := tools[name]; ok {
-		tool()
+	programName := strings.TrimSuffix(filepath.Base(os.Args[0]), ".exe")
+	if toolMain, ok := tools[programName]; ok {
+		toolMain()
 		return
 	}
 	if len(os.Args) > 1 {
-		if tool, ok := tools[os.Args[1]]; ok {
+		if toolMain, ok := tools[os.Args[1]]; ok {
 			os.Args = os.Args[1:]
-			tool()
+			toolMain()
 			return
 		}
 	}
