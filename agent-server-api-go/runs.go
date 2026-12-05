@@ -111,7 +111,7 @@ type Totals struct {
 
 // Turn is one message and the agent's work on it.
 type Turn struct {
-	N               int       `json:"n"`
+	TurnIndex       int       `json:"n"`
 	UserRequestText string    `json:"message"`
 	Images          []string  `json:"images,omitempty"`
 	Start           time.Time `json:"start"`
@@ -216,7 +216,7 @@ type Replay struct {
 
 // ReplayTurn compares one replayed turn with the original.
 type ReplayTurn struct {
-	N           int    `json:"n"`
+	TurnIndex   int    `json:"n"`
 	Same        bool   `json:"same"`
 	ExitCode    int    `json:"exit_code"`
 	FailureText string `json:"message,omitempty"`
@@ -622,7 +622,7 @@ func (c *Client) RunCheck(run string, in CheckStart) (Check, error) {
 	return out, nil
 }
 
-func (c *Client) CheckShow(check string) (Check, error) {
+func (c *Client) RunCheckShow(check string) (Check, error) {
 	var out Check
 	if err := c.call(RouteCheckShow, []string{check}, nil, nil, &out); err != nil {
 		return out, err

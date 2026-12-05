@@ -90,15 +90,15 @@ func anthropicReplyEventsWrite(w io.Writer, reply []byte) error {
 		map[string]any{"type": "message_delta", "delta": map[string]any{"stop_reason": stopReason, "stop_sequence": nil}, "usage": usage},
 		map[string]any{"type": "message_stop"})
 	for _, event := range events {
-		data, err := json.Marshal(event)
+		eventJSONBytes, err := json.Marshal(event)
 		if err != nil {
 			return err
 		}
 		var kind struct {
 			Type string `json:"type"`
 		}
-		json.Unmarshal(data, &kind)
-		if _, err := fmt.Fprintf(w, "event: %s\ndata: %s\n\n", kind.Type, data); err != nil {
+		json.Unmarshal(eventJSONBytes, &kind)
+		if _, err := fmt.Fprintf(w, "event: %s\ndata: %s\n\n", kind.Type, eventJSONBytes); err != nil {
 			return err
 		}
 	}

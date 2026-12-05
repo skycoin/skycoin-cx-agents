@@ -63,22 +63,22 @@ func TextEventsRead(r io.Reader) ([]Event, error) {
 			events = append(events, event)
 		case fields[0] == "file" && (len(fields) == 10 || len(fields) == 13):
 			code, _ := strconv.Atoi(fields[5])
-			handle := fields[6]
+			fileDescriptorText := fields[6]
 			mode, _ := strconv.Atoi(fields[7])
 			count, _ := strconv.ParseInt(fields[8], 10, 64)
 			event := textTimes(Event{Kind: KindFile, Source: SourceCx, Code: code, Path: fields[9], Bytes: count}, fields)
 			kind := fields[4]
-			if handle == "-" {
+			if fileDescriptorText == "-" {
 				event.Operation = textOperation(kind)
 				events = append(events, event)
 				continue
 			}
-			file := open[handle]
+			file := open[fileDescriptorText]
 			switch {
 			case kind == "FileOpen" && code == 0:
 				event.Operation = FileOperationOpen
-				open[handle] = &textFile{event: event, mode: mode}
-				openOrder = append(openOrder, handle)
+				open[fileDescriptorText] = &textFile{event: event, mode: mode}
+				openOrder = append(openOrder, fileDescriptorText)
 			case file == nil:
 				event.Operation = textOperation(kind)
 				events = append(events, event)
@@ -101,16 +101,16 @@ func TextEventsRead(r io.Reader) ([]Event, error) {
 					folded.Operation, folded.Bytes = FileOperationClose, file.written
 				}
 				events = append(events, folded)
-				delete(open, handle)
+				delete(open, fileDescriptorText)
 			}
 		default:
 			return events, fmt.Errorf("line %d is not a file or proc line of the cx text trace", number)
 		}
 	}
-	for _, handle := range openOrder {
-		if file := open[handle]; file != nil {
+	for _, fileDescriptorText := range openOrder {
+		if file := open[fileDescriptorText]; file != nil {
 			events = append(events, file.event)
-			delete(open, handle)
+			delete(open, fileDescriptorText)
 		}
 	}
 	return events, scanner.Err()

@@ -21,7 +21,7 @@ import (
 // one snapshot and an unchanged file one line, never a second copy.
 
 func (s *server) objectPath(hash string) string {
-	return filepath.Join(s.dataDir, "objects", hash[:2], hash[2:])
+	return filepath.Join(s.stateFolder, "objects", hash[:2], hash[2:])
 }
 
 // objectWrite stores content under its hash, once.
@@ -54,7 +54,7 @@ func (s *server) objectRead(hash string) ([]byte, error) {
 // snapshotPath is the file of a snapshot. Snapshots are content addressed
 // and shared, so a run's snapshots outlive a deleted sandbox.
 func (s *server) snapshotPath(id string) string {
-	return filepath.Join(s.dataDir, "snapshots", id+".txt")
+	return filepath.Join(s.stateFolder, "snapshots", id+".txt")
 }
 
 // fileStamp is the size and modification time of a file at its last
@@ -82,7 +82,7 @@ func (s *server) snapshotTake(sandbox string) (string, error) {
 		if !d.Type().IsRegular() {
 			return nil
 		}
-		info, err := d.Info()
+		sandboxFileStat, err := d.Info()
 		if err != nil {
 			return err
 		}
@@ -92,7 +92,7 @@ func (s *server) snapshotTake(sandbox string) (string, error) {
 		}
 		rel = filepath.ToSlash(rel)
 		stamp, known := stamps[rel]
-		if !known || stamp.bytes != info.Size() || !stamp.modified.Equal(info.ModTime()) || info.ModTime().After(recent) || !s.objectExists(stamp.hash) {
+		if !known || stamp.bytes != sandboxFileStat.Size() || !stamp.modified.Equal(sandboxFileStat.ModTime()) || sandboxFileStat.ModTime().After(recent) || !s.objectExists(stamp.hash) {
 			content, err := os.ReadFile(file)
 			if err != nil {
 				return err
@@ -101,7 +101,7 @@ func (s *server) snapshotTake(sandbox string) (string, error) {
 			if err != nil {
 				return err
 			}
-			stamp = fileStamp{bytes: int64(len(content)), modified: info.ModTime(), hash: hash}
+			stamp = fileStamp{bytes: int64(len(content)), modified: sandboxFileStat.ModTime(), hash: hash}
 		}
 		next[rel] = stamp
 		entries = append(entries, treeEntry{path: rel, bytes: stamp.bytes, hash: stamp.hash})

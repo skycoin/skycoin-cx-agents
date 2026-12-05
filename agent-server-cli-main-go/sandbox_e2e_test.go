@@ -18,7 +18,7 @@ func TestIntegrationSandboxRoundTrip(t *testing.T) {
 
 	var server api.Server
 	e.json(&server, "server")
-	if server.CXVersion != "cx fake" || server.DataDir != e.data {
+	if server.CXVersion != "cx fake" || server.StateFolder != e.data {
 		t.Fatalf("server %+v", server)
 	}
 	if !strings.Contains(e.run("backend", "list"), "stub") {

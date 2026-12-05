@@ -39,12 +39,12 @@ type toolResult struct {
 // returns what the tool prints.
 func (s *server) toolRun(r *run, toolName string, input []byte) (string, error) {
 	s.mu.Lock()
-	info := runCopy(r)
+	runRecord := runCopy(r)
 	s.mu.Unlock()
-	if !containsString(info.CodeTools, toolName) {
-		return "", api.ErrorMake(api.CodePolicyRefused, "run %s has no code tool %q", info.ID, toolName)
+	if !containsString(runRecord.CodeTools, toolName) {
+		return "", api.ErrorMake(api.CodePolicyRefused, "run %s has no code tool %q", runRecord.ID, toolName)
 	}
-	toolRunResult := s.toolRunCx(info, input)
+	toolRunResult := s.toolRunCx(runRecord, input)
 	s.toolEvent(r, toolRunResult)
 	return toolRunResult.output(), nil
 }
@@ -60,7 +60,7 @@ func (t toolResult) output() string {
 	return textCut(fmt.Sprintf("exit code %d\nstdout:\n%s\nstderr:\n%s", t.exitCode, textCut(t.stdout, 4000), textCut(stderr, 2500)), toolOutputMost)
 }
 
-func (s *server) toolRunCx(info api.Run, input []byte) toolResult {
+func (s *server) toolRunCx(runRecord api.Run, input []byte) toolResult {
 	toolRunResult := toolResult{toolName: "run_cx", start: time.Now()}
 	defer func() { toolRunResult.duration = time.Since(toolRunResult.start) }()
 	if s.cxPath == "" {
@@ -90,13 +90,13 @@ func (s *server) toolRunCx(info api.Run, input []byte) toolResult {
 		}
 		files = append(files, filepath.FromSlash(clean))
 	}
-	copyDir, err := os.MkdirTemp(filepath.Join(s.dataDir, "scratch"), "tool-")
+	copyDir, err := os.MkdirTemp(filepath.Join(s.stateFolder, "scratch"), "tool-")
 	if err != nil {
 		toolRunResult.runError = err.Error()
 		return toolRunResult
 	}
 	defer os.RemoveAll(copyDir)
-	if err := os.CopyFS(copyDir, os.DirFS(s.sandboxSpiffs(info.Sandbox))); err != nil {
+	if err := os.CopyFS(copyDir, os.DirFS(s.sandboxSpiffs(runRecord.Sandbox))); err != nil {
 		toolRunResult.runError = err.Error()
 		return toolRunResult
 	}

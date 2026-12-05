@@ -107,12 +107,12 @@ func tapeRounds(tape []byte) []tapeRound {
 
 // harnessMetricsRead reads the round times a harness wrote to path.
 func harnessMetricsRead(path string) ([]harnessRound, time.Duration, time.Duration, error) {
-	data, err := os.ReadFile(path)
+	metricsFileBytes, err := os.ReadFile(path)
 	if err != nil {
 		return nil, 0, 0, fmt.Errorf("metrics: %w", err)
 	}
 	var rounds []harnessRound
-	for _, line := range strings.Split(strings.TrimRight(string(data), "\n"), "\n") {
+	for _, line := range strings.Split(strings.TrimRight(string(metricsFileBytes), "\n"), "\n") {
 		fields := strings.Split(line, "\t")
 		numbers := make([]time.Duration, len(fields))
 		for i := 1; i < len(fields); i++ {
@@ -287,11 +287,11 @@ func metricsWrite(path string, rows []metricsRow) error {
 }
 
 func metricsRead(path string) ([]metricsRow, error) {
-	data, err := os.ReadFile(path)
+	metricsFileBytes, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
-	lines := strings.Split(strings.TrimRight(string(data), "\n"), "\n")
+	lines := strings.Split(strings.TrimRight(string(metricsFileBytes), "\n"), "\n")
 	if len(lines) == 0 || lines[0] != strings.Join(metricsColumns, "\t") {
 		return nil, fmt.Errorf("%s: not a metrics file", path)
 	}

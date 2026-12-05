@@ -49,13 +49,13 @@ func eventSummary(e agenttrace.Event) string {
 
 // eventRow is one event of a log, with its delta under a file write.
 func eventRow(e agenttrace.Event) js.Value {
-	what := h("div", attrs{"class": "what"}, eventSummary(e))
+	what := elementCreate("div", attrs{"class": "what"}, eventSummary(e))
 	if e.Kind == agenttrace.KindFile && e.Delta != "" {
-		childrenAdd(what, h("details", nil, h("summary", attrs{"class": "small muted"}, "delta"), diffView(e.Delta)))
+		childrenAdd(what, elementCreate("details", nil, elementCreate("summary", attrs{"class": "small muted"}, "delta"), diffView(e.Delta)))
 	}
-	return h("div", attrs{"class": "event", "data-test": "event", "data-kind": e.Kind},
-		h("span", attrs{"class": "seq"}, fmt.Sprint(e.Sequence)),
-		h("span", attrs{"class": "kind " + e.Kind}, fmt.Sprintf("t%d %s", e.Turn, e.Kind)),
+	return elementCreate("div", attrs{"class": "event", "data-test": "event", "data-kind": e.Kind},
+		elementCreate("span", attrs{"class": "seq"}, fmt.Sprint(e.Sequence)),
+		elementCreate("span", attrs{"class": "kind " + e.Kind}, fmt.Sprintf("t%d %s", e.Turn, e.Kind)),
 		what)
 }
 

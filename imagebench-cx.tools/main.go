@@ -164,13 +164,13 @@ func main() {
 	dir := flag.String("dir", "imagebench-cx", "folder of the image task set")
 	flag.Parse()
 	for _, use := range imageUses {
-		data, err := imageEncode(use.draw())
+		imageBytes, err := imageEncode(use.draw())
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
 		for _, task := range use.tasks {
-			if err := os.WriteFile(imageFileName(*dir, task, use.imageName), data, 0o644); err != nil {
+			if err := os.WriteFile(imageFileName(*dir, task, use.imageName), imageBytes, 0o644); err != nil {
 				fmt.Fprintln(os.Stderr, err)
 				os.Exit(1)
 			}

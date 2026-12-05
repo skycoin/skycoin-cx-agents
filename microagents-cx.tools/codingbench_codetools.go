@@ -98,11 +98,11 @@ func runTool(args []string) error {
 				defs = append(defs, d)
 			}
 		}
-		data, err := json.Marshal(defs)
+		definitionsJSONBytes, err := json.Marshal(defs)
 		if err != nil {
 			return err
 		}
-		fmt.Println(string(data))
+		fmt.Println(string(definitionsJSONBytes))
 		return nil
 	}
 	input, err := os.ReadFile(*inputFile)
@@ -188,11 +188,11 @@ func codeToolCopy(spiffs string) (string, error) {
 // files the agent never saw, and the report check are left out and never
 // named, so the output says nothing about them.
 func codeToolCheckOutput(c *config, spiffs, taskName string) string {
-	data, err := os.ReadFile(c.taskFile(taskName, "check.txt"))
+	checkFileBytes, err := os.ReadFile(c.taskFile(taskName, "check.txt"))
 	if err != nil {
 		return "Error: check is not available for this task"
 	}
-	lines := codeToolVisibleChecks(string(data))
+	lines := codeToolVisibleChecks(string(checkFileBytes))
 	if len(lines) == 0 {
 		return "Error: this task has no checks to run"
 	}
@@ -304,11 +304,11 @@ func codeToolsPrepare(c *config, taskName, dir string) error {
 	if err := os.MkdirAll(tasks, 0o755); err != nil {
 		return err
 	}
-	data, err := os.ReadFile(c.taskFile(taskName, "check.txt"))
+	checkFileBytes, err := os.ReadFile(c.taskFile(taskName, "check.txt"))
 	if err != nil {
 		return err
 	}
-	visible := strings.Join(codeToolVisibleChecks(string(data)), "\n") + "\n"
+	visible := strings.Join(codeToolVisibleChecks(string(checkFileBytes)), "\n") + "\n"
 	if err := os.WriteFile(filepath.Join(tasks, taskName+".check.txt"), []byte(visible), 0o644); err != nil {
 		return err
 	}
@@ -320,11 +320,11 @@ func codeToolsPrepare(c *config, taskName, dir string) error {
 		if !strings.HasPrefix(e.Name(), taskName+".spiffs+") {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(c.root, "codingbench-cx", e.Name()))
+		taskFileBytes, err := os.ReadFile(filepath.Join(c.root, "codingbench-cx", e.Name()))
 		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(filepath.Join(tasks, e.Name()), data, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(tasks, e.Name()), taskFileBytes, 0o644); err != nil {
 			return err
 		}
 	}
@@ -394,12 +394,12 @@ func codeToolsEnv(tools []string) []string {
 // check. It comes before a closing say step, whose report then says the
 // agent ran the program.
 func codeToolsScriptedStep(c *config, taskName string, steps [][]toolCall) ([][]toolCall, error) {
-	data, err := os.ReadFile(c.taskFile(taskName, "check.txt"))
+	checkFileBytes, err := os.ReadFile(c.taskFile(taskName, "check.txt"))
 	if err != nil {
 		return nil, err
 	}
 	var step []toolCall
-	for _, line := range strings.Split(string(data), "\n") {
+	for _, line := range strings.Split(string(checkFileBytes), "\n") {
 		fields := strings.Split(line, "\t")
 		if len(fields) != 3 || fields[0] != "output" || !slices.Contains(c.codeTools, codeToolRunCx) {
 			continue

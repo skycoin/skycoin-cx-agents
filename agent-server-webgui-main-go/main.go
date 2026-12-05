@@ -47,7 +47,7 @@ func main() {
 		return nil
 	}))
 	if token == "" {
-		mainSet(h("div", attrs{"class": "page"}, h("p", attrs{"class": "empty"}, "Open the address the server printed, http://127.0.0.1:18090/#token=..., or put the token of DATA/api.token after #token=.")))
+		mainSet(elementCreate("div", attrs{"class": "page"}, elementCreate("p", attrs{"class": "empty"}, "Open the address the server printed, http://127.0.0.1:18090/#token=..., or put the token of DATA/api.token after #token=.")))
 	} else {
 		go route()
 	}
@@ -132,9 +132,9 @@ func navigate(hash string) {
 // attrs are the attributes of an element.
 type attrs map[string]string
 
-// h makes an element with attributes and children: elements, strings
+// elementCreate makes an element with attributes and children: elements, strings
 // (text) or nil (skipped).
-func h(tag string, a attrs, children ...any) js.Value {
+func elementCreate(tag string, a attrs, children ...any) js.Value {
 	element := document.Call("createElement", tag)
 	for attributeName, attributeValue := range a {
 		element.Call("setAttribute", attributeName, attributeValue)
@@ -191,7 +191,7 @@ func (p *page) click(element js.Value, f func()) {
 
 // button makes a button that runs f, disabled while it runs.
 func (p *page) button(label, class, test string, f func()) js.Value {
-	b := h("button", attrs{"type": "button", "class": class, "data-test": test}, label)
+	b := elementCreate("button", attrs{"type": "button", "class": class, "data-test": test}, label)
 	p.click(b, func() {
 		b.Set("disabled", true)
 		defer b.Set("disabled", false)
@@ -231,7 +231,7 @@ func errorShow(element js.Value, err error) {
 }
 
 func badge(state string) js.Value {
-	return h("span", attrs{"class": "badge " + state, "data-test": "state"}, state)
+	return elementCreate("span", attrs{"class": "badge " + state, "data-test": "state"}, state)
 }
 
 func money(usd float64) string {
@@ -270,7 +270,7 @@ func ago(t time.Time) string {
 
 // diffView renders a unified diff with its lines colored.
 func diffView(text string) js.Value {
-	pre := h("pre", attrs{"class": "diff", "data-test": "diff"})
+	pre := elementCreate("pre", attrs{"class": "diff", "data-test": "diff"})
 	if text == "" {
 		pre.Set("textContent", "No change.")
 		return pre
@@ -294,7 +294,7 @@ func diffView(text string) js.Value {
 			childrenAdd(pre, line)
 			continue
 		}
-		childrenAdd(pre, h("span", attrs{"class": class}, line))
+		childrenAdd(pre, elementCreate("span", attrs{"class": class}, line))
 	}
 	return pre
 }

@@ -130,7 +130,7 @@ func TestFunctionalImageOpenAITranslation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	translated, err := OpenAIRequestFromAnthropic(resolved)
+	translated, err := AnthropicRequestToOpenAIConvert(resolved)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +145,7 @@ func TestFunctionalImageOpenAITranslation(t *testing.T) {
 	if !strings.Contains(string(back), `{"type":"image","source":{"type":"base64","media_type":"image/png","data":"`+base64.StdEncoding.EncodeToString(data)+`"}}`) {
 		t.Fatalf("back %s", back)
 	}
-	if _, err := OpenAIRequestFromAnthropic([]byte(imageRequest)); err == nil || !strings.Contains(err.Error(), `source "spiffs"`) {
+	if _, err := AnthropicRequestToOpenAIConvert([]byte(imageRequest)); err == nil || !strings.Contains(err.Error(), `source "spiffs"`) {
 		t.Fatalf("an unresolved reference translated: %v", err)
 	}
 }

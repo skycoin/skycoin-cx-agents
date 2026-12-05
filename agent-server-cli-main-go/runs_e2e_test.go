@@ -153,10 +153,10 @@ func TestIntegrationRunTurnsAndKeys(t *testing.T) {
 	}
 
 	for _, turn := range r.Turns {
-		tape := filepath.Join(e.data, "runs", r.ID, fmt.Sprintf("turn-%d.tape", turn.N))
+		tape := filepath.Join(e.data, "runs", r.ID, fmt.Sprintf("turn-%d.tape", turn.TurnIndex))
 		exit, output := tapeReplay(t, cx, "femtoclaw", tape, turn.UserRequestText, r.CodeTools)
 		if exit != turn.ExitCode || strings.TrimSuffix(output, "\n") != turn.Answer {
-			t.Fatalf("turn %d replay: exit %d, output %q, want exit %d, %q", turn.N, exit, output, turn.ExitCode, turn.Answer)
+			t.Fatalf("turn %d replay: exit %d, output %q, want exit %d, %q", turn.TurnIndex, exit, output, turn.ExitCode, turn.Answer)
 		}
 	}
 

@@ -52,7 +52,7 @@ func serverShow(c *cli, args []string) error {
 	}
 	return c.answerPrint(answer, func(w io.Writer) {
 		fmt.Fprintf(w, "version\t%s\nlisten\t%s\ndata\t%s\nagents\t%s\ncx\t%s\ncx version\t%s\nexecutors\t%s\ncx features\t%s\nruns active\t%d\ncache bytes\t%d\n",
-			answer.Version, answer.Listen, answer.DataDir, answer.AgentsDir, answer.CX, answer.CXVersion,
+			answer.Version, answer.Listen, answer.StateFolder, answer.AgentsDir, answer.CX, answer.CXVersion,
 			strings.Join(answer.Executors, ","), strings.Join(answer.CXFeatures, ","), answer.RunsActive, answer.CacheBytes)
 	})
 }

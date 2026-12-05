@@ -78,7 +78,7 @@ func (s *server) eventsWrite(r *run, events ...agenttrace.Event) {
 	s.mu.Lock()
 	turn := len(r.record.Turns)
 	if r.turn != nil {
-		turn = r.turn.n
+		turn = r.turn.turnIndex
 	}
 	s.mu.Unlock()
 	for i := range events {

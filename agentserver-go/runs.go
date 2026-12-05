@@ -49,7 +49,7 @@ func (s *server) runIDMake(now time.Time) (string, error) {
 	s.runIDMu.Lock()
 	defer s.runIDMu.Unlock()
 	if !s.runIDLastRead {
-		entries, err := os.ReadDir(filepath.Join(s.dataDir, "runs"))
+		entries, err := os.ReadDir(filepath.Join(s.stateFolder, "runs"))
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return "", err
 		}
@@ -107,14 +107,14 @@ func (s *server) runFindLocked(id string) (*run, error) {
 	if !runIDPattern.MatchString(id) {
 		return nil, api.ErrorMake(api.CodeRunNotFound, "no run %q", id)
 	}
-	info, err := s.runRead(id)
+	runRecord, err := s.runRead(id)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, api.ErrorMake(api.CodeRunNotFound, "no run %q", id)
 	}
 	if err != nil {
 		return nil, err
 	}
-	r := &run{record: info, changed: make(chan struct{})}
+	r := &run{record: runRecord, changed: make(chan struct{})}
 	if stat, err := os.Stat(filepath.Join(s.runDir(id), "run.txt")); err == nil {
 		r.updated = stat.ModTime()
 	}
@@ -210,7 +210,7 @@ func totalsAdd(sum *api.Totals, t api.Totals) {
 
 func (s *server) turnSave(id string, t api.Turn) error {
 	record := settingsMake().
-		setInt("n", int64(t.N)).
+		setInt("n", int64(t.TurnIndex)).
 		set("message_hash", hashHex([]byte(t.UserRequestText))).
 		setTime("start", t.Start).
 		setTime("end", t.End).
@@ -222,13 +222,13 @@ func (s *server) turnSave(id string, t api.Turn) error {
 		set("record_head", t.RecordHead)
 	totalsSet(record, "", t.Totals)
 	dir := s.runDir(id)
-	if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("turn-%d.message.txt", t.N)), []byte(t.UserRequestText), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("turn-%d.message.txt", t.TurnIndex)), []byte(t.UserRequestText), 0o600); err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("turn-%d.answer.txt", t.N)), []byte(t.Answer), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("turn-%d.answer.txt", t.TurnIndex)), []byte(t.Answer), 0o600); err != nil {
 		return err
 	}
-	return settingsWrite(filepath.Join(dir, fmt.Sprintf("turn-%d.txt", t.N)), record)
+	return settingsWrite(filepath.Join(dir, fmt.Sprintf("turn-%d.txt", t.TurnIndex)), record)
 }
 
 func (s *server) runRead(id string) (api.Run, error) {
@@ -291,7 +291,7 @@ func (s *server) turnRead(id string, n int) (api.Turn, error) {
 	userRequestBytes, _ := os.ReadFile(filepath.Join(dir, fmt.Sprintf("turn-%d.message.txt", n)))
 	answer, _ := os.ReadFile(filepath.Join(dir, fmt.Sprintf("turn-%d.answer.txt", n)))
 	return api.Turn{
-		N:               n,
+		TurnIndex:       n,
 		UserRequestText: string(userRequestBytes),
 		Answer:          string(answer),
 		Start:           record.getTime("start"),
@@ -316,14 +316,14 @@ func listSplit(text string) []string {
 // runCopy is a copy of a run's record that a handler can encode without
 // the lock.
 func runCopy(r *run) api.Run {
-	info := r.record
-	info.Turns = append([]api.Turn{}, r.record.Turns...)
-	info.CodeTools = append([]string{}, r.record.CodeTools...)
-	info.Checks = append([]string{}, r.record.Checks...)
-	if r.turn != nil && r.turn.n <= len(info.Turns) {
-		info.Turns[r.turn.n-1].Totals = r.turn.totals
+	runRecord := r.record
+	runRecord.Turns = append([]api.Turn{}, r.record.Turns...)
+	runRecord.CodeTools = append([]string{}, r.record.CodeTools...)
+	runRecord.Checks = append([]string{}, r.record.Checks...)
+	if r.turn != nil && r.turn.turnIndex <= len(runRecord.Turns) {
+		runRecord.Turns[r.turn.turnIndex-1].Totals = r.turn.totals
 	}
-	return info
+	return runRecord
 }
 
 func (s *server) runStart(w http.ResponseWriter, r *http.Request) error {
@@ -331,31 +331,31 @@ func (s *server) runStart(w http.ResponseWriter, r *http.Request) error {
 	if err := jsonRead(r, &request); err != nil {
 		return err
 	}
-	info, err := s.runStartCheck(request)
+	runRecord, err := s.runStartCheck(request)
 	if err != nil {
 		return err
 	}
 	now := time.Now()
-	if info.ID, err = s.runIDMake(now); err != nil {
+	if runRecord.ID, err = s.runIDMake(now); err != nil {
 		return err
 	}
-	info.Created = now
-	info.State = api.RunStateStarting
-	info.Turns = []api.Turn{}
-	info.Checks = []string{}
-	if err := os.MkdirAll(s.runDir(info.ID), 0o700); err != nil {
+	runRecord.Created = now
+	runRecord.State = api.RunStateStarting
+	runRecord.Turns = []api.Turn{}
+	runRecord.Checks = []string{}
+	if err := os.MkdirAll(s.runDir(runRecord.ID), 0o700); err != nil {
 		return err
 	}
 	s.mu.Lock()
-	if err := s.runSlotTakeLocked(info.Sandbox, info.ID); err != nil {
+	if err := s.runSlotTakeLocked(runRecord.Sandbox, runRecord.ID); err != nil {
 		s.mu.Unlock()
-		os.RemoveAll(s.runDir(info.ID))
+		os.RemoveAll(s.runDir(runRecord.ID))
 		return err
 	}
-	live := &run{record: info, changed: make(chan struct{}), updated: now}
-	s.runs[info.ID] = live
+	live := &run{record: runRecord, changed: make(chan struct{}), updated: now}
+	s.runs[runRecord.ID] = live
 	if err := s.runSave(live); err != nil {
-		s.runSlotFreeLocked(info.Sandbox)
+		s.runSlotFreeLocked(runRecord.Sandbox)
 		s.mu.Unlock()
 		return err
 	}
@@ -388,7 +388,7 @@ func (s *server) runStartCheck(request api.RunStart) (api.Run, error) {
 	if err := imagesCheck(request.Images); err != nil {
 		return api.Run{}, err
 	}
-	info := api.Run{
+	runRecord := api.Run{
 		Sandbox:        request.Sandbox,
 		Agent:          request.Agent,
 		AgentTreeHash:  agent.TreeHash,
@@ -406,42 +406,42 @@ func (s *server) runStartCheck(request api.RunStart) (api.Run, error) {
 		Clock:          request.Clock,
 		PolicyHash:     sandboxSettings.get("policy_hash"),
 	}
-	if info.Mode == "" {
-		info.Mode = api.ModeRecord
+	if runRecord.Mode == "" {
+		runRecord.Mode = api.ModeRecord
 	}
-	if info.Mode != api.ModeRecord && info.Mode != api.ModeLive {
-		return api.Run{}, api.ErrorMake(api.CodeRequestInvalid, "mode %q is not record or live (replay is its own operation)", info.Mode)
+	if runRecord.Mode != api.ModeRecord && runRecord.Mode != api.ModeLive {
+		return api.Run{}, api.ErrorMake(api.CodeRequestInvalid, "mode %q is not record or live (replay is its own operation)", runRecord.Mode)
 	}
-	if info.Executor == "" {
-		info.Executor = api.ExecutorAuto
+	if runRecord.Executor == "" {
+		runRecord.Executor = api.ExecutorAuto
 	}
-	if info.Executor != api.ExecutorAuto && info.Executor != api.ExecutorOld && info.Executor != api.ExecutorVM {
-		return api.Run{}, api.ErrorMake(api.CodeRequestInvalid, "executor %q is not auto, old or vm (wasm only replays)", info.Executor)
+	if runRecord.Executor != api.ExecutorAuto && runRecord.Executor != api.ExecutorOld && runRecord.Executor != api.ExecutorVM {
+		return api.Run{}, api.ErrorMake(api.CodeRequestInvalid, "executor %q is not auto, old or vm (wasm only replays)", runRecord.Executor)
 	}
-	if info.Cache == "" {
-		info.Cache = api.CacheUse
+	if runRecord.Cache == "" {
+		runRecord.Cache = api.CacheUse
 	}
-	if info.Cache != api.CacheUse && info.Cache != api.CacheRefresh && info.Cache != api.CacheOff {
-		return api.Run{}, api.ErrorMake(api.CodeRequestInvalid, "cache %q is not use, refresh or off", info.Cache)
+	if runRecord.Cache != api.CacheUse && runRecord.Cache != api.CacheRefresh && runRecord.Cache != api.CacheOff {
+		return api.Run{}, api.ErrorMake(api.CodeRequestInvalid, "cache %q is not use, refresh or off", runRecord.Cache)
 	}
-	if info.WallSeconds == 0 {
-		info.WallSeconds = api.WallSecondsMost
+	if runRecord.WallSeconds == 0 {
+		runRecord.WallSeconds = api.WallSecondsMost
 	}
-	if info.WallSeconds < 0 || info.WallSeconds > 24*3600 {
-		return api.Run{}, api.ErrorMake(api.CodeRequestInvalid, "wall_seconds %d is out of range", info.WallSeconds)
+	if runRecord.WallSeconds < 0 || runRecord.WallSeconds > 24*3600 {
+		return api.Run{}, api.ErrorMake(api.CodeRequestInvalid, "wall_seconds %d is out of range", runRecord.WallSeconds)
 	}
-	if info.MaxReplyTokens < 0 {
+	if runRecord.MaxReplyTokens < 0 {
 		return api.Run{}, api.ErrorMake(api.CodeRequestInvalid, "max_reply_tokens is negative")
 	}
-	switch info.Reasoning {
+	switch runRecord.Reasoning {
 	case "", "off", "low", "default":
 	default:
-		return api.Run{}, api.ErrorMake(api.CodeRequestInvalid, "reasoning %q is not off, low or default", info.Reasoning)
+		return api.Run{}, api.ErrorMake(api.CodeRequestInvalid, "reasoning %q is not off, low or default", runRecord.Reasoning)
 	}
-	if info.CodeTools == nil {
-		info.CodeTools = []string{}
+	if runRecord.CodeTools == nil {
+		runRecord.CodeTools = []string{}
 	}
-	for _, toolName := range info.CodeTools {
+	for _, toolName := range runRecord.CodeTools {
 		if toolName == "check" {
 			return api.Run{}, api.ErrorMake(api.CodeRequestInvalid, "the check tool needs the task checks of codingbench, the server runs run_cx only")
 		}
@@ -449,32 +449,32 @@ func (s *server) runStartCheck(request api.RunStart) (api.Run, error) {
 			return api.Run{}, api.ErrorMake(api.CodeRequestInvalid, "agent %s has no code tool %q", agent.AgentName, toolName)
 		}
 	}
-	backend, err := s.backendFind(info.Backend)
+	backend, err := s.backendFind(runRecord.Backend)
 	if err != nil {
 		return api.Run{}, err
 	}
-	info.Backend = backend.BackendName
-	if info.Model == "" {
-		info.Model = backend.Model
+	runRecord.Backend = backend.BackendName
+	if runRecord.Model == "" {
+		runRecord.Model = backend.Model
 	}
 	if request.MaxCostUSD != nil {
-		info.MaxCostUSD = *request.MaxCostUSD
+		runRecord.MaxCostUSD = *request.MaxCostUSD
 	}
-	if info.MaxCostUSD < 0 {
+	if runRecord.MaxCostUSD < 0 {
 		return api.Run{}, api.ErrorMake(api.CodeRequestInvalid, "max_cost_usd is negative")
 	}
-	if !backend.PricesKnown && info.MaxCostUSD > 0 {
+	if !backend.PricesKnown && runRecord.MaxCostUSD > 0 {
 		return api.Run{}, api.ErrorMake(api.CodeRequestInvalid, "backend %s has no known price, so a cost limit cannot hold; give max_cost_usd 0 to run with no limit", backend.BackendName)
 	}
-	if err := s.policyCheck(request.Sandbox, info); err != nil {
+	if err := s.policyCheck(request.Sandbox, runRecord); err != nil {
 		return api.Run{}, err
 	}
-	return info, nil
+	return runRecord, nil
 }
 
 func containsString(list []string, candidateText string) bool {
-	for _, item := range list {
-		if item == candidateText {
+	for _, listedText := range list {
+		if listedText == candidateText {
 			return true
 		}
 	}
@@ -501,7 +501,7 @@ func (s *server) runSlotFreeLocked(sandbox string) {
 func (s *server) runList(w http.ResponseWriter, r *http.Request) error {
 	query := r.URL.Query()
 	limit, _ := strconv.Atoi(query.Get("limit"))
-	entries, err := os.ReadDir(filepath.Join(s.dataDir, "runs"))
+	entries, err := os.ReadDir(filepath.Join(s.stateFolder, "runs"))
 	if err != nil {
 		return err
 	}
@@ -620,7 +620,7 @@ func (s *server) runSend(w http.ResponseWriter, r *http.Request) error {
 // policyCheck refuses a run the sandbox's profile and policy do not allow.
 // Until cx has --policy (T55d) the profile maps onto --enable, and every
 // profile allows the file, net and osproc libraries the agents need.
-func (s *server) policyCheck(sandbox string, info api.Run) error {
+func (s *server) policyCheck(sandbox string, runRecord api.Run) error {
 	return nil
 }
 

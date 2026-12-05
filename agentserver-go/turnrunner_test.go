@@ -195,16 +195,16 @@ func turnRunnerRecord(t *testing.T, cx, kind string, c turnRunnerCase, executor 
 	var turns []turnRunnerTurn
 	for _, turn := range ended.Turns {
 		read := func(suffix string) []byte {
-			content, err := os.ReadFile(filepath.Join(s.runDir(started.ID), fmt.Sprintf("turn-%d.%s", turn.N, suffix)))
+			content, err := os.ReadFile(filepath.Join(s.runDir(started.ID), fmt.Sprintf("turn-%d.%s", turn.TurnIndex, suffix)))
 			if err != nil {
 				t.Fatal(err)
 			}
 			return content
 		}
 		recorded := turnRunnerTurn{exitCode: turn.ExitCode, tape: read("tape"), stdout: read("stdout.txt"), tree: turn.EndSnapshot}
-		if checkpoint && turn.N == len(ended.Turns) {
+		if checkpoint && turn.TurnIndex == len(ended.Turns) {
 			// Only an agent that streams its tape, femtoclaw, leaves one.
-			recorded.interruptedTape, _ = os.ReadFile(filepath.Join(s.runDir(started.ID), fmt.Sprintf("turn-%d.interrupted.tape", turn.N)))
+			recorded.interruptedTape, _ = os.ReadFile(filepath.Join(s.runDir(started.ID), fmt.Sprintf("turn-%d.interrupted.tape", turn.TurnIndex)))
 		}
 		turns = append(turns, recorded)
 	}
@@ -357,7 +357,7 @@ func TestIntegrationTurnRunnerEmbeddedWithoutCX(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if shown.CX != "" || !strings.HasPrefix(shown.CXVersion, "built in: ") || shown.AgentsDir != filepath.Join(s.dataDir, "agents") {
+	if shown.CX != "" || !strings.HasPrefix(shown.CXVersion, "built in: ") || shown.AgentsDir != filepath.Join(s.stateFolder, "agents") {
 		t.Fatalf("server cx %q, version %q, agents %q", shown.CX, shown.CXVersion, shown.AgentsDir)
 	}
 	if _, err := client.SandboxCreate(api.SandboxCreate{SandboxName: "built-in"}); err != nil {

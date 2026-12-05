@@ -191,7 +191,7 @@ var rejudgeRow = regexp.MustCompile(`^(\| (\S+) \| \S+ \| \S+ \| \S+ \| (\S+) \|
 // NAME.results.md and writes its summary table again.
 func rejudgeResultsWrite(c *config, results []taskRunResult) error {
 	path := filepath.Join(c.runs, c.run+".results.md")
-	data, err := os.ReadFile(path)
+	resultsFileBytes, err := os.ReadFile(path)
 	if err != nil {
 		return err
 	}
@@ -199,7 +199,7 @@ func rejudgeResultsWrite(c *config, results []taskRunResult) error {
 	for _, r := range results {
 		byRun[fmt.Sprintf("%s %s %d", r.task.taskName, r.agent, r.repeat)] = r
 	}
-	lines := strings.Split(string(data), "\n")
+	lines := strings.Split(string(resultsFileBytes), "\n")
 	summaryStart, summaryEnd := -1, -1
 	for i, line := range lines {
 		if m := rejudgeRow.FindStringSubmatch(line); m != nil {

@@ -70,13 +70,13 @@ func ImageReferencesResolve(body []byte, root string) ([]byte, []Image, error) {
 			resolveErr = fmt.Errorf("image reference %s: %w", quoted, err)
 			return reference
 		}
-		data, image, err := ImageRead(root, path)
+		imageBytes, image, err := ImageRead(root, path)
 		if err != nil {
 			resolveErr = err
 			return reference
 		}
 		images = append(images, image)
-		return fmt.Appendf(nil, `{"type":"image","source":{"type":"base64","media_type":%q,"data":%q}}`, image.MediaType, base64.StdEncoding.EncodeToString(data))
+		return fmt.Appendf(nil, `{"type":"image","source":{"type":"base64","media_type":%q,"data":%q}}`, image.MediaType, base64.StdEncoding.EncodeToString(imageBytes))
 	})
 	if resolveErr != nil {
 		return nil, nil, resolveErr
@@ -95,14 +95,14 @@ func ImageRead(root, path string) ([]byte, Image, error) {
 	if !found || rest == "" || strings.ContainsAny(path, "\\\t\n\r") || filepath.Clean("/"+rest) != "/"+rest {
 		return nil, image, fmt.Errorf("image %s: the path must be a file below /spiffs/ without . or .. parts", path)
 	}
-	data, err := os.ReadFile(filepath.Join(root, "spiffs", filepath.FromSlash(rest)))
+	imageBytes, err := os.ReadFile(filepath.Join(root, "spiffs", filepath.FromSlash(rest)))
 	if err != nil {
 		return nil, image, fmt.Errorf("image %s: %w", path, errors.Unwrap(err))
 	}
-	if len(data) > ImageBytesMost {
-		return nil, image, fmt.Errorf("image %s: %d bytes, more than the %d an image may have", path, len(data), ImageBytesMost)
+	if len(imageBytes) > ImageBytesMost {
+		return nil, image, fmt.Errorf("image %s: %d bytes, more than the %d an image may have", path, len(imageBytes), ImageBytesMost)
 	}
-	image.MediaType = http.DetectContentType(data)
+	image.MediaType = http.DetectContentType(imageBytes)
 	known := false
 	for _, mediaType := range ImageMediaTypes {
 		known = known || image.MediaType == mediaType
@@ -110,9 +110,9 @@ func ImageRead(root, path string) ([]byte, Image, error) {
 	if !known {
 		return nil, image, fmt.Errorf("image %s: %s is not one of %s", path, image.MediaType, strings.Join(ImageMediaTypes, ", "))
 	}
-	sum := sha256.Sum256(data)
-	image.SHA256, image.Bytes = hex.EncodeToString(sum[:]), len(data)
-	return data, image, nil
+	sum := sha256.Sum256(imageBytes)
+	image.SHA256, image.Bytes = hex.EncodeToString(sum[:]), len(imageBytes)
+	return imageBytes, image, nil
 }
 
 // ImageErrorReply is the Anthropic error reply a client gives the agent in

@@ -81,7 +81,7 @@ func runPrint(c *cli, answer api.Run) error {
 		}
 		totalsPrint(w, answer.Totals)
 		for _, t := range answer.Turns {
-			fmt.Fprintf(w, "turn %d\texit %d, %d rounds, %d tool runs, tokens %d in %d out, $%.6f", t.N, t.ExitCode, t.Totals.Rounds, t.Totals.ToolRuns, t.Totals.TokensIn, t.Totals.TokensOut, t.Totals.CostUSD)
+			fmt.Fprintf(w, "turn %d\texit %d, %d rounds, %d tool runs, tokens %d in %d out, $%.6f", t.TurnIndex, t.ExitCode, t.Totals.Rounds, t.Totals.ToolRuns, t.Totals.TokensIn, t.Totals.TokensOut, t.Totals.CostUSD)
 			if t.Interrupted {
 				fmt.Fprint(w, ", interrupted")
 			}

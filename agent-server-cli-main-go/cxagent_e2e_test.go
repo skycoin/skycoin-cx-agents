@@ -63,10 +63,10 @@ func TestIntegrationReplayAnswer(t *testing.T) {
 	}
 	for i, turn := range replayed.Turns {
 		if turn.Answer == "" || turn.Answer != r.Turns[i].Answer {
-			t.Errorf("turn %d: replay answer %q, original %q", turn.N, turn.Answer, r.Turns[i].Answer)
+			t.Errorf("turn %d: replay answer %q, original %q", turn.TurnIndex, turn.Answer, r.Turns[i].Answer)
 		}
 		if turn.Totals.ToolRuns != r.Turns[i].Totals.ToolRuns || turn.Totals.Rounds != r.Turns[i].Totals.Rounds {
-			t.Errorf("turn %d: replay totals %+v, original %+v", turn.N, turn.Totals, r.Turns[i].Totals)
+			t.Errorf("turn %d: replay totals %+v, original %+v", turn.TurnIndex, turn.Totals, r.Turns[i].Totals)
 		}
 	}
 }

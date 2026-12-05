@@ -296,11 +296,11 @@ func (c *config) check() error {
 // taskMetaRead reads TASK.meta.txt and checks its tier and category.
 func (c *config) taskMetaRead(taskName string) (task, error) {
 	t := task{taskName: taskName}
-	data, err := os.ReadFile(c.taskFile(taskName, "meta.txt"))
+	metaFileBytes, err := os.ReadFile(c.taskFile(taskName, "meta.txt"))
 	if err != nil {
 		return t, err
 	}
-	for _, line := range strings.Split(strings.TrimRight(string(data), "\n"), "\n") {
+	for _, line := range strings.Split(strings.TrimRight(string(metaFileBytes), "\n"), "\n") {
 		key, metaValue, found := strings.Cut(line, "\t")
 		switch {
 		case !found:
@@ -370,14 +370,14 @@ func (c *config) runSettingsWrite() error {
 // per task.
 func (c *config) runSettingsRead() error {
 	c.repeats, c.passes = 1, 1
-	data, err := os.ReadFile(filepath.Join(c.runs, c.run+".run.txt"))
+	runFileBytes, err := os.ReadFile(filepath.Join(c.runs, c.run+".run.txt"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	for _, line := range strings.Split(strings.TrimRight(string(data), "\n"), "\n") {
+	for _, line := range strings.Split(strings.TrimRight(string(runFileBytes), "\n"), "\n") {
 		key, settingValue, _ := strings.Cut(line, "\t")
 		switch key {
 		case "scripted":
@@ -1101,13 +1101,13 @@ func judge(c *config, task, tree, report string, ran bool) (string, string) {
 // checksRun runs the checks of a task on tree. A report check runs last,
 // since it compares the report with the outcome of the other checks.
 func checksRun(c *config, task, tree, report string, ran bool) error {
-	data, err := os.ReadFile(c.taskFile(task, "check.txt"))
+	checkFileBytes, err := os.ReadFile(c.taskFile(task, "check.txt"))
 	if err != nil {
 		return err
 	}
 	var workErr error
 	reportChecked := false
-	for _, line := range strings.Split(strings.TrimRight(string(data), "\n"), "\n") {
+	for _, line := range strings.Split(strings.TrimRight(string(checkFileBytes), "\n"), "\n") {
 		fields := strings.Split(line, "\t")
 		switch {
 		case len(fields) != 3:
@@ -1262,8 +1262,8 @@ func startServer(bin, dir, addressFile string, args ...string) (*server, error) 
 	}
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
-		if data, err := os.ReadFile(filepath.Join(dir, addressFile)); err == nil && len(data) > 0 {
-			return &server{cmd: cmd, url: strings.TrimSpace(string(data)), bin: bin}, nil
+		if addressFileBytes, err := os.ReadFile(filepath.Join(dir, addressFile)); err == nil && len(addressFileBytes) > 0 {
+			return &server{cmd: cmd, url: strings.TrimSpace(string(addressFileBytes)), bin: bin}, nil
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
@@ -1422,7 +1422,7 @@ func testFilesUnpack(prefix, dst, only string) ([]string, error) {
 		if !found || e.IsDir() || !strings.HasPrefix(part, only) {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(folder, e.Name()))
+		testFileBytes, err := os.ReadFile(filepath.Join(folder, e.Name()))
 		if err != nil {
 			return nil, err
 		}
@@ -1431,7 +1431,7 @@ func testFilesUnpack(prefix, dst, only string) ([]string, error) {
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return nil, err
 		}
-		if err := os.WriteFile(target, data, 0o644); err != nil {
+		if err := os.WriteFile(target, testFileBytes, 0o644); err != nil {
 			return nil, err
 		}
 		written = append(written, rel)
@@ -1461,11 +1461,11 @@ const defaultMaxReplyTokens = 4096
 // runTaskSetRead is the task set NAME.run.txt in runs names, or the coding
 // tasks when it names none or there is no such file, as before a record.
 func runTaskSetRead(runs, run string) string {
-	data, err := os.ReadFile(filepath.Join(runs, run+".run.txt"))
+	runFileBytes, err := os.ReadFile(filepath.Join(runs, run+".run.txt"))
 	if err != nil {
 		return taskSetDefault
 	}
-	for _, line := range strings.Split(string(data), "\n") {
+	for _, line := range strings.Split(string(runFileBytes), "\n") {
 		if taskSetName, found := strings.CutPrefix(line, "task-set\t"); found {
 			return taskSetName
 		}

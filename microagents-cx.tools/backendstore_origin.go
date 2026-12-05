@@ -15,11 +15,11 @@ func serveAPIKeyRead(keyFile, keyEnv string) (string, error) {
 	if keyFile == "" {
 		return os.Getenv(keyEnv), nil
 	}
-	data, err := os.ReadFile(keyFile)
+	keyFileBytes, err := os.ReadFile(keyFile)
 	if err != nil {
 		return "", fmt.Errorf("-api-key-file: %w", err)
 	}
-	key := strings.TrimSpace(string(data))
+	key := strings.TrimSpace(string(keyFileBytes))
 	if key == "" {
 		return "", errors.New("-api-key-file: the file is empty")
 	}

@@ -16,14 +16,14 @@ import (
 // runsPage lists the runs, newest first, and refreshes while any is
 // active.
 func runsPage(p *page) {
-	errorLine := h("div", attrs{"class": "error"})
-	list := h("div", attrs{"class": "scroll-x"})
+	errorLine := elementCreate("div", attrs{"class": "error"})
+	list := elementCreate("div", attrs{"class": "scroll-x"})
 	refresh := func() bool {
 		runs, err := client.RunList(api.RunListFilter{})
 		errorShow(errorLine, err)
 		active := false
-		table := h("table", nil, h("tr", nil, h("th", nil, "Run"), h("th", nil, "Sandbox"), h("th", nil, "Agent"), h("th", nil, "State"),
-			h("th", nil, "Turns"), h("th", attrs{"class": "hide-narrow"}, "Tokens"), h("th", nil, "Cost"), h("th", attrs{"class": "hide-narrow"}, "Updated")))
+		table := elementCreate("table", nil, elementCreate("tr", nil, elementCreate("th", nil, "Run"), elementCreate("th", nil, "Sandbox"), elementCreate("th", nil, "Agent"), elementCreate("th", nil, "State"),
+			elementCreate("th", nil, "Turns"), elementCreate("th", attrs{"class": "hide-narrow"}, "Tokens"), elementCreate("th", nil, "Cost"), elementCreate("th", attrs{"class": "hide-narrow"}, "Updated")))
 		for i := len(runs) - 1; i >= 0; i-- {
 			r := runs[i]
 			active = active || api.RunActive(r.State)
@@ -31,23 +31,23 @@ func runsPage(p *page) {
 			if r.Mode != api.ModeRecord {
 				mode = " · " + r.Mode
 			}
-			row := h("tr", attrs{"class": "click", "data-test": "run-row"},
-				h("td", attrs{"class": "mono small"}, r.ID), h("td", nil, r.Sandbox), h("td", nil, r.Agent+mode), h("td", nil, badge(r.State)),
-				h("td", nil, fmt.Sprint(r.Turns)), h("td", attrs{"class": "hide-narrow"}, fmt.Sprintf("%d / %d", r.TokensIn, r.TokensOut)),
-				h("td", nil, money(r.CostUSD)), h("td", attrs{"class": "hide-narrow muted"}, ago(r.Updated)))
+			row := elementCreate("tr", attrs{"class": "click", "data-test": "run-row"},
+				elementCreate("td", attrs{"class": "mono small"}, r.ID), elementCreate("td", nil, r.Sandbox), elementCreate("td", nil, r.Agent+mode), elementCreate("td", nil, badge(r.State)),
+				elementCreate("td", nil, fmt.Sprint(r.Turns)), elementCreate("td", attrs{"class": "hide-narrow"}, fmt.Sprintf("%d / %d", r.TokensIn, r.TokensOut)),
+				elementCreate("td", nil, money(r.CostUSD)), elementCreate("td", attrs{"class": "hide-narrow muted"}, ago(r.Updated)))
 			target := r.ID
 			p.click(row, func() { navigate("#/runs/" + target) })
 			childrenAdd(table, row)
 		}
 		clear(list)
 		if len(runs) == 0 {
-			childrenAdd(list, h("p", attrs{"class": "muted"}, "No run yet. Start one from Chat."))
+			childrenAdd(list, elementCreate("p", attrs{"class": "muted"}, "No run yet. Start one from Chat."))
 		} else {
 			childrenAdd(list, table)
 		}
 		return active
 	}
-	mainSet(h("div", attrs{"class": "page"}, h("div", attrs{"class": "card"}, h("h2", nil, "Runs"), list, errorLine)))
+	mainSet(elementCreate("div", attrs{"class": "page"}, elementCreate("div", attrs{"class": "card"}, elementCreate("h2", nil, "Runs"), list, errorLine)))
 	go func() {
 		for p.ctx.Err() == nil {
 			refresh()
@@ -62,7 +62,7 @@ func runsPage(p *page) {
 // runControls are the pause, resume and stop buttons of a run, shown for
 // the states they fit.
 func runControls(p *page, run *api.Run, errorLine js.Value, changed func()) js.Value {
-	row := h("div", attrs{"class": "row"})
+	row := elementCreate("div", attrs{"class": "row"})
 	act := func(label, class, test string, f func() (api.Run, error)) js.Value {
 		return p.button(label, class, test, func() {
 			updated, err := f()
@@ -97,8 +97,10 @@ func runControls(p *page, run *api.Run, errorLine js.Value, changed func()) js.V
 
 func runStats(r api.Run) js.Value {
 	t := r.Totals
-	stat := func(statValue, label string) js.Value { return h("div", nil, h("b", nil, statValue), label) }
-	return h("div", attrs{"class": "stats"},
+	stat := func(statValue, label string) js.Value {
+		return elementCreate("div", nil, elementCreate("b", nil, statValue), label)
+	}
+	return elementCreate("div", attrs{"class": "stats"},
 		stat(fmt.Sprint(len(r.Turns)), "turns"),
 		stat(fmt.Sprint(t.Rounds), "model rounds"),
 		stat(fmt.Sprint(t.ToolRuns), "tool runs"),
@@ -111,10 +113,10 @@ func runStats(r api.Run) js.Value {
 // runPage shows one run: state, controls, totals and the tabs turns, log,
 // operations, diff and checks.
 func runPage(p *page, id string) {
-	errorLine := h("div", attrs{"class": "error"})
-	head := h("div", attrs{"class": "card"})
-	body := h("div", attrs{"class": "card"})
-	tabs := h("div", attrs{"class": "tabs"})
+	errorLine := elementCreate("div", attrs{"class": "error"})
+	head := elementCreate("div", attrs{"class": "card"})
+	body := elementCreate("div", attrs{"class": "card"})
+	tabs := elementCreate("div", attrs{"class": "tabs"})
 	var run api.Run
 	tab := "turns"
 	var show, tabsRender func()
@@ -125,19 +127,19 @@ func runPage(p *page, id string) {
 			replay = " · of " + run.ReplayOf
 		}
 		childrenAdd(head,
-			h("div", attrs{"class": "row"}, h("h2", attrs{"class": "grow mono", "data-test": "run-id"}, run.ID), badge(run.State)),
-			h("div", attrs{"class": "muted small"}, fmt.Sprintf("%s in %s · %s · %s on %s · executor %s · cache %s%s", run.Agent, run.Sandbox, run.Mode, run.Model, run.Backend, run.Executor, run.Cache, replay)))
+			elementCreate("div", attrs{"class": "row"}, elementCreate("h2", attrs{"class": "grow mono", "data-test": "run-id"}, run.ID), badge(run.State)),
+			elementCreate("div", attrs{"class": "muted small"}, fmt.Sprintf("%s in %s · %s · %s on %s · executor %s · cache %s%s", run.Agent, run.Sandbox, run.Mode, run.Model, run.Backend, run.Executor, run.Cache, replay)))
 		if run.Reason != "" || run.Boundary != "" {
-			childrenAdd(head, h("div", attrs{"class": "small"}, strings.TrimSpace("held at "+run.Boundary+" ("+run.Reason+")")))
+			childrenAdd(head, elementCreate("div", attrs{"class": "small"}, strings.TrimSpace("held at "+run.Boundary+" ("+run.Reason+")")))
 		}
 		if run.Replay != nil {
 			verdict := "same"
 			if !run.Replay.Same {
 				verdict = "differs"
 			}
-			line := h("div", attrs{"class": "row"}, h("span", nil, "replay"), badge(verdict))
+			line := elementCreate("div", attrs{"class": "row"}, elementCreate("span", nil, "replay"), badge(verdict))
 			if f := run.Replay.First; f != nil {
-				childrenAdd(line, h("span", attrs{"class": "small"}, fmt.Sprintf("turn %d %s: %s", f.Turn, f.ValueName, f.FailureText)))
+				childrenAdd(line, elementCreate("span", attrs{"class": "small"}, fmt.Sprintf("turn %d %s: %s", f.Turn, f.ValueName, f.FailureText)))
 			}
 			childrenAdd(head, line)
 		}
@@ -160,7 +162,7 @@ func runPage(p *page, id string) {
 				}
 			}),
 			p.button("Export", "", "export", func() { exportDownload(run.ID, errorLine) }),
-			h("a", attrs{"href": "#/chat/" + run.ID}, h("button", nil, "Open in chat")))
+			elementCreate("a", attrs{"href": "#/chat/" + run.ID}, elementCreate("button", nil, "Open in chat")))
 		childrenAdd(head, controls, errorLine)
 	}
 	tabsRender = func() {
@@ -171,7 +173,7 @@ func runPage(p *page, id string) {
 			if tabName == tab {
 				class = "active"
 			}
-			b := h("button", attrs{"type": "button", "class": class, "data-test": "tab-" + tabName}, tabName)
+			b := elementCreate("button", attrs{"type": "button", "class": class, "data-test": "tab-" + tabName}, tabName)
 			p.click(b, func() { tab = target; tabsRender(); show() })
 			childrenAdd(tabs, b)
 		}
@@ -204,7 +206,7 @@ func runPage(p *page, id string) {
 			show()
 		}
 	}
-	mainSet(h("div", attrs{"class": "page"}, head, tabs, body))
+	mainSet(elementCreate("div", attrs{"class": "page"}, head, tabs, body))
 	reload()
 	go func() {
 		last := run.State + fmt.Sprint(len(run.Turns))
@@ -228,18 +230,18 @@ var reload func()
 
 func turnsView(body js.Value, run api.Run) {
 	if len(run.Turns) == 0 {
-		childrenAdd(body, h("p", attrs{"class": "muted"}, "No turn yet."))
+		childrenAdd(body, elementCreate("p", attrs{"class": "muted"}, "No turn yet."))
 		return
 	}
 	for _, t := range run.Turns {
-		head := fmt.Sprintf("turn %d · exit %d · %d rounds · %d tool runs · %s", t.N, t.ExitCode, t.Totals.Rounds, t.Totals.ToolRuns, money(t.Totals.CostUSD))
+		head := fmt.Sprintf("turn %d · exit %d · %d rounds · %d tool runs · %s", t.TurnIndex, t.ExitCode, t.Totals.Rounds, t.Totals.ToolRuns, money(t.Totals.CostUSD))
 		if t.Interrupted {
 			head += " · interrupted"
 		}
-		childrenAdd(body, h("div", attrs{"class": "card"},
-			h("div", attrs{"class": "meta"}, head),
-			h("div", attrs{"class": "msg user"}, t.UserRequestText),
-			h("div", attrs{"class": "msg bot", "data-test": "answer"}, turnAnswerText(t))))
+		childrenAdd(body, elementCreate("div", attrs{"class": "card"},
+			elementCreate("div", attrs{"class": "meta"}, head),
+			elementCreate("div", attrs{"class": "msg user"}, t.UserRequestText),
+			elementCreate("div", attrs{"class": "msg bot", "data-test": "answer"}, turnAnswerText(t))))
 	}
 }
 
@@ -274,12 +276,12 @@ func revertConfirmed(runID, before, what string, errorLine js.Value) bool {
 
 // logView follows the log of a run live.
 func logView(p *page, body js.Value, run api.Run) {
-	log := h("div", attrs{"class": "log", "data-test": "log"})
+	log := elementCreate("div", attrs{"class": "log", "data-test": "log"})
 	kinds := map[string]bool{"llm": true, "tool": true, "file": true, "proc": true, "state": true}
-	filters := h("div", attrs{"class": "row small"})
+	filters := elementCreate("div", attrs{"class": "row small"})
 	for _, kind := range []string{"llm", "tool", "file", "proc", "state"} {
 		k := kind
-		box := h("input", attrs{"type": "checkbox", "checked": ""})
+		box := elementCreate("input", attrs{"type": "checkbox", "checked": ""})
 		p.on(box, "change", func(js.Value) {
 			kinds[k] = box.Get("checked").Bool()
 			rows := log.Call("querySelectorAll", "[data-kind="+k+"]")
@@ -291,7 +293,7 @@ func logView(p *page, body js.Value, run api.Run) {
 				rows.Index(i).Get("style").Set("display", display)
 			}
 		})
-		childrenAdd(filters, h("label", attrs{"class": "row"}, box, h("span", attrs{"class": "kind " + kind}, kind)))
+		childrenAdd(filters, elementCreate("label", attrs{"class": "row"}, box, elementCreate("span", attrs{"class": "kind " + kind}, kind)))
 	}
 	childrenAdd(body, filters, log)
 	go p.eventsFollow(run.ID, 0, func(e agenttrace.Event) {
@@ -310,14 +312,14 @@ func logView(p *page, body js.Value, run api.Run) {
 // operationsView lists the operations; a file op opens its diff with a
 // revert to before it.
 func operationsView(p *page, body js.Value, run api.Run, errorLine js.Value) {
-	detail := h("div", attrs{"class": "card"})
+	detail := elementCreate("div", attrs{"class": "card"})
 	detail.Get("style").Set("display", "none")
 	ops, err := client.RunOperations(run.ID, api.EventsFilter{})
 	if err != nil {
 		errorShow(errorLine, err)
 		return
 	}
-	reads := h("input", attrs{"type": "checkbox", "data-test": "show-reads"})
+	reads := elementCreate("input", attrs{"type": "checkbox", "data-test": "show-reads"})
 	p.on(reads, "change", func(js.Value) {
 		display := "none"
 		if reads.Get("checked").Bool() {
@@ -328,7 +330,7 @@ func operationsView(p *page, body js.Value, run api.Run, errorLine js.Value) {
 			rows.Index(i).Get("style").Set("display", display)
 		}
 	})
-	table := h("table", nil, h("tr", nil, h("th", nil, "#"), h("th", nil, "Turn"), h("th", nil, "Kind"), h("th", nil, "What"), h("th", attrs{"class": "hide-narrow"}, "Time")))
+	table := elementCreate("table", nil, elementCreate("tr", nil, elementCreate("th", nil, "#"), elementCreate("th", nil, "Turn"), elementCreate("th", nil, "Kind"), elementCreate("th", nil, "What"), elementCreate("th", attrs{"class": "hide-narrow"}, "Time")))
 	for _, op := range ops {
 		o := op
 		what := ""
@@ -345,23 +347,23 @@ func operationsView(p *page, body js.Value, run api.Run, errorLine js.Value) {
 		case "proc":
 			what = fmt.Sprintf("%s → exit %d", short(o.Command, 80), o.ExitCode)
 		}
-		row := h("tr", attrs{"class": "click", "data-test": "op-row", "data-kind": o.Kind, "data-op": o.FileOp, "data-path": o.Path},
-			h("td", attrs{"class": "mono small"}, fmt.Sprint(o.Sequence)), h("td", nil, fmt.Sprint(o.Turn)),
-			h("td", nil, h("span", attrs{"class": "kind " + o.Kind}, o.Kind)), h("td", nil, what),
-			h("td", attrs{"class": "hide-narrow muted small"}, time.Duration(o.DurationNS).Round(time.Microsecond).String()))
+		row := elementCreate("tr", attrs{"class": "click", "data-test": "op-row", "data-kind": o.Kind, "data-op": o.FileOp, "data-path": o.Path},
+			elementCreate("td", attrs{"class": "mono small"}, fmt.Sprint(o.Sequence)), elementCreate("td", nil, fmt.Sprint(o.Turn)),
+			elementCreate("td", nil, elementCreate("span", attrs{"class": "kind " + o.Kind}, o.Kind)), elementCreate("td", nil, what),
+			elementCreate("td", attrs{"class": "hide-narrow muted small"}, time.Duration(o.DurationNS).Round(time.Microsecond).String()))
 		if o.FileOp == "read" {
 			row.Get("style").Set("display", "none")
 		}
 		p.click(row, func() { operationOpen(p, detail, run, o, errorLine) })
 		childrenAdd(table, row)
 	}
-	childrenAdd(body, h("label", attrs{"class": "row small muted"}, reads, "show file reads"), detail, h("div", attrs{"class": "scroll-x"}, table))
+	childrenAdd(body, elementCreate("label", attrs{"class": "row small muted"}, reads, "show file reads"), detail, elementCreate("div", attrs{"class": "scroll-x"}, table))
 }
 
 func operationOpen(p *page, detail js.Value, run api.Run, op api.Operation, errorLine js.Value) {
 	clear(detail)
 	detail.Get("style").Set("display", "")
-	childrenAdd(detail, h("h3", nil, fmt.Sprintf("operation %d · %s", op.Sequence, op.Kind)))
+	childrenAdd(detail, elementCreate("h3", nil, fmt.Sprintf("operation %d · %s", op.Sequence, op.Kind)))
 	if op.Kind == "file" && op.DiffPresent {
 		diff, err := client.RunOperationDiff(run.ID, op.Sequence)
 		if err != nil {
@@ -372,11 +374,11 @@ func operationOpen(p *page, detail js.Value, run api.Run, op api.Operation, erro
 	} else {
 		event, err := client.RunOperationShow(run.ID, op.Sequence)
 		if err == nil {
-			childrenAdd(detail, h("pre", attrs{"class": "diff"}, string(event)))
+			childrenAdd(detail, elementCreate("pre", attrs{"class": "diff"}, string(event)))
 		}
 	}
 	if op.Kind == "file" && op.Revertible {
-		revertResultElement := h("div", attrs{"class": "small", "data-test": "revert-result"})
+		revertResultElement := elementCreate("div", attrs{"class": "small", "data-test": "revert-result"})
 		revert := p.button(fmt.Sprintf("Revert the sandbox to before op %d", op.Sequence), "danger", "revert-op", func() {
 			before := fmt.Sprintf("op:%d", op.Sequence)
 			if !revertConfirmed(run.ID, before, fmt.Sprintf("op %d", op.Sequence), errorLine) {
@@ -389,15 +391,15 @@ func operationOpen(p *page, detail js.Value, run api.Run, op api.Operation, erro
 				statusSet("reverted")
 			}
 		})
-		childrenAdd(detail, h("div", attrs{"class": "row"}, revert), revertResultElement)
+		childrenAdd(detail, elementCreate("div", attrs{"class": "row"}, revert), revertResultElement)
 	}
 }
 
 func runDiffView(p *page, body js.Value, run api.Run) {
-	output := h("div", nil)
-	turn := h("select", attrs{"aria-label": "Turn"}, h("option", attrs{"value": "0"}, "whole run"))
+	output := elementCreate("div", nil)
+	turn := elementCreate("select", attrs{"aria-label": "Turn"}, elementCreate("option", attrs{"value": "0"}, "whole run"))
 	for _, t := range run.Turns {
-		childrenAdd(turn, h("option", attrs{"value": fmt.Sprint(t.N)}, fmt.Sprintf("turn %d", t.N)))
+		childrenAdd(turn, elementCreate("option", attrs{"value": fmt.Sprint(t.TurnIndex)}, fmt.Sprintf("turn %d", t.TurnIndex)))
 	}
 	load := func() {
 		n := 0
@@ -422,17 +424,17 @@ func runDiffView(p *page, body js.Value, run api.Run) {
 		}
 		statusSet(fmt.Sprintf("reverted %d files", len(answer.Changes)))
 	})
-	childrenAdd(body, h("div", attrs{"class": "row"}, turn, revert), output)
+	childrenAdd(body, elementCreate("div", attrs{"class": "row"}, turn, revert), output)
 	go load()
 }
 
 func checksView(p *page, body js.Value, run api.Run) {
 	if len(run.Checks) == 0 {
-		childrenAdd(body, h("p", attrs{"class": "muted"}, "No check yet. Check replays every turn on the old loop, the vm and cx.wasm, twice, and compares them."))
+		childrenAdd(body, elementCreate("p", attrs{"class": "muted"}, "No check yet. Check replays every turn on the old loop, the vm and cx.wasm, twice, and compares them."))
 		return
 	}
 	for i := len(run.Checks) - 1; i >= 0; i-- {
-		check, err := client.CheckShow(run.Checks[i])
+		check, err := client.RunCheckShow(run.Checks[i])
 		if err != nil {
 			continue
 		}
@@ -440,13 +442,13 @@ func checksView(p *page, body js.Value, run api.Run) {
 		if verdict == "" {
 			verdict = check.State
 		}
-		card := h("div", attrs{"class": "card", "data-test": "check"},
-			h("div", attrs{"class": "row"}, h("span", attrs{"class": "mono grow"}, check.ID), badge(verdict)),
-			h("div", attrs{"class": "small muted"}, fmt.Sprintf("%s · %d repeats · %d replays", strings.Join(check.Executors, ", "), check.Repeats, len(check.Results))))
+		card := elementCreate("div", attrs{"class": "card", "data-test": "check"},
+			elementCreate("div", attrs{"class": "row"}, elementCreate("span", attrs{"class": "mono grow"}, check.ID), badge(verdict)),
+			elementCreate("div", attrs{"class": "small muted"}, fmt.Sprintf("%s · %d repeats · %d replays", strings.Join(check.Executors, ", "), check.Repeats, len(check.Results))))
 		if f := check.First; f != nil {
-			childrenAdd(card, h("div", attrs{"class": "small"}, fmt.Sprintf("first difference: turn %d %s on %s: %s", f.Turn, f.ValueName, f.Executor, f.FailureText)))
+			childrenAdd(card, elementCreate("div", attrs{"class": "small"}, fmt.Sprintf("first difference: turn %d %s on %s: %s", f.Turn, f.ValueName, f.Executor, f.FailureText)))
 		}
-		table := h("table", nil, h("tr", nil, h("th", nil, "Executor"), h("th", nil, "Repeat"), h("th", nil, "Turn"), h("th", nil, "Exit"), h("th", nil, "Tree"), h("th", nil, "Same"), h("th", attrs{"class": "hide-narrow"}, "Seconds")))
+		table := elementCreate("table", nil, elementCreate("tr", nil, elementCreate("th", nil, "Executor"), elementCreate("th", nil, "Repeat"), elementCreate("th", nil, "Turn"), elementCreate("th", nil, "Exit"), elementCreate("th", nil, "Tree"), elementCreate("th", nil, "Same"), elementCreate("th", attrs{"class": "hide-narrow"}, "Seconds")))
 		for _, v := range check.Results {
 			same := "same"
 			if !v.Same {
@@ -456,10 +458,10 @@ func checksView(p *page, body js.Value, run api.Run) {
 			if len(tree) > 12 {
 				tree = tree[:12]
 			}
-			childrenAdd(table, h("tr", nil, h("td", nil, v.Executor), h("td", nil, fmt.Sprint(v.Repeat)), h("td", nil, fmt.Sprint(v.Turn)), h("td", nil, fmt.Sprint(v.ExitCode)),
-				h("td", attrs{"class": "mono small"}, tree), h("td", nil, badge(same)), h("td", attrs{"class": "hide-narrow"}, fmt.Sprintf("%.1f", v.Seconds))))
+			childrenAdd(table, elementCreate("tr", nil, elementCreate("td", nil, v.Executor), elementCreate("td", nil, fmt.Sprint(v.Repeat)), elementCreate("td", nil, fmt.Sprint(v.Turn)), elementCreate("td", nil, fmt.Sprint(v.ExitCode)),
+				elementCreate("td", attrs{"class": "mono small"}, tree), elementCreate("td", nil, badge(same)), elementCreate("td", attrs{"class": "hide-narrow"}, fmt.Sprintf("%.1f", v.Seconds))))
 		}
-		childrenAdd(card, h("div", attrs{"class": "scroll-x"}, table))
+		childrenAdd(card, elementCreate("div", attrs{"class": "scroll-x"}, table))
 		childrenAdd(body, card)
 	}
 }
@@ -482,7 +484,7 @@ func exportDownload(id string, errorLine js.Value) {
 	js.CopyBytesToJS(array, content)
 	blob := js.Global().Get("Blob").New([]any{array}, map[string]any{"type": "application/x-tar"})
 	url := js.Global().Get("URL").Call("createObjectURL", blob)
-	link := h("a", attrs{"href": url.String(), "download": id + ".tar"})
+	link := elementCreate("a", attrs{"href": url.String(), "download": id + ".tar"})
 	document.Get("body").Call("appendChild", link)
 	link.Call("click")
 	link.Call("remove")

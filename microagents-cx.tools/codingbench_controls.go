@@ -56,8 +56,8 @@ func solutionApply(steps [][]toolCall, spiffs string) (report string, ran bool, 
 				return "", false, fmt.Errorf("%s %s is not below /spiffs", call.ToolName, fields.Path)
 			}
 			if call.ToolName == "read_file" {
-				data, _ := os.ReadFile(path)
-				results[len(results)-1] = string(data)
+				fileBytes, _ := os.ReadFile(path)
+				results[len(results)-1] = string(fileBytes)
 				continue
 			}
 			for n, text := range previous {
@@ -65,14 +65,14 @@ func solutionApply(steps [][]toolCall, spiffs string) (report string, ran bool, 
 				fields.Content = strings.ReplaceAll(fields.Content, mark, text)
 			}
 			if call.ToolName == "edit_file" {
-				data, err := os.ReadFile(path)
+				fileBytes, err := os.ReadFile(path)
 				if err != nil {
 					return "", false, err
 				}
-				if n := strings.Count(string(data), fields.OldString); n != 1 || fields.OldString == "" {
+				if n := strings.Count(string(fileBytes), fields.OldString); n != 1 || fields.OldString == "" {
 					return "", false, fmt.Errorf("edit_file %s: the old text is there %d times", fields.Path, n)
 				}
-				fields.Content = strings.Replace(string(data), fields.OldString, fields.NewString, 1)
+				fields.Content = strings.Replace(string(fileBytes), fields.OldString, fields.NewString, 1)
 			}
 			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 				return "", false, err
@@ -89,12 +89,12 @@ func solutionApply(steps [][]toolCall, spiffs string) (report string, ran bool, 
 // solutionJudge applies the steps of TASK.PART, solution.json or
 // wrong.json, to the starting files and judges the result.
 func solutionJudge(c *config, task, part string) (string, string, error) {
-	data, err := os.ReadFile(c.taskFile(task, part))
+	stepsFileBytes, err := os.ReadFile(c.taskFile(task, part))
 	if err != nil {
 		return "", "", err
 	}
 	var steps [][]toolCall
-	if err := json.Unmarshal(data, &steps); err != nil {
+	if err := json.Unmarshal(stepsFileBytes, &steps); err != nil {
 		return "", "", fmt.Errorf("%s: %w", part, err)
 	}
 	work, err := os.MkdirTemp("", "codingbench-control-")

@@ -99,7 +99,7 @@ func generate(dir, agent, testsDir string) ([]string, error) {
 			return fmt.Errorf("test name %q has a dot, a plus or a slash", testName)
 		}
 		inbound, files := t.inbound, t.files
-		if chain, isChain := strings.CutPrefix(testName, "chain-"); isChain {
+		if chain, chainPrefixFound := strings.CutPrefix(testName, "chain-"); chainPrefixFound {
 			inbound, files = t.chainSetup(chain)
 		}
 		if err := writeTest(testsDir, testName, inbound, files, messages); err != nil {
@@ -333,11 +333,11 @@ func testInputs(folder, testName string) (map[string]string, error) {
 		if !found || recorded[part] {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(folder, e.Name()))
+		inputFileBytes, err := os.ReadFile(filepath.Join(folder, e.Name()))
 		if err != nil {
 			return nil, err
 		}
-		files[part] = string(data)
+		files[part] = string(inputFileBytes)
 	}
 	return files, nil
 }
@@ -353,8 +353,8 @@ func sameInputs(generated, committed, testName string) bool {
 	if err != nil || len(have) != len(want) {
 		return false
 	}
-	for part, data := range want {
-		if have[part] != data {
+	for part, inputText := range want {
+		if have[part] != inputText {
 			return false
 		}
 	}
@@ -383,12 +383,12 @@ func committedGenerated(folder string) ([]string, error) {
 // found for each with whether the committed one has the same inputs. It
 // returns the committed generated tests the table no longer has.
 func compare(dir, agent string, found func(testName, generated string, same bool) error) ([]string, int, error) {
-	tmp, err := os.MkdirTemp("", "testgen-")
+	generatedFolder, err := os.MkdirTemp("", "testgen-")
 	if err != nil {
 		return nil, 0, err
 	}
-	defer os.RemoveAll(tmp)
-	written, err := generate(dir, agent, tmp)
+	defer os.RemoveAll(generatedFolder)
+	written, err := generate(dir, agent, generatedFolder)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -396,7 +396,7 @@ func compare(dir, agent string, found func(testName, generated string, same bool
 	want := map[string]bool{}
 	for _, testName := range written {
 		want[testName] = true
-		if err := found(testName, tmp, sameInputs(tmp, committed, testName)); err != nil {
+		if err := found(testName, generatedFolder, sameInputs(generatedFolder, committed, testName)); err != nil {
 			return nil, 0, err
 		}
 	}
@@ -463,8 +463,8 @@ func update(dir, agent string) error {
 			if err != nil {
 				return err
 			}
-			for part, data := range inputs {
-				if err := os.WriteFile(filepath.Join(committed, testName+"."+part), []byte(data), 0o644); err != nil {
+			for part, inputText := range inputs {
+				if err := os.WriteFile(filepath.Join(committed, testName+"."+part), []byte(inputText), 0o644); err != nil {
 					return err
 				}
 			}

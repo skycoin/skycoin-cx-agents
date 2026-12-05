@@ -20,7 +20,7 @@ import (
 var sandboxNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 
 func (s *server) sandboxDir(sandboxName string) string {
-	return filepath.Join(s.dataDir, "sandboxes", sandboxName)
+	return filepath.Join(s.stateFolder, "sandboxes", sandboxName)
 }
 
 // sandboxFolder is the cwd of cx for the sandbox.
@@ -294,7 +294,7 @@ func folderCopy(from, to string) error {
 }
 
 func (s *server) sandboxNames() ([]string, error) {
-	entries, err := os.ReadDir(filepath.Join(s.dataDir, "sandboxes"))
+	entries, err := os.ReadDir(filepath.Join(s.stateFolder, "sandboxes"))
 	if err != nil {
 		return nil, err
 	}
@@ -506,12 +506,12 @@ func (s *server) fileDelete(w http.ResponseWriter, r *http.Request) error {
 // sandboxRunIDs lists the runs made in a sandbox, oldest first.
 func (s *server) sandboxRunIDs(sandboxName string) []string {
 	runs := []string{}
-	entries, err := os.ReadDir(filepath.Join(s.dataDir, "runs"))
+	entries, err := os.ReadDir(filepath.Join(s.stateFolder, "runs"))
 	if err != nil {
 		return runs
 	}
 	for _, e := range entries {
-		found, err := settingsRead(filepath.Join(s.dataDir, "runs", e.Name(), "run.txt"))
+		found, err := settingsRead(filepath.Join(s.stateFolder, "runs", e.Name(), "run.txt"))
 		if err == nil && found.get("sandbox") == sandboxName {
 			runs = append(runs, e.Name())
 		}
@@ -520,5 +520,5 @@ func (s *server) sandboxRunIDs(sandboxName string) []string {
 }
 
 func (s *server) runDir(run string) string {
-	return filepath.Join(s.dataDir, "runs", run)
+	return filepath.Join(s.stateFolder, "runs", run)
 }

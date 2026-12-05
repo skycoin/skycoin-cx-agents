@@ -27,7 +27,7 @@ func cxFake(t *testing.T) string {
 // agent folders and serves it with httptest.
 func serverTest(t *testing.T, cx string, options ...func(*serverOptions)) (*server, *httptest.Server) {
 	t.Helper()
-	o := serverOptions{dataDir: filepath.Join(t.TempDir(), "data"), agentsDir: "..", cxPath: cx, holdSeconds: 100, maxRuns: 4, fileBytesMax: 1 << 20}
+	o := serverOptions{stateFolder: filepath.Join(t.TempDir(), "data"), agentsDir: "..", cxPath: cx, holdSeconds: 100, maxRuns: 4, fileBytesMax: 1 << 20}
 	for _, option := range options {
 		option(&o)
 	}

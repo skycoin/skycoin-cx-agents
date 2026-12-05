@@ -277,8 +277,8 @@ func listenAndWrite(address, addressFile string) (net.Listener, error) {
 	return ln, nil
 }
 
-func serveUntilStop(ln net.Listener, handler http.Handler, stop chan struct{}) error {
-	server := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
+func serveUntilStop(ln net.Listener, httpEndpoint http.Handler, stop chan struct{}) error {
+	server := &http.Server{Handler: httpEndpoint, ReadHeaderTimeout: 10 * time.Second}
 	errs := make(chan error, 1)
 	go func() { errs <- server.Serve(ln) }()
 	select {

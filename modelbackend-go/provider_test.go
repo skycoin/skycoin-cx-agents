@@ -17,8 +17,8 @@ const providerTestRequest = `{"model":"claude-opus-4-5","max_tokens":4096,"syste
 	`{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"hello"}]}],` +
 	`"tools":[{"name":"read_file","description":"Read a file.","input_schema":{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}}]}`
 
-func TestFunctionalOpenAIRequestFromAnthropic(t *testing.T) {
-	got, err := OpenAIRequestFromAnthropic([]byte(providerTestRequest))
+func TestFunctionalAnthropicRequestToOpenAIConvert(t *testing.T) {
+	got, err := AnthropicRequestToOpenAIConvert([]byte(providerTestRequest))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,9 +33,9 @@ func TestFunctionalOpenAIRequestFromAnthropic(t *testing.T) {
 	}
 }
 
-func TestFunctionalOpenAIRequestFromAnthropicSystemBlocks(t *testing.T) {
+func TestFunctionalAnthropicRequestToOpenAIConvertSystemBlocks(t *testing.T) {
 	body := `{"model":"m","system":[{"type":"text","text":"You are terse."},{"type":"text","text":"Be brief."}],"messages":[{"role":"user","content":"hi"}]}`
-	got, err := OpenAIRequestFromAnthropic([]byte(body))
+	got, err := AnthropicRequestToOpenAIConvert([]byte(body))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestFunctionalOpenAIRequestFromAnthropicSystemBlocks(t *testing.T) {
 }
 
 func TestFunctionalAnthropicRequestThroughOpenAIRoundTrip(t *testing.T) {
-	openai, err := OpenAIRequestFromAnthropic([]byte(providerTestRequest))
+	openai, err := AnthropicRequestToOpenAIConvert([]byte(providerTestRequest))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +151,7 @@ func TestFunctionalRequestLimitsSet(t *testing.T) {
 	if got.MaxTokens != 16384 || got.Reasoning.Effort != "none" {
 		t.Fatalf("got %s", out)
 	}
-	openAI, err := OpenAIRequestFromAnthropic(out)
+	openAI, err := AnthropicRequestToOpenAIConvert(out)
 	if err != nil || !strings.Contains(string(openAI), `"reasoning":{"effort":"none"}`) {
 		t.Fatalf("openai request %s, %v", openAI, err)
 	}

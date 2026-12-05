@@ -339,13 +339,13 @@ func piToolResultErrors(request []byte) map[string]bool {
 		return failed
 	}
 	var blocks []struct {
-		Type      string `json:"type"`
-		ToolUseID string `json:"tool_use_id"`
-		IsError   bool   `json:"is_error"`
+		Type           string `json:"type"`
+		ToolUseID      string `json:"tool_use_id"`
+		ToolCallFailed bool   `json:"is_error"`
 	}
 	json.Unmarshal(body.Messages[len(body.Messages)-1].Content, &blocks)
 	for _, b := range blocks {
-		if b.Type == "tool_result" && b.IsError {
+		if b.Type == "tool_result" && b.ToolCallFailed {
 			failed[b.ToolUseID] = true
 		}
 	}
@@ -393,11 +393,11 @@ func piToolCallApply(spiffs, toolName string, input json.RawMessage) error {
 		}
 		return os.WriteFile(path, []byte(args.Content), 0o644)
 	}
-	data, err := os.ReadFile(path)
+	fileBytes, err := os.ReadFile(path)
 	if err != nil {
 		return err
 	}
-	text := string(data)
+	text := string(fileBytes)
 	for _, e := range args.Edits {
 		if strings.Count(text, e.OldText) != 1 {
 			return fmt.Errorf("%s holds the old text %d times", args.Path, strings.Count(text, e.OldText))
@@ -634,11 +634,11 @@ func changedFiles(c *config, task, tree string) ([]string, error) {
 		if strings.HasPrefix(fileName, "sessions/") {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(tree, fileName))
+		treeFileBytes, err := os.ReadFile(filepath.Join(tree, fileName))
 		if err != nil {
 			return nil, err
 		}
-		if before, found := start[fileName]; !found || !bytes.Equal(before, data) {
+		if before, found := start[fileName]; !found || !bytes.Equal(before, treeFileBytes) {
 			changed = append(changed, fileName)
 		}
 		delete(start, fileName)
@@ -661,11 +661,11 @@ func (c *config) apiKeyLoad() error {
 	secretName = c.apiKeyEnv
 	key := os.Getenv(c.apiKeyEnv)
 	if c.apiKeyFile != "" {
-		data, err := os.ReadFile(c.apiKeyFile)
+		keyFileBytes, err := os.ReadFile(c.apiKeyFile)
 		if err != nil {
 			return fmt.Errorf("-api-key-file: %w", err)
 		}
-		key = strings.TrimSpace(string(data))
+		key = strings.TrimSpace(string(keyFileBytes))
 	}
 	if key == "" {
 		return fmt.Errorf("record against %s needs the API key in -api-key-file or %s", c.upstream, c.apiKeyEnv)

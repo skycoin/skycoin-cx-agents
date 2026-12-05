@@ -56,7 +56,7 @@ func checkShow(c *cli, args []string) error {
 	if err := positionalWant(args, "CHECK"); err != nil {
 		return err
 	}
-	answer, err := c.client.CheckShow(args[0])
+	answer, err := c.client.RunCheckShow(args[0])
 	if err != nil {
 		return err
 	}

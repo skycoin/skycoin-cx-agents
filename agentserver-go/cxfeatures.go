@@ -50,8 +50,8 @@ func (s *server) cxFeatureList() []string {
 }
 
 // cxProfileArguments are the cx flags of a sandbox's profile and policy.
-func (s *server) cxProfileArguments(info api.Run, liveDir string, n int) []string {
-	settings, err := s.sandboxSettingsRead(info.Sandbox)
+func (s *server) cxProfileArguments(runRecord api.Run, liveDir string, n int) []string {
+	settings, err := s.sandboxSettingsRead(runRecord.Sandbox)
 	if err != nil {
 		return []string{"--enable=file,net,osproc"}
 	}
@@ -59,7 +59,7 @@ func (s *server) cxProfileArguments(info api.Run, liveDir string, n int) []strin
 	if s.cxFeatures[cxFeatureProfile] {
 		args = append(args, "--profile="+settings.get("profile"))
 	}
-	policy := filepath.Join(s.sandboxDir(info.Sandbox), "policy.cxpolicy")
+	policy := filepath.Join(s.sandboxDir(runRecord.Sandbox), "policy.cxpolicy")
 	if _, err := os.Stat(policy); err == nil && s.cxFeatures[cxFeaturePolicy] {
 		args = append(args, "--policy="+policy)
 	}

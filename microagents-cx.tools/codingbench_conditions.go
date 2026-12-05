@@ -425,13 +425,13 @@ func conditionErrorTypesWrite(c *config, md *strings.Builder, conditions []condi
 	}
 	md.WriteString("\n## Failed runs\n\nEvery run that failed, with the first 200 bytes of the judge's note.\n\n| Condition | Agent | Task | Run | Note |\n|---|---|---|---|---|\n")
 	for _, cr := range conditions {
-		data, err := os.ReadFile(filepath.Join(c.runs, cr.run.runName+".results.md"))
+		resultsFileBytes, err := os.ReadFile(filepath.Join(c.runs, cr.run.runName+".results.md"))
 		if err != nil {
 			return err
 		}
 		// A note that holds a newline continues the row on the next lines.
 		var rows []string
-		for _, line := range strings.Split(string(data), "\n") {
+		for _, line := range strings.Split(string(resultsFileBytes), "\n") {
 			if n := len(rows); n > 0 && !strings.HasSuffix(rows[n-1], "|") {
 				rows[n-1] += " / " + line
 				continue

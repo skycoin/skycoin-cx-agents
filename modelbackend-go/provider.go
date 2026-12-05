@@ -137,7 +137,7 @@ func ForwardThrough(client *http.Client, provider, upstream, apiKey, apiVersion 
 	outgoing := body
 	if ProviderOpenAIFormat(provider) {
 		var err error
-		if outgoing, err = OpenAIRequestFromAnthropic(body); err != nil {
+		if outgoing, err = AnthropicRequestToOpenAIConvert(body); err != nil {
 			return 0, nil, err
 		}
 	}
@@ -175,22 +175,22 @@ func ForwardThrough(client *http.Client, provider, upstream, apiKey, apiVersion 
 }
 
 type anthropicBlock struct {
-	Type      string                `json:"type"`
-	Text      string                `json:"text,omitempty"`
-	ID        string                `json:"id,omitempty"`
-	ToolName  string                `json:"name,omitempty"`
-	Input     json.RawMessage       `json:"input,omitempty"`
-	ToolUseID string                `json:"tool_use_id,omitempty"`
-	Content   json.RawMessage       `json:"content,omitempty"`
-	IsError   bool                  `json:"is_error,omitempty"`
-	Source    *anthropicImageSource `json:"source,omitempty"`
+	Type           string                `json:"type"`
+	Text           string                `json:"text,omitempty"`
+	ID             string                `json:"id,omitempty"`
+	ToolName       string                `json:"name,omitempty"`
+	Input          json.RawMessage       `json:"input,omitempty"`
+	ToolUseID      string                `json:"tool_use_id,omitempty"`
+	Content        json.RawMessage       `json:"content,omitempty"`
+	ToolCallFailed bool                  `json:"is_error,omitempty"`
+	Source         *anthropicImageSource `json:"source,omitempty"`
 }
 
 // anthropicImageSource is the base64 source of an image block.
 type anthropicImageSource struct {
-	Type      string `json:"type"`
-	MediaType string `json:"media_type,omitempty"`
-	Data      string `json:"data,omitempty"`
+	Type       string `json:"type"`
+	MediaType  string `json:"media_type,omitempty"`
+	Base64Text string `json:"data,omitempty"`
 }
 
 type anthropicTurn struct {
@@ -217,11 +217,11 @@ type anthropicRequest struct {
 // a list of text blocks, which it joins.
 type anthropicSystemText string
 
-func (s *anthropicSystemText) UnmarshalJSON(data []byte) error {
+func (s *anthropicSystemText) UnmarshalJSON(jsonBytes []byte) error {
 	var blocks []anthropicBlock
-	if json.Unmarshal(data, &blocks) != nil {
+	if json.Unmarshal(jsonBytes, &blocks) != nil {
 		var text string
-		if err := json.Unmarshal(data, &text); err != nil {
+		if err := json.Unmarshal(jsonBytes, &text); err != nil {
 			return err
 		}
 		*s = anthropicSystemText(text)
@@ -365,11 +365,11 @@ func anthropicBlocks(content json.RawMessage) ([]anthropicBlock, error) {
 	return blocks, err
 }
 
-// OpenAIRequestFromAnthropic translates an Anthropic Messages request into
+// AnthropicRequestToOpenAIConvert translates an Anthropic Messages request into
 // an OpenAI chat completions request. The system prompt becomes the first
 // message, a tool_use block a tool call of the assistant message and a
 // tool_result block a message of role tool.
-func OpenAIRequestFromAnthropic(body []byte) ([]byte, error) {
+func AnthropicRequestToOpenAIConvert(body []byte) ([]byte, error) {
 	var in anthropicRequest
 	if err := json.Unmarshal(body, &in); err != nil {
 		return nil, err
@@ -405,7 +405,7 @@ func OpenAIRequestFromAnthropic(body []byte) ([]byte, error) {
 				turn.ToolCalls = append(turn.ToolCalls, call)
 			case "tool_result":
 				toolResultText := modelstub.ToolResultText(b.Content)
-				if b.IsError {
+				if b.ToolCallFailed {
 					toolResultText = "error: " + toolResultText
 				}
 				out.Messages = append(out.Messages, openAITurn{Role: "tool", ToolCallID: b.ToolUseID, Content: stringPointer(toolResultText)})
@@ -451,7 +451,7 @@ func openAIImagePart(source *anthropicImageSource) (openAIPart, error) {
 	part := openAIPart{Type: "image_url"}
 	part.ImageURL = &struct {
 		URL string `json:"url"`
-	}{URL: "data:" + source.MediaType + ";base64," + source.Data}
+	}{URL: "data:" + source.MediaType + ";base64," + source.Base64Text}
 	return part, nil
 }
 
@@ -581,11 +581,11 @@ func anthropicBlocksFromParts(parts []openAIPart) ([]anthropicBlock, error) {
 		case part.Type == "text":
 			blocks = append(blocks, anthropicBlock{Type: "text", Text: part.Text})
 		case part.Type == "image_url" && part.ImageURL != nil:
-			mediaType, data, found := strings.Cut(strings.TrimPrefix(part.ImageURL.URL, "data:"), ";base64,")
+			mediaType, base64Text, found := strings.Cut(strings.TrimPrefix(part.ImageURL.URL, "data:"), ";base64,")
 			if !found || !strings.HasPrefix(part.ImageURL.URL, "data:") {
 				return nil, errors.New("an image part that is not a base64 data URL has no translation")
 			}
-			blocks = append(blocks, anthropicBlock{Type: "image", Source: &anthropicImageSource{Type: "base64", MediaType: mediaType, Data: data}})
+			blocks = append(blocks, anthropicBlock{Type: "image", Source: &anthropicImageSource{Type: "base64", MediaType: mediaType, Base64Text: base64Text}})
 		default:
 			return nil, fmt.Errorf("a content part of type %q has no translation", part.Type)
 		}
@@ -593,9 +593,9 @@ func anthropicBlocksFromParts(parts []openAIPart) ([]anthropicBlock, error) {
 	return blocks, nil
 }
 
-// OpenAIReplyFromAnthropic translates an Anthropic reply and its status
+// AnthropicReplyToOpenAIConvert translates an Anthropic reply and its status
 // into an OpenAI chat completions reply, for the stub in the OpenAI format.
-func OpenAIReplyFromAnthropic(status int, body []byte) (int, []byte, error) {
+func AnthropicReplyToOpenAIConvert(status int, body []byte) (int, []byte, error) {
 	if status != http.StatusOK {
 		var e modelstub.ErrorReply
 		json.Unmarshal(body, &e)
@@ -650,7 +650,7 @@ func StubReplyInFormat(format string, body []byte) (int, []byte, error) {
 	if err != nil {
 		return 0, nil, err
 	}
-	return OpenAIReplyFromAnthropic(status, reply)
+	return AnthropicReplyToOpenAIConvert(status, reply)
 }
 
 // ProviderOpenAIFormat reports whether provider speaks OpenAI chat
