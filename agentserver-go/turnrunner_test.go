@@ -340,3 +340,37 @@ func TestIntegrationTurnRunnerEmbeddedStop(t *testing.T) {
 		}
 	}
 }
+
+// TestIntegrationTurnRunnerEmbeddedWithoutCX opens an in-process server with
+// no cx binary and no agent folders, as the skywire visor app does, and runs
+// a cx-agent turn on the stub model with the cx and cx-agent built in.
+func TestIntegrationTurnRunnerEmbeddedWithoutCX(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	t.Chdir(t.TempDir())
+	s, h := serverTest(t, "", func(o *serverOptions) {
+		o.agentsDir = ""
+		o.turnRunnerKind = turnRunnerKindEmbedded
+	})
+	s.clientBinary = filepath.Join(t.TempDir(), "no-such-client")
+	client := api.ClientMake(h.URL, s.token)
+	shown, err := client.ServerShow()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if shown.CX != "" || !strings.HasPrefix(shown.CXVersion, "built in: ") || shown.AgentsDir != filepath.Join(s.dataDir, "agents") {
+		t.Fatalf("server cx %q, version %q, agents %q", shown.CX, shown.CXVersion, shown.AgentsDir)
+	}
+	if _, err := client.SandboxCreate(api.SandboxCreate{SandboxName: "built-in"}); err != nil {
+		t.Fatal(err)
+	}
+	maxCost := 0.0
+	started, err := client.RunStart(api.RunStart{Sandbox: "built-in", Agent: api.AgentNameDefault, UserRequestText: "Hi, I am Sam", Mode: api.ModeRecord, Backend: api.BackendStub, Cache: api.CacheOff, Executor: api.ExecutorAuto, MaxCostUSD: &maxCost})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ended := turnRunnerWait(t, client, started.ID)
+	if ended.State != api.RunStateIdle || len(ended.Turns) != 1 || ended.Turns[0].ExitCode != 0 {
+		stderr, _ := os.ReadFile(filepath.Join(s.runDir(started.ID), "turn-1.stderr.txt"))
+		t.Fatalf("run %s, %s, turns %+v\n%s", ended.State, ended.Reason, ended.Turns, stderr)
+	}
+}

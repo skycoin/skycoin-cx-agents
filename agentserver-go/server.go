@@ -91,7 +91,9 @@ func serverOpen(options serverOptions) (*server, error) {
 	s.agentsDir = options.agentsDir
 	if s.agentsDir == "" {
 		if s.agentsDir, err = agentsDirFind(); err != nil {
-			return nil, err
+			if s.agentsDir, err = s.agentsBuiltInWrite(); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if s.agentsDir, err = filepath.Abs(s.agentsDir); err != nil {
@@ -209,8 +211,11 @@ func (s *server) cxFind() error {
 			s.cxPath = built
 		} else if found, err := exec.LookPath("cx"); err == nil {
 			s.cxPath = found
+		} else if s.options.turnRunnerKind == turnRunnerKindEmbedded {
+			s.cxVersion, s.cxFeatures = cxBuiltInRead()
+			return nil
 		} else {
-			return errors.New("no cx found, run make cx or give -cx")
+			return errors.New("no cx found, run make cx, give -cx or use -turn-runner in-process")
 		}
 	}
 	var err error

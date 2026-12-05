@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	cxagents "github.com/skycoin/skycoin-cx-agents"
 	api "github.com/skycoin/skycoin-cx-agents/agent-server-api-go"
 )
 
@@ -48,8 +49,8 @@ func serverOptionsParse(args []string) (serverOptions, error) {
 	flags.StringVar(&o.listen, "listen", api.ListenDefault, "listen address, loopback unless -listen-public")
 	flags.BoolVar(&o.listenPublic, "listen-public", false, "allow a listen address that is not loopback")
 	flags.StringVar(&o.addressFile, "address-file", "", "file that receives the server URL once it listens")
-	flags.StringVar(&o.agentsDir, "agents", "", "checkout of skycoin-cx-agents holding the agent folders (default: the working folder or the one above the binary)")
-	flags.StringVar(&o.cxPath, "cx", "", "cx binary (default: AGENTS/build/microagents/cx, else cx on PATH)")
+	flags.StringVar(&o.agentsDir, "agents", "", "checkout of skycoin-cx-agents holding the agent folders (default: the working folder or the one above the binary, else the cx-agent built in)")
+	flags.StringVar(&o.cxPath, "cx", "", "cx binary (default: AGENTS/build/microagents/cx, else cx on PATH, else for -turn-runner in-process the cx built in)")
 	flags.StringVar(&o.cxWasm, "cx-wasm", "", "cx.wasm for the wasm executor of replays and checks (default: AGENTS/build/microagents/cx.wasm when it exists)")
 	flags.StringVar(&o.backendsFile, "backends", "", "backends file, text sections naming a key file per backend, never a key")
 	flags.StringVar(&o.apiKeyFile, "api-key-file", "", "key file of the backend when the backends file has one backend")
@@ -148,4 +149,18 @@ func agentsDirFind() (string, error) {
 		}
 	}
 	return "", errors.New("no agent folders found, give -agents DIR (a skycoin-cx-agents checkout)")
+}
+
+// agentsBuiltInWrite writes the cx-agent folder built into the server into
+// the data folder, for a server run away from a checkout, such as the
+// skywire visor app. It is written again at each start, to match the build.
+func (s *server) agentsBuiltInWrite() (string, error) {
+	dir := filepath.Join(s.dataDir, "agents")
+	if err := os.RemoveAll(dir); err != nil {
+		return "", err
+	}
+	if err := os.CopyFS(dir, cxagents.CxAgentFolder); err != nil {
+		return "", err
+	}
+	return dir, nil
 }

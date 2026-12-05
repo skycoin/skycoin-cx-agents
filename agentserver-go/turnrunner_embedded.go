@@ -1,6 +1,7 @@
 package agentserver
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"path/filepath"
@@ -181,4 +182,14 @@ func stringsEqual(a, b []string) bool {
 		}
 	}
 	return true
+}
+
+// cxBuiltInRead is the version of the cx built into the server, which the
+// in-process runner runs when no cx binary is found, and its features. Of
+// the flags cxFeaturesRead looks for, the runner takes only --trace, and
+// cx --help is not asked because it prints to the process stdout.
+func cxBuiltInRead() (version string, features map[string]bool) {
+	var versionText bytes.Buffer
+	cx.ProgramRun([]string{"--version"}, cx.ProgramRunOptions{ProgramRunOptionsStdoutWriter: &versionText, ProgramRunOptionsStderrWriter: &versionText})
+	return "built in: " + strings.TrimSpace(versionText.String()), map[string]bool{cxFeatureTrace: true}
 }

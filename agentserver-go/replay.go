@@ -84,6 +84,9 @@ func (s *server) replayTurn(info api.Run, n int, executor string) (api.CheckValu
 		cmd = exec.CommandContext(ctx, "sh", append([]string{filepath.Join(s.agentsDir, "microagents-cx.tools", "cx-wasm.sh")}, args...)...)
 		cmd.Env = append(childEnvironment(), "CX_WASM="+s.cxWasm)
 	} else {
+		if s.cxPath == "" {
+			return values, "", api.ErrorMake(api.CodeRequestInvalid, "replays need a cx binary, and this server has none (give -cx)")
+		}
 		cmd = exec.CommandContext(ctx, s.cxPath, append([]string{"--executor=" + executor}, args...)...)
 		cmd.Env = childEnvironment()
 	}

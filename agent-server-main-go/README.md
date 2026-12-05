@@ -65,6 +65,13 @@ program run. Turns of different runs run at the same time, up to
 `-max-runs`, and the tape is byte for byte the one the process runner
 writes.
 
+With `-turn-runner in-process` the server needs no cx binary: without
+`-cx` or a cx on PATH it runs the cx built into it, and without `-agents`
+or a checkout around it, it writes the cx-agent built into it to
+`DATA/agents`. The skywire visor app `agent-server` runs this way.
+Without a cx binary the `run_cx` code tool and replays answer an error,
+because the turn calling a code tool holds the built in cx until it ends.
+
 - Pause holds the next model request or tool run in the server. A hold past
   `-hold-seconds` (100), a server stop or a crash makes a checkpoint: the
   process ends and spiffs/ goes back to the turn start. Resume runs the turn

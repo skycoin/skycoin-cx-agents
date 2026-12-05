@@ -63,6 +63,11 @@ func (t toolResult) output() string {
 func (s *server) toolRunCx(info api.Run, input []byte) toolResult {
 	toolRunResult := toolResult{toolName: "run_cx", start: time.Now()}
 	defer func() { toolRunResult.duration = time.Since(toolRunResult.start) }()
+	if s.cxPath == "" {
+		// The turn that calls the tool holds the cx built in until it ends.
+		toolRunResult.runError = "run_cx needs a cx binary, and this server has none (give -cx)"
+		return toolRunResult
+	}
 	var args struct {
 		Files []string `json:"files"`
 		Args  []string `json:"args"`
