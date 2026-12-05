@@ -66,6 +66,8 @@ github.com/skycoin/skycoin v0.28.9-0.20261202205804-946a7d56e0a5 h1:Jov4ZojsFjbt
 github.com/skycoin/skycoin v0.28.9-0.20261202205804-946a7d56e0a5/go.mod h1:+4Ft+vipxtNaC8XgJ2XBAcpt3cOhaJbY7k8GTshdMkM=
 github.com/skycoin/skycoin-cx v0.9.0-alpha2.0.20261204050113-74b97920f413 h1:kZE8hWfpquUgQ2Tj8dvoMYVPtIM5ZnfohCSmt8GRNF8=
 github.com/skycoin/skycoin-cx v0.9.0-alpha2.0.20261204050113-74b97920f413/go.mod h1:R7NyMYhks9G7GX+tFqjWrpjo4X2gqq/AzU721NGZSHA=
+github.com/skycoin/skycoin-cx v0.9.0-alpha2.0.20261205195303-cf665ec60a4b h1:MuJdnm1HDg7x3MxOCl91gvd00a22ebAluFS/jdZ9VIc=
+github.com/skycoin/skycoin-cx v0.9.0-alpha2.0.20261205195303-cf665ec60a4b/go.mod h1:R7NyMYhks9G7GX+tFqjWrpjo4X2gqq/AzU721NGZSHA=
 github.com/spf13/cobra v1.4.0/go.mod h1:Wo4iy3BUC+X2Fybo0PDqwJIv3dNRiZLHQymsfxlB84g=
 github.com/spf13/cobra v1.10.2 h1:DMTTonx5m65Ic0GOoRY2c16WCbHxOOw6xxezuLaBpcU=
 github.com/spf13/cobra v1.10.2/go.mod h1:7C1pvHqHw5A4vrJfjNwvOdzYu0Gml16OCs2GRiTUUS4=
