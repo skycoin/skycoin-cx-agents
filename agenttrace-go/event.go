@@ -100,7 +100,7 @@ type Event struct {
 	// tool: a tool_use block of a reply and the tool_result block of the
 	// next request that answers it. The time runs from the reply to that
 	// request.
-	Tool       string          `json:"tool,omitempty"`
+	ToolName   string          `json:"tool,omitempty"`
 	ToolID     string          `json:"tool_id,omitempty"`
 	ToolInput  json.RawMessage `json:"input,omitempty"`
 	ToolResult string          `json:"result,omitempty"`

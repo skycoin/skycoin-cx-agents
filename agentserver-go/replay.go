@@ -61,7 +61,7 @@ func (s *server) replayTurn(info api.Run, n int, executor string) (api.CheckValu
 		return values, "", err
 	}
 	agent := s.agents[info.Agent]
-	args := []string{"--enable=file,net,osproc", "--trace=trace.txt", s.agentFolder(info.Agent), "++task=" + t.Message, "++host-calls=replay", "++recording-file=tape.txt"}
+	args := []string{"--enable=file,net,osproc", "--trace=trace.txt", s.agentFolder(info.Agent), "++task=" + t.UserRequestText, "++host-calls=replay", "++recording-file=tape.txt"}
 	if containsString(agent.Arguments, "replay-file-writes") {
 		args = append(args, "++replay-file-writes=1")
 	}
@@ -102,7 +102,7 @@ func (s *server) replayTurn(info api.Run, n int, executor string) (api.CheckValu
 	for _, line := range strings.Split(stdout.text.String()+"\n"+stderr.text.String(), "\n") {
 		if strings.HasPrefix(line, "FATAL ") {
 			values.ReadThrough = false
-			values.Message = strings.TrimPrefix(line, "FATAL ")
+			values.FailureText = strings.TrimPrefix(line, "FATAL ")
 			break
 		}
 	}
@@ -179,8 +179,8 @@ func (s *server) originalValues(info api.Run) ([]api.CheckValues, error) {
 // valuesCompare marks got same as want and returns the first value that
 // differs. A value the original does not have is not compared.
 func valuesCompare(want api.CheckValues, got *api.CheckValues) *api.ReplayDiffer {
-	differ := func(value, wantText, gotText string) *api.ReplayDiffer {
-		return &api.ReplayDiffer{Code: api.CodeReplayDiverged, Turn: got.Turn, Value: value, Executor: got.Executor, Repeat: got.Repeat, Want: wantText, Got: gotText, Message: got.Message}
+	differ := func(valueName, wantText, gotText string) *api.ReplayDiffer {
+		return &api.ReplayDiffer{Code: api.CodeReplayDiverged, Turn: got.Turn, ValueName: valueName, Executor: got.Executor, Repeat: got.Repeat, Want: wantText, Got: gotText, FailureText: got.FailureText}
 	}
 	var first *api.ReplayDiffer
 	switch {
@@ -293,7 +293,7 @@ func (s *server) runReplay(w http.ResponseWriter, r *http.Request) error {
 // replayRun replays every turn of original as the turns of replay.
 func (s *server) replayRun(replay *run, original api.Run) {
 	originals, err := s.originalValues(original)
-	result := &api.Replay{Same: err == nil}
+	replayResult := &api.Replay{Same: err == nil}
 	state := api.RunStateFinished
 	for i, t := range original.Turns {
 		if err != nil {
@@ -306,16 +306,16 @@ func (s *server) replayRun(replay *run, original api.Run) {
 		if err != nil {
 			break
 		}
-		turn := api.Turn{N: t.N, Message: t.Message, Answer: answer, Start: start, End: time.Now(), ExitCode: values.ExitCode, EndSnapshot: values.TreeHash, TapeHash: t.TapeHash}
+		turn := api.Turn{N: t.N, UserRequestText: t.UserRequestText, Answer: answer, Start: start, End: time.Now(), ExitCode: values.ExitCode, EndSnapshot: values.TreeHash, TapeHash: t.TapeHash}
 		// The tape answers each model round, so the replay has the rounds
 		// and tool calls of the original and spends nothing.
 		turn.Totals.Rounds, turn.Totals.ToolRuns = t.Totals.Rounds, t.Totals.ToolRuns
 		turn.Totals.WallSeconds = turn.End.Sub(start).Seconds()
 		first := valuesCompare(originals[i], &values)
-		result.Turns = append(result.Turns, api.ReplayTurn{N: t.N, Same: values.Same, ExitCode: values.ExitCode, Message: values.Message})
-		if first != nil && result.First == nil {
-			result.First = first
-			result.Same = false
+		replayResult.Turns = append(replayResult.Turns, api.ReplayTurn{N: t.N, Same: values.Same, ExitCode: values.ExitCode, FailureText: values.FailureText})
+		if first != nil && replayResult.First == nil {
+			replayResult.First = first
+			replayResult.Same = false
 		}
 		s.mu.Lock()
 		replay.record.Turns = append(replay.record.Turns, turn)
@@ -329,24 +329,24 @@ func (s *server) replayRun(replay *run, original api.Run) {
 	if err != nil {
 		state = api.RunStateFailed
 		replay.record.Reason = err.Error()
-		result.Same = false
+		replayResult.Same = false
 	}
 	replay.record.State = state
 	replay.record.Ended = time.Now()
-	replay.record.Replay = result
-	s.replaySave(replay.record.ID, result)
+	replay.record.Replay = replayResult
+	s.replaySave(replay.record.ID, replayResult)
 	s.runSave(replay)
 	replay.changeSignal()
 }
 
 // replaySave writes the result of a replay run to replay.txt.
-func (s *server) replaySave(id string, result *api.Replay) error {
-	record := settingsMake().set("same", strconv.FormatBool(result.Same))
-	for _, t := range result.Turns {
-		record.set("turn_"+strconv.Itoa(t.N), fmt.Sprintf("%v %d %s", t.Same, t.ExitCode, t.Message))
+func (s *server) replaySave(id string, replayResult *api.Replay) error {
+	record := settingsMake().set("same", strconv.FormatBool(replayResult.Same))
+	for _, t := range replayResult.Turns {
+		record.set("turn_"+strconv.Itoa(t.N), fmt.Sprintf("%v %d %s", t.Same, t.ExitCode, t.FailureText))
 	}
-	if f := result.First; f != nil {
-		record.set("first_turn", strconv.Itoa(f.Turn)).set("first_value", f.Value).set("first_want", f.Want).set("first_got", f.Got).set("first_message", f.Message)
+	if f := replayResult.First; f != nil {
+		record.set("first_turn", strconv.Itoa(f.Turn)).set("first_value", f.ValueName).set("first_want", f.Want).set("first_got", f.Got).set("first_message", f.FailureText)
 	}
 	return settingsWrite(filepath.Join(s.runDir(id), "replay.txt"), record)
 }
@@ -357,7 +357,7 @@ func (s *server) replayRead(id string) *api.Replay {
 	if err != nil {
 		return nil
 	}
-	result := &api.Replay{Same: record.get("same") == "true"}
+	replayResult := &api.Replay{Same: record.get("same") == "true"}
 	for n := 1; ; n++ {
 		text := record.get("turn_" + strconv.Itoa(n))
 		if text == "" {
@@ -367,15 +367,15 @@ func (s *server) replayRead(id string) *api.Replay {
 		exit, _ := strconv.Atoi(fields[1])
 		turn := api.ReplayTurn{N: n, Same: fields[0] == "true", ExitCode: exit}
 		if len(fields) == 3 {
-			turn.Message = fields[2]
+			turn.FailureText = fields[2]
 		}
-		result.Turns = append(result.Turns, turn)
+		replayResult.Turns = append(replayResult.Turns, turn)
 	}
 	if text := record.get("first_turn"); text != "" {
 		turn, _ := strconv.Atoi(text)
-		result.First = &api.ReplayDiffer{Code: api.CodeReplayDiverged, Turn: turn, Value: record.get("first_value"), Want: record.get("first_want"), Got: record.get("first_got"), Message: record.get("first_message")}
+		replayResult.First = &api.ReplayDiffer{Code: api.CodeReplayDiverged, Turn: turn, ValueName: record.get("first_value"), Want: record.get("first_want"), Got: record.get("first_got"), FailureText: record.get("first_message")}
 	}
-	return result
+	return replayResult
 }
 
 // checkIDMake names a check by time, as runs are named.
@@ -477,7 +477,7 @@ func (s *server) checkRun(check *api.Check, info api.Run) {
 		check.State = api.CheckStateFailed
 		check.Verdict = api.VerdictDiffers
 		if check.First == nil {
-			check.First = &api.ReplayDiffer{Code: api.CodeReplayDiverged, Value: "replay", Message: failure.Error()}
+			check.First = &api.ReplayDiffer{Code: api.CodeReplayDiverged, ValueName: "replay", FailureText: failure.Error()}
 		}
 	}
 	s.mu.Unlock()
@@ -498,13 +498,13 @@ func (s *server) checkSave(check *api.Check) error {
 		setTime("created", check.Created).
 		setTime("ended", check.Ended)
 	if f := check.First; f != nil {
-		record.setInt("first_turn", int64(f.Turn)).set("first_value", f.Value).set("first_executor", f.Executor).
-			setInt("first_repeat", int64(f.Repeat)).set("first_want", f.Want).set("first_got", f.Got).set("first_message", f.Message)
+		record.setInt("first_turn", int64(f.Turn)).set("first_value", f.ValueName).set("first_executor", f.Executor).
+			setInt("first_repeat", int64(f.Repeat)).set("first_want", f.Want).set("first_got", f.Got).set("first_message", f.FailureText)
 	}
 	var lines bytes.Buffer
 	for _, group := range [][]api.CheckValues{check.Original, check.Results} {
 		for _, v := range group {
-			fmt.Fprintf(&lines, "%s\t%d\t%d\t%d\t%s\t%v\t%s\t%s\t%s\t%v\t%s\t%f\n", v.Executor, v.Repeat, v.Turn, v.ExitCode, v.StdoutHash, v.ReadThrough, v.TreeHash, v.ChainHash, v.RecordHead, v.Same, agenttrace.TapeEscape(v.Message), v.Seconds)
+			fmt.Fprintf(&lines, "%s\t%d\t%d\t%d\t%s\t%v\t%s\t%s\t%s\t%v\t%s\t%f\n", v.Executor, v.Repeat, v.Turn, v.ExitCode, v.StdoutHash, v.ReadThrough, v.TreeHash, v.ChainHash, v.RecordHead, v.Same, agenttrace.TapeEscape(v.FailureText), v.Seconds)
 		}
 	}
 	s.mu.Unlock()
@@ -529,8 +529,8 @@ func (s *server) checkRead(id string) (*api.Check, error) {
 	check := &api.Check{ID: id, Run: record.get("run"), State: record.get("state"), Executors: listSplit(record.get("executors")), Repeats: int(record.getInt("repeats")),
 		Verdict: record.get("verdict"), Created: record.getTime("created"), Ended: record.getTime("ended"), Results: []api.CheckValues{}}
 	if record.get("first_value") != "" {
-		check.First = &api.ReplayDiffer{Code: api.CodeReplayDiverged, Turn: int(record.getInt("first_turn")), Value: record.get("first_value"), Executor: record.get("first_executor"),
-			Repeat: int(record.getInt("first_repeat")), Want: record.get("first_want"), Got: record.get("first_got"), Message: record.get("first_message")}
+		check.First = &api.ReplayDiffer{Code: api.CodeReplayDiverged, Turn: int(record.getInt("first_turn")), ValueName: record.get("first_value"), Executor: record.get("first_executor"),
+			Repeat: int(record.getInt("first_repeat")), Want: record.get("first_want"), Got: record.get("first_got"), FailureText: record.get("first_message")}
 	}
 	for _, line := range strings.Split(string(body), "\n") {
 		f := strings.Split(line, "\t")
@@ -541,7 +541,7 @@ func (s *server) checkRead(id string) (*api.Check, error) {
 		turn, _ := strconv.Atoi(f[2])
 		exit, _ := strconv.Atoi(f[3])
 		seconds, _ := strconv.ParseFloat(f[11], 64)
-		v := api.CheckValues{Executor: f[0], Repeat: repeat, Turn: turn, ExitCode: exit, StdoutHash: f[4], ReadThrough: f[5] == "true", TreeHash: f[6], ChainHash: f[7], RecordHead: f[8], Same: f[9] == "true", Message: agenttrace.TapeUnescape(f[10]), Seconds: seconds}
+		v := api.CheckValues{Executor: f[0], Repeat: repeat, Turn: turn, ExitCode: exit, StdoutHash: f[4], ReadThrough: f[5] == "true", TreeHash: f[6], ChainHash: f[7], RecordHead: f[8], Same: f[9] == "true", FailureText: agenttrace.TapeUnescape(f[10]), Seconds: seconds}
 		if v.Executor == "original" {
 			check.Original = append(check.Original, v)
 		} else {

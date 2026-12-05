@@ -65,7 +65,7 @@ func backendList(c *cli, args []string) error {
 	return c.answerPrint(answer, func(w io.Writer) {
 		fmt.Fprintln(w, "NAME\tPROVIDER\tMODEL\tKEY\tPRICES\tUPSTREAM")
 		for _, b := range answer {
-			fmt.Fprintf(w, "%s\t%s\t%s\t%v\t%v\t%s\n", b.Name, b.Provider, b.Model, b.KeyPresent, b.PricesKnown, b.Upstream)
+			fmt.Fprintf(w, "%s\t%s\t%s\t%v\t%v\t%s\n", b.BackendName, b.Provider, b.Model, b.KeyPresent, b.PricesKnown, b.Upstream)
 		}
 	})
 }
@@ -89,7 +89,7 @@ func sandboxCreate(c *cli, args []string) error {
 	if err := positionalWant(positional, "NAME"); err != nil {
 		return err
 	}
-	request.Name = positional[0]
+	request.SandboxName = positional[0]
 	if *policyFile != "" {
 		policy, err := os.ReadFile(*policyFile)
 		if err != nil {
@@ -107,7 +107,7 @@ func sandboxCreate(c *cli, args []string) error {
 func sandboxPrint(c *cli, answer api.Sandbox) error {
 	return c.answerPrint(answer, func(w io.Writer) {
 		fmt.Fprintf(w, "name\t%s\nstate\t%s\nbacking\t%s\nprofile\t%s\nhistory\t%s (%d of %d bytes)\nfiles\t%d (%d bytes)\ntree hash\t%s\nruns\t%s\n",
-			answer.Name, answer.State, answer.Backing, answer.Profile, answer.History, answer.HistoryBytesUsed, answer.HistoryBytes,
+			answer.SandboxName, answer.State, answer.Backing, answer.Profile, answer.History, answer.HistoryBytesUsed, answer.HistoryBytes,
 			answer.Files, answer.Bytes, answer.TreeHash, strings.Join(answer.Runs, " "))
 		if answer.ActiveRun != "" {
 			fmt.Fprintf(w, "active run\t%s\n", answer.ActiveRun)
@@ -129,7 +129,7 @@ func sandboxList(c *cli, args []string) error {
 	return c.answerPrint(answer, func(w io.Writer) {
 		fmt.Fprintln(w, "NAME\tSTATE\tHISTORY\tFILES\tBYTES\tRUNS\tACTIVE")
 		for _, s := range answer {
-			fmt.Fprintf(w, "%s\t%s\t%s\t%d\t%d\t%d\t%s\n", s.Name, s.State, s.History, s.Files, s.Bytes, len(s.Runs), s.ActiveRun)
+			fmt.Fprintf(w, "%s\t%s\t%s\t%d\t%d\t%d\t%s\n", s.SandboxName, s.State, s.History, s.Files, s.Bytes, len(s.Runs), s.ActiveRun)
 		}
 	})
 }
@@ -252,7 +252,7 @@ func agentList(c *cli, args []string) error {
 	return c.answerPrint(answer, func(w io.Writer) {
 		fmt.Fprintln(w, "NAME\tTOOLS\tCODE TOOLS\tCX TESTED\tTREE HASH")
 		for _, a := range answer {
-			fmt.Fprintf(w, "%s\t%d\t%s\t%s\t%s\n", a.Name, len(a.Tools), strings.Join(a.CodeTools, ","), a.CXTested, a.TreeHash)
+			fmt.Fprintf(w, "%s\t%d\t%s\t%s\t%s\n", a.AgentName, len(a.Tools), strings.Join(a.CodeTools, ","), a.CXTested, a.TreeHash)
 		}
 	})
 }
@@ -267,7 +267,7 @@ func agentShow(c *cli, args []string) error {
 	}
 	return c.answerPrint(answer, func(w io.Writer) {
 		fmt.Fprintf(w, "name\t%s\nversion\t%s\ntree hash\t%s\ncx tested\t%s\ntools\t%s\ncode tools\t%s\narguments\t%s\n",
-			answer.Name, answer.Version, answer.TreeHash, answer.CXTested, strings.Join(answer.Tools, ","),
+			answer.AgentName, answer.Version, answer.TreeHash, answer.CXTested, strings.Join(answer.Tools, ","),
 			strings.Join(answer.CodeTools, ","), strings.Join(answer.Arguments, ","))
 	})
 }

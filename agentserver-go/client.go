@@ -78,7 +78,7 @@ func ClientRun(args []string) error {
 		_, err = os.Stdout.Write(answer)
 		return err
 	case "tool":
-		name := operationFlags.String("name", "", "code tool")
+		toolName := operationFlags.String("name", "", "code tool")
 		inputFile := operationFlags.String("input", "", "file holding the tool input")
 		if err := operationFlags.Parse(operationArgs); err != nil {
 			return err
@@ -87,7 +87,7 @@ func ClientRun(args []string) error {
 		if err != nil {
 			return err
 		}
-		answer, err := client.RunClientCall(api.RouteRunClientTool, *run, url.Values{"name": {*name}}, bytes.NewReader(input))
+		answer, err := client.RunClientCall(api.RouteRunClientTool, *run, url.Values{"name": {*toolName}}, bytes.NewReader(input))
 		if err != nil {
 			return err
 		}

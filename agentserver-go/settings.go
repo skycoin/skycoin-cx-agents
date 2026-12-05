@@ -23,30 +23,30 @@ func settingsMake() *settings {
 	return &settings{values: map[string]string{}}
 }
 
-func (s *settings) set(key, value string) *settings {
-	if strings.ContainsAny(value, "\n\r") {
-		value = strings.NewReplacer("\n", " ", "\r", " ").Replace(value)
+func (s *settings) set(key, settingValue string) *settings {
+	if strings.ContainsAny(settingValue, "\n\r") {
+		settingValue = strings.NewReplacer("\n", " ", "\r", " ").Replace(settingValue)
 	}
 	if _, found := s.values[key]; !found {
 		s.keys = append(s.keys, key)
 	}
-	s.values[key] = value
+	s.values[key] = settingValue
 	return s
 }
 
-func (s *settings) setInt(key string, value int64) *settings {
-	return s.set(key, strconv.FormatInt(value, 10))
+func (s *settings) setInt(key string, settingValue int64) *settings {
+	return s.set(key, strconv.FormatInt(settingValue, 10))
 }
 
-func (s *settings) setFloat(key string, value float64) *settings {
-	return s.set(key, strconv.FormatFloat(value, 'f', -1, 64))
+func (s *settings) setFloat(key string, settingValue float64) *settings {
+	return s.set(key, strconv.FormatFloat(settingValue, 'f', -1, 64))
 }
 
-func (s *settings) setTime(key string, value time.Time) *settings {
-	if value.IsZero() {
+func (s *settings) setTime(key string, settingValue time.Time) *settings {
+	if settingValue.IsZero() {
 		return s.set(key, "")
 	}
-	return s.set(key, value.UTC().Format(time.RFC3339Nano))
+	return s.set(key, settingValue.UTC().Format(time.RFC3339Nano))
 }
 
 func (s *settings) get(key string) string {
@@ -54,18 +54,18 @@ func (s *settings) get(key string) string {
 }
 
 func (s *settings) getInt(key string) int64 {
-	value, _ := strconv.ParseInt(s.values[key], 10, 64)
-	return value
+	settingValue, _ := strconv.ParseInt(s.values[key], 10, 64)
+	return settingValue
 }
 
 func (s *settings) getFloat(key string) float64 {
-	value, _ := strconv.ParseFloat(s.values[key], 64)
-	return value
+	settingValue, _ := strconv.ParseFloat(s.values[key], 64)
+	return settingValue
 }
 
 func (s *settings) getTime(key string) time.Time {
-	value, _ := time.Parse(time.RFC3339Nano, s.values[key])
-	return value
+	settingValue, _ := time.Parse(time.RFC3339Nano, s.values[key])
+	return settingValue
 }
 
 func (s *settings) bytes() []byte {
@@ -100,8 +100,8 @@ func settingsParse(content []byte) (*settings, error) {
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
-		key, value, _ := strings.Cut(line, " ")
-		s.set(key, value)
+		key, settingValue, _ := strings.Cut(line, " ")
+		s.set(key, settingValue)
 	}
 	return s, scanner.Err()
 }

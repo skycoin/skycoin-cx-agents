@@ -130,21 +130,21 @@ func (s *server) llmEvent(r *run, e exchange) {
 }
 
 // toolEvent writes the proc event of a code tool the server ran.
-func (s *server) toolEvent(r *run, result toolResult) {
+func (s *server) toolEvent(r *run, toolRunResult toolResult) {
 	event := agenttrace.Event{
 		Kind:         agenttrace.KindProc,
 		Source:       agenttrace.SourceServer,
-		StartNano:    result.start.UnixNano(),
-		DurationNano: result.duration.Nanoseconds(),
-		Tool:         result.name,
-		Command:      strings.Join(result.command, " "),
-		ExitCode:     result.exitCode,
-		Output:       result.stdout,
-		Stderr:       result.stderr,
+		StartNano:    toolRunResult.start.UnixNano(),
+		DurationNano: toolRunResult.duration.Nanoseconds(),
+		ToolName:     toolRunResult.toolName,
+		Command:      strings.Join(toolRunResult.command, " "),
+		ExitCode:     toolRunResult.exitCode,
+		Output:       toolRunResult.stdout,
+		Stderr:       toolRunResult.stderr,
 	}
-	if result.runError != "" {
+	if toolRunResult.runError != "" {
 		event.RunError = 1
-		event.Stderr += result.runError
+		event.Stderr += toolRunResult.runError
 	}
 	s.eventsWrite(r, event)
 }
@@ -359,7 +359,7 @@ func operationOf(e agenttrace.Event, history string) api.Operation {
 		TokensOut:   e.TokensOut,
 		CostUSD:     e.CostUSD,
 		Cache:       e.Cache,
-		Tool:        e.Tool,
+		ToolName:    e.ToolName,
 		Failed:      e.ToolFailed,
 		FileOp:      e.Operation,
 		Path:        e.Path,

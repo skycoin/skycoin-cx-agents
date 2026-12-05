@@ -27,11 +27,11 @@ var (
 // codeToolNames are the tools the server runs for an agent (question 13).
 var codeToolNames = map[string]bool{"run_cx": true, "check": true}
 
-func (s *server) agentFolder(name string) string {
-	if tiered, _ := filepath.Glob(filepath.Join(s.agentsDir, "t[0-9]*-"+name+"-cx")); len(tiered) == 1 {
+func (s *server) agentFolder(agentName string) string {
+	if tiered, _ := filepath.Glob(filepath.Join(s.agentsDir, "t[0-9]*-"+agentName+"-cx")); len(tiered) == 1 {
 		return tiered[0]
 	}
-	return filepath.Join(s.agentsDir, name+"-cx")
+	return filepath.Join(s.agentsDir, agentName+"-cx")
 }
 
 // agentsLoad reads each agent folder once: its tree hash, its tools and the
@@ -46,13 +46,13 @@ func (s *server) agentsLoad() error {
 		}
 	}
 	version := serverVersion()
-	for _, name := range agentNamesKnown {
-		folder := s.agentFolder(name)
+	for _, agentName := range agentNamesKnown {
+		folder := s.agentFolder(agentName)
 		entries, err := treeRead(folder)
 		if err != nil || len(entries) == 0 {
 			continue
 		}
-		agent := api.Agent{Name: name, Version: version, TreeHash: hashHex(treeText(entries)), CXTested: cxTested}
+		agent := api.Agent{AgentName: agentName, Version: version, TreeHash: hashHex(treeText(entries)), CXTested: cxTested}
 		tools := map[string]bool{}
 		arguments := map[string]bool{}
 		for _, e := range entries {
@@ -70,11 +70,11 @@ func (s *server) agentsLoad() error {
 				arguments[string(match[1])] = true
 			}
 		}
-		for tool := range tools {
-			if codeToolNames[tool] {
-				agent.CodeTools = append(agent.CodeTools, tool)
+		for toolName := range tools {
+			if codeToolNames[toolName] {
+				agent.CodeTools = append(agent.CodeTools, toolName)
 			} else {
-				agent.Tools = append(agent.Tools, tool)
+				agent.Tools = append(agent.Tools, toolName)
 			}
 		}
 		for argument := range arguments {
@@ -86,8 +86,8 @@ func (s *server) agentsLoad() error {
 		if agent.CodeTools == nil {
 			agent.CodeTools = []string{}
 		}
-		s.agents[name] = agent
-		s.agentNames = append(s.agentNames, name)
+		s.agents[agentName] = agent
+		s.agentNames = append(s.agentNames, agentName)
 	}
 	if len(s.agents) == 0 {
 		return &os.PathError{Op: "agents", Path: s.agentsDir, Err: os.ErrNotExist}
@@ -97,21 +97,21 @@ func (s *server) agentsLoad() error {
 
 func (s *server) agentList(w http.ResponseWriter, r *http.Request) error {
 	answers := []api.Agent{}
-	for _, name := range s.agentNames {
-		answers = append(answers, s.agents[name])
+	for _, agentName := range s.agentNames {
+		answers = append(answers, s.agents[agentName])
 	}
 	return jsonWrite(w, http.StatusOK, answers)
 }
 
 func (s *server) agentShow(w http.ResponseWriter, r *http.Request) error {
-	name := r.PathValue("name")
-	agent, found := s.agents[name]
+	agentName := r.PathValue("name")
+	agent, found := s.agents[agentName]
 	if !found {
-		return api.ErrorMake(api.CodeAgentNotFound, "no agent %q", name)
+		return api.ErrorMake(api.CodeAgentNotFound, "no agent %q", agentName)
 	}
-	if readme, err := os.ReadFile(filepath.Join(s.agentFolder(name)+".tools", "README.md")); err == nil {
+	if readme, err := os.ReadFile(filepath.Join(s.agentFolder(agentName)+".tools", "README.md")); err == nil {
 		agent.Readme = string(readme)
-	} else if readme, err := os.ReadFile(filepath.Join(s.agentsDir, name+"-c", "README.md")); err == nil {
+	} else if readme, err := os.ReadFile(filepath.Join(s.agentsDir, agentName+"-c", "README.md")); err == nil {
 		agent.Readme = string(readme)
 	}
 	return jsonWrite(w, http.StatusOK, agent)

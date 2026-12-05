@@ -45,7 +45,7 @@ func chatPage(p *page, runID string) {
 			return
 		}
 		for _, t := range run.Turns {
-			childrenAdd(bubbles, h("div", attrs{"class": "msg user"}, t.Message))
+			childrenAdd(bubbles, h("div", attrs{"class": "msg user"}, t.UserRequestText))
 			if t.End.IsZero() && api.RunActive(run.State) {
 				childrenAdd(bubbles, h("div", attrs{"class": "msg bot working", "data-test": "working"}, fmt.Sprintf("working · %d rounds · %d tool runs", t.Totals.Rounds, t.Totals.ToolRuns)))
 				continue
@@ -109,22 +109,22 @@ func chatPage(p *page, runID string) {
 	}
 
 	send := p.button("Send", "primary", "send", func() {
-		message := strings.TrimSpace(value(text))
-		if message == "" {
+		userRequestText := strings.TrimSpace(elementValueText(text))
+		if userRequestText == "" {
 			return
 		}
 		var err error
 		if run.ID == "" {
-			name := strings.TrimSpace(value(newSandbox))
-			if name != "" {
-				if _, err = client.SandboxCreate(api.SandboxCreate{Name: name}); err != nil {
+			sandboxName := strings.TrimSpace(elementValueText(newSandbox))
+			if sandboxName != "" {
+				if _, err = client.SandboxCreate(api.SandboxCreate{SandboxName: sandboxName}); err != nil {
 					errorShow(errorLine, err)
 					return
 				}
 			} else {
-				name = value(sandbox)
+				sandboxName = elementValueText(sandbox)
 			}
-			request := api.RunStart{Sandbox: name, Agent: value(agent), Backend: value(backend), Message: message, Cache: value(cache)}
+			request := api.RunStart{Sandbox: sandboxName, Agent: elementValueText(agent), Backend: elementValueText(backend), UserRequestText: userRequestText, Cache: elementValueText(cache)}
 			if codeTools.Get("checked").Bool() {
 				request.CodeTools = []string{"run_cx"}
 			}
@@ -134,7 +134,7 @@ func chatPage(p *page, runID string) {
 			}
 		} else {
 			var sent api.RunSent
-			sent, err = client.RunSend(run.ID, message)
+			sent, err = client.RunSend(run.ID, userRequestText)
 			run = sent.Run
 		}
 		errorShow(errorLine, err)
@@ -162,22 +162,22 @@ func chatPage(p *page, runID string) {
 	go func() {
 		sandboxes, _ := client.SandboxList()
 		for _, s := range sandboxes {
-			childrenAdd(sandbox, h("option", nil, s.Name))
+			childrenAdd(sandbox, h("option", nil, s.SandboxName))
 		}
 		if len(sandboxes) == 0 {
 			newSandbox.Set("value", "chat")
 		}
 		agents, _ := client.AgentList()
 		for _, a := range agents {
-			option := h("option", nil, a.Name)
-			if a.Name == api.AgentNameDefault {
+			option := h("option", nil, a.AgentName)
+			if a.AgentName == api.AgentNameDefault {
 				option.Set("selected", true)
 			}
 			childrenAdd(agent, option)
 		}
 		backends, _ := client.BackendList()
 		for _, b := range backends {
-			childrenAdd(backend, h("option", attrs{"value": b.Name}, fmt.Sprintf("%s (%s)", b.Name, b.Model)))
+			childrenAdd(backend, h("option", attrs{"value": b.BackendName}, fmt.Sprintf("%s (%s)", b.BackendName, b.Model)))
 		}
 		if strings.HasPrefix(runID, "r-") {
 			run.ID = runID

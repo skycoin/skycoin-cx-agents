@@ -135,11 +135,11 @@ func (s *server) runClientTool(w http.ResponseWriter, r *http.Request) error {
 
 // runClientToolAnswer runs code tool name of the run and answers what it
 // prints.
-func (s *server) runClientToolAnswer(ctx context.Context, found *run, name string, input []byte) (string, error) {
+func (s *server) runClientToolAnswer(ctx context.Context, found *run, toolName string, input []byte) (string, error) {
 	if err := s.boundaryWait(ctx, found, api.BoundaryTool); err != nil {
 		return "", err
 	}
-	return s.toolRun(found, name, input)
+	return s.toolRun(found, toolName, input)
 }
 
 // runClientHead answers the net-head wrapper over HTTP.

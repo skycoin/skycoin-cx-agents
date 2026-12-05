@@ -80,7 +80,7 @@ func TestLogAndOperations(t *testing.T) {
 		case op.Kind == "file" && op.Path == "spiffs/loop.cx" && op.FileOp == "write":
 			order = append(order, "write")
 		case op.Kind == "tool":
-			order = append(order, op.Tool)
+			order = append(order, op.ToolName)
 		case op.Kind == "proc":
 			order = append(order, "proc")
 		}

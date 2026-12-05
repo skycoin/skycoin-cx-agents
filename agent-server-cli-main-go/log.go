@@ -75,7 +75,7 @@ func eventLine(e agenttrace.Event) string {
 		if e.ToolFailed {
 			failed = " FAILED"
 		}
-		return fmt.Sprintf("%s  %s %s%s -> %s", head, e.Tool, oneLine(string(e.ToolInput)), failed, oneLine(e.ToolResult))
+		return fmt.Sprintf("%s  %s %s%s -> %s", head, e.ToolName, oneLine(string(e.ToolInput)), failed, oneLine(e.ToolResult))
 	case agenttrace.KindFile:
 		line := fmt.Sprintf("%s  %s %s %d bytes", head, e.Operation, e.Path, e.Bytes)
 		if e.Code != 0 {
@@ -156,7 +156,7 @@ func operationsShow(c *cli, args []string) error {
 			case agenttrace.KindLLM:
 				what = fmt.Sprintf("%s %d, %d in %d out, cache %s", op.Model, op.Status, op.TokensIn, op.TokensOut, op.Cache)
 			case agenttrace.KindTool:
-				what = op.Tool
+				what = op.ToolName
 				if op.Failed {
 					what += " FAILED"
 				}

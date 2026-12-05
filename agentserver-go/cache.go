@@ -55,8 +55,8 @@ func (e cacheEntry) encode() []byte {
 	return out.Bytes()
 }
 
-func cacheEntryDecode(value []byte) (cacheEntry, error) {
-	header, body, found := bytes.Cut(value, []byte("\n\n"))
+func cacheEntryDecode(storedBytes []byte) (cacheEntry, error) {
+	header, body, found := bytes.Cut(storedBytes, []byte("\n\n"))
 	if !found {
 		return cacheEntry{}, errors.New("cache entry has no header")
 	}
@@ -126,12 +126,12 @@ func (c *modelCache) lookup(key string) (cacheEntry, bool, error) {
 	var entry cacheEntry
 	found := false
 	err := c.db.View(func(tx *bolt.Tx) error {
-		value := tx.Bucket(cacheEntriesBucket).Get([]byte(key))
-		if value == nil {
+		storedBytes := tx.Bucket(cacheEntriesBucket).Get([]byte(key))
+		if storedBytes == nil {
 			return nil
 		}
 		var err error
-		entry, err = cacheEntryDecode(value)
+		entry, err = cacheEntryDecode(storedBytes)
 		found = err == nil
 		return err
 	})
@@ -145,16 +145,16 @@ func (c *modelCache) store(key string, entry cacheEntry) error {
 }
 
 // count adds to a lifetime counter of the store: hits, misses, saved.
-func (c *modelCache) count(name string, add float64) {
+func (c *modelCache) count(counterName string, add float64) {
 	c.db.Update(func(tx *bolt.Tx) error {
 		bucket := tx.Bucket(cacheCountsBucket)
-		var value float64
-		if old := bucket.Get([]byte(name)); len(old) == 8 {
-			value = math.Float64frombits(binary.BigEndian.Uint64(old))
+		var counterValue float64
+		if old := bucket.Get([]byte(counterName)); len(old) == 8 {
+			counterValue = math.Float64frombits(binary.BigEndian.Uint64(old))
 		}
 		var encoded [8]byte
-		binary.BigEndian.PutUint64(encoded[:], math.Float64bits(value+add))
-		return bucket.Put([]byte(name), encoded[:])
+		binary.BigEndian.PutUint64(encoded[:], math.Float64bits(counterValue+add))
+		return bucket.Put([]byte(counterName), encoded[:])
 	})
 }
 
@@ -219,14 +219,14 @@ func (s *server) modelAnswer(r *run, backend *backendConfig, info api.Run, body 
 	}
 	status, reply, err := s.backendForward(backend, info, body)
 	if err != nil {
-		return 0, nil, "", api.ErrorMake(api.CodeBackendFailed, "backend %s: %v", backend.listing.Name, err)
+		return 0, nil, "", api.ErrorMake(api.CodeBackendFailed, "backend %s: %v", backend.listing.BackendName, err)
 	}
 	state := cacheOff
 	if cache != nil {
 		state = cacheMiss
 		cache.count("misses", 1)
 		if status == http.StatusOK {
-			entry := cacheEntry{backend: backend.listing.Name, model: model, created: time.Now(), status: status, request: body, reply: reply}
+			entry := cacheEntry{backend: backend.listing.BackendName, model: model, created: time.Now(), status: status, request: body, reply: reply}
 			if usage, _, found := modelbackend.UsageRead(reply); found {
 				if price, priced := backend.priceOf(model); priced {
 					entry.costUSD = modelbackend.CostUSD(price, usage)
@@ -244,22 +244,22 @@ func (s *server) modelAnswer(r *run, backend *backendConfig, info api.Run, body 
 func (s *server) cacheStats(c *modelCache) (api.Cache, error) {
 	answer := api.Cache{Path: c.path}
 	err := c.db.View(func(tx *bolt.Tx) error {
-		err := tx.Bucket(cacheEntriesBucket).ForEach(func(key, value []byte) error {
-			entry, err := cacheEntryDecode(value)
+		err := tx.Bucket(cacheEntriesBucket).ForEach(func(key, storedBytes []byte) error {
+			entry, err := cacheEntryDecode(storedBytes)
 			if err != nil {
 				return err
 			}
 			answer.Entries++
-			answer.Bytes += int64(len(value))
+			answer.Bytes += int64(len(storedBytes))
 			if answer.Oldest.IsZero() || entry.created.Before(answer.Oldest) {
 				answer.Oldest = entry.created
 			}
 			return nil
 		})
 		counts := tx.Bucket(cacheCountsBucket)
-		read := func(name string) float64 {
-			if value := counts.Get([]byte(name)); len(value) == 8 {
-				return math.Float64frombits(binary.BigEndian.Uint64(value))
+		read := func(counterName string) float64 {
+			if storedBytes := counts.Get([]byte(counterName)); len(storedBytes) == 8 {
+				return math.Float64frombits(binary.BigEndian.Uint64(storedBytes))
 			}
 			return 0
 		}
@@ -328,8 +328,8 @@ func (s *server) cacheClear(w http.ResponseWriter, r *http.Request) error {
 	err = c.db.Update(func(tx *bolt.Tx) error {
 		bucket := tx.Bucket(cacheEntriesBucket)
 		var keys [][]byte
-		err := bucket.ForEach(func(key, value []byte) error {
-			entry, err := cacheEntryDecode(value)
+		err := bucket.ForEach(func(key, storedBytes []byte) error {
+			entry, err := cacheEntryDecode(storedBytes)
 			if err != nil {
 				keys = append(keys, append([]byte(nil), key...))
 				return nil

@@ -115,4 +115,3 @@ modelbackend-go/provider.go|function||OpenAIReplyFromAnthropic
 modelbackend-go/provider.go|function||OpenAIRequestFromAnthropic
 modelbackend-go/provider.go|local_variable|anthropicBlocksFromParts|data
 modelbackend-go/provider.go|parameter|anthropicSystemText.UnmarshalJSON|data
-modelbackend-go/provider.go|parameter|openAIMessage.UnmarshalJSON|data

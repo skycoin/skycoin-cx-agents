@@ -47,7 +47,7 @@ func TestExchangeEventsPairToolUseWithResult(t *testing.T) {
 		t.Fatalf("second exchange gave %+v", second)
 	}
 	tool := second[0]
-	if tool.Tool != "read_file" || tool.ToolID != "t1" || string(tool.ToolInput) != `{"path":"/spiffs/a"}` || tool.ToolResult != "hello" || tool.StartNano != 150 || tool.DurationNano != 20 {
+	if tool.ToolName != "read_file" || tool.ToolID != "t1" || string(tool.ToolInput) != `{"path":"/spiffs/a"}` || tool.ToolResult != "hello" || tool.StartNano != 150 || tool.DurationNano != 20 {
 		t.Errorf("tool event %+v", tool)
 	}
 	if rest := tracer.ExchangeFinish(); len(rest) != 0 {
@@ -108,7 +108,7 @@ func TestTapeEventsReadMatchesTheTape(t *testing.T) {
 		t.Fatalf("counts %v, want %d llm and %d tool events", counts, requests, toolUses)
 	}
 	for _, event := range events {
-		if event.Kind == KindTool && (event.Tool != "edit_file" || !strings.HasPrefix(event.ToolResult, "OK: edited /spiffs/greet.cx")) {
+		if event.Kind == KindTool && (event.ToolName != "edit_file" || !strings.HasPrefix(event.ToolResult, "OK: edited /spiffs/greet.cx")) {
 			t.Errorf("tool event %+v", event)
 		}
 		if event.Kind == KindFile && event.Operation == FileOperationWrite && event.Path == "/spiffs/greet.cx" && !strings.Contains(event.Delta, "-\tstring.PrintLine(\"Helo, world\")\n+\tstring.PrintLine(\"Hello, world\")\n") {

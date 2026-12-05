@@ -25,7 +25,7 @@ func eventSummary(e agenttrace.Event) string {
 		}
 		return fmt.Sprintf("%s %d · %d in %d out · cache %s · %s · %s", e.Model, e.Status, e.TokensIn, e.TokensOut, e.Cache, cost, time.Duration(e.DurationNano).Round(time.Millisecond))
 	case agenttrace.KindTool:
-		text := e.Tool + " " + short(string(e.ToolInput), 140)
+		text := e.ToolName + " " + short(string(e.ToolInput), 140)
 		if e.ToolFailed {
 			text += " FAILED"
 		}

@@ -97,7 +97,7 @@ func runControls(p *page, run *api.Run, errorLine js.Value, changed func()) js.V
 
 func runStats(r api.Run) js.Value {
 	t := r.Totals
-	stat := func(value, label string) js.Value { return h("div", nil, h("b", nil, value), label) }
+	stat := func(statValue, label string) js.Value { return h("div", nil, h("b", nil, statValue), label) }
 	return h("div", attrs{"class": "stats"},
 		stat(fmt.Sprint(len(r.Turns)), "turns"),
 		stat(fmt.Sprint(t.Rounds), "model rounds"),
@@ -137,7 +137,7 @@ func runPage(p *page, id string) {
 			}
 			line := h("div", attrs{"class": "row"}, h("span", nil, "replay"), badge(verdict))
 			if f := run.Replay.First; f != nil {
-				childrenAdd(line, h("span", attrs{"class": "small"}, fmt.Sprintf("turn %d %s: %s", f.Turn, f.Value, f.Message)))
+				childrenAdd(line, h("span", attrs{"class": "small"}, fmt.Sprintf("turn %d %s: %s", f.Turn, f.ValueName, f.FailureText)))
 			}
 			childrenAdd(head, line)
 		}
@@ -165,13 +165,13 @@ func runPage(p *page, id string) {
 	}
 	tabsRender = func() {
 		clear(tabs)
-		for _, name := range []string{"turns", "log", "operations", "diff", "checks"} {
-			target := name
+		for _, tabName := range []string{"turns", "log", "operations", "diff", "checks"} {
+			target := tabName
 			class := ""
-			if name == tab {
+			if tabName == tab {
 				class = "active"
 			}
-			b := h("button", attrs{"type": "button", "class": class, "data-test": "tab-" + name}, name)
+			b := h("button", attrs{"type": "button", "class": class, "data-test": "tab-" + tabName}, tabName)
 			p.click(b, func() { tab = target; tabsRender(); show() })
 			childrenAdd(tabs, b)
 		}
@@ -238,7 +238,7 @@ func turnsView(body js.Value, run api.Run) {
 		}
 		childrenAdd(body, h("div", attrs{"class": "card"},
 			h("div", attrs{"class": "meta"}, head),
-			h("div", attrs{"class": "msg user"}, t.Message),
+			h("div", attrs{"class": "msg user"}, t.UserRequestText),
 			h("div", attrs{"class": "msg bot", "data-test": "answer"}, turnAnswerText(t))))
 	}
 }
@@ -336,7 +336,7 @@ func operationsView(p *page, body js.Value, run api.Run, errorLine js.Value) {
 		case "llm":
 			what = fmt.Sprintf("%s %d · %d in %d out · %s · %s", o.Model, o.Status, o.TokensIn, o.TokensOut, o.Cache, money(o.CostUSD))
 		case "tool":
-			what = o.Tool
+			what = o.ToolName
 			if o.Failed {
 				what += " FAILED"
 			}
@@ -376,7 +376,7 @@ func operationOpen(p *page, detail js.Value, run api.Run, op api.Operation, erro
 		}
 	}
 	if op.Kind == "file" && op.Revertible {
-		result := h("div", attrs{"class": "small", "data-test": "revert-result"})
+		revertResultElement := h("div", attrs{"class": "small", "data-test": "revert-result"})
 		revert := p.button(fmt.Sprintf("Revert the sandbox to before op %d", op.Sequence), "danger", "revert-op", func() {
 			before := fmt.Sprintf("op:%d", op.Sequence)
 			if !revertConfirmed(run.ID, before, fmt.Sprintf("op %d", op.Sequence), errorLine) {
@@ -385,11 +385,11 @@ func operationOpen(p *page, detail js.Value, run api.Run, op api.Operation, erro
 			answer, err := client.RunRevert(run.ID, api.RevertRequest{Before: before})
 			errorShow(errorLine, err)
 			if err == nil {
-				result.Set("textContent", fmt.Sprintf("reverted %d files · tree %s · undo: revert to snapshot %s", len(answer.Changes), answer.TreeHash[:12], answer.HistoryEntry[:12]))
+				revertResultElement.Set("textContent", fmt.Sprintf("reverted %d files · tree %s · undo: revert to snapshot %s", len(answer.Changes), answer.TreeHash[:12], answer.HistoryEntry[:12]))
 				statusSet("reverted")
 			}
 		})
-		childrenAdd(detail, h("div", attrs{"class": "row"}, revert), result)
+		childrenAdd(detail, h("div", attrs{"class": "row"}, revert), revertResultElement)
 	}
 }
 
@@ -401,7 +401,7 @@ func runDiffView(p *page, body js.Value, run api.Run) {
 	}
 	load := func() {
 		n := 0
-		fmt.Sscan(value(turn), &n)
+		fmt.Sscan(elementValueText(turn), &n)
 		diff, err := client.RunDiff(run.ID, n, "")
 		clear(output)
 		if err != nil {
@@ -444,7 +444,7 @@ func checksView(p *page, body js.Value, run api.Run) {
 			h("div", attrs{"class": "row"}, h("span", attrs{"class": "mono grow"}, check.ID), badge(verdict)),
 			h("div", attrs{"class": "small muted"}, fmt.Sprintf("%s · %d repeats · %d replays", strings.Join(check.Executors, ", "), check.Repeats, len(check.Results))))
 		if f := check.First; f != nil {
-			childrenAdd(card, h("div", attrs{"class": "small"}, fmt.Sprintf("first difference: turn %d %s on %s: %s", f.Turn, f.Value, f.Executor, f.Message)))
+			childrenAdd(card, h("div", attrs{"class": "small"}, fmt.Sprintf("first difference: turn %d %s on %s: %s", f.Turn, f.ValueName, f.Executor, f.FailureText)))
 		}
 		table := h("table", nil, h("tr", nil, h("th", nil, "Executor"), h("th", nil, "Repeat"), h("th", nil, "Turn"), h("th", nil, "Exit"), h("th", nil, "Tree"), h("th", nil, "Same"), h("th", attrs{"class": "hide-narrow"}, "Seconds")))
 		for _, v := range check.Results {

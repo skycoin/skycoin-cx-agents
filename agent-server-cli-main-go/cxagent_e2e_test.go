@@ -21,7 +21,7 @@ func TestRunCxAgentStarts(t *testing.T) {
 	e := e2eStart(t, cxPath(t))
 	var agents []api.Agent
 	e.json(&agents, "agent", "list")
-	if len(agents) == 0 || agents[0].Name != "cx-agent" {
+	if len(agents) == 0 || agents[0].AgentName != "cx-agent" {
 		t.Fatalf("agents %+v", agents)
 	}
 	e.run("sandbox", "create", "cx")

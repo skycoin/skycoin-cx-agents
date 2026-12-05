@@ -61,7 +61,7 @@ func TestStubTraceHasLLMAndToolEvents(t *testing.T) {
 	if len(events) != 3 || events[0].Kind != agenttrace.KindLLM || events[1].Kind != agenttrace.KindTool || events[2].Kind != agenttrace.KindLLM {
 		t.Fatalf("events %+v", events)
 	}
-	if tool := events[1]; tool.Tool != "read_file" || tool.ToolResult != "buy milk" || string(tool.ToolInput) != `{"path":"/spiffs/notes.md"}` || tool.Sequence != 2 {
+	if tool := events[1]; tool.ToolName != "read_file" || tool.ToolResult != "buy milk" || string(tool.ToolInput) != `{"path":"/spiffs/notes.md"}` || tool.Sequence != 2 {
 		t.Errorf("tool event %+v", tool)
 	}
 	if events[0].Request != first || events[0].Model != "m" || events[0].TokensIn == 0 {

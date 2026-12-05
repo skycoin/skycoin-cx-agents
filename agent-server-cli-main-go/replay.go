@@ -67,9 +67,9 @@ func checkPrint(c *cli, answer api.Check) error {
 	return c.answerPrint(answer, func(w io.Writer) {
 		fmt.Fprintf(w, "check\t%s of run %s\nstate\t%s\nverdict\t%s\nexecutors\t%s, %d repeats\n", answer.ID, answer.Run, answer.State, answer.Verdict, strings.Join(answer.Executors, ","), answer.Repeats)
 		if f := answer.First; f != nil {
-			fmt.Fprintf(w, "first difference\tturn %d, %s on %s repeat %d: want %s, got %s\n", f.Turn, f.Value, f.Executor, f.Repeat, shortHash(f.Want), shortHash(f.Got))
-			if f.Message != "" {
-				fmt.Fprintf(w, "agent says\t%s\n", f.Message)
+			fmt.Fprintf(w, "first difference\tturn %d, %s on %s repeat %d: want %s, got %s\n", f.Turn, f.ValueName, f.Executor, f.Repeat, shortHash(f.Want), shortHash(f.Got))
+			if f.FailureText != "" {
+				fmt.Fprintf(w, "agent says\t%s\n", f.FailureText)
 			}
 		}
 		fmt.Fprintln(w, "EXECUTOR\tREPEAT\tTURN\tEXIT\tTAPE\tSTDOUT\tTREE\tCHAIN\tSAME\tSECONDS")

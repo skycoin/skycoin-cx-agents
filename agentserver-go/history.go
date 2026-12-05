@@ -247,28 +247,28 @@ func (s *server) treeAtOp(id string, n int, startSnapshot string, seq int) ([]tr
 
 // sandboxUserChange makes a change to an idle sandbox through the API and
 // records it in the history as a user change.
-func (s *server) sandboxUserChange(name string, change func() error) error {
+func (s *server) sandboxUserChange(sandboxName string, change func() error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if run := s.sandboxRuns[name]; run != "" {
-		return api.ErrorMake(api.CodeSandboxBusy, "sandbox %q has the active run %s", name, run)
+	if run := s.sandboxRuns[sandboxName]; run != "" {
+		return api.ErrorMake(api.CodeSandboxBusy, "sandbox %q has the active run %s", sandboxName, run)
 	}
-	if s.historyLevel(name) == api.HistoryOff {
+	if s.historyLevel(sandboxName) == api.HistoryOff {
 		return change()
 	}
-	before, err := s.snapshotTake(name)
+	before, err := s.snapshotTake(sandboxName)
 	if err != nil {
 		return err
 	}
 	if err := change(); err != nil {
 		return err
 	}
-	after, err := s.snapshotTake(name)
+	after, err := s.snapshotTake(sandboxName)
 	if err != nil {
 		return err
 	}
 	if before != after {
-		return s.historyAppend(name, "user", before, after)
+		return s.historyAppend(sandboxName, "user", before, after)
 	}
 	return nil
 }
@@ -514,7 +514,7 @@ func (s *server) runRevert(w http.ResponseWriter, r *http.Request) error {
 	if s.historyLevel(info.Sandbox) == api.HistoryOff {
 		return api.ErrorMake(api.CodeHistoryOff, "sandbox %s keeps no file history", info.Sandbox)
 	}
-	target, name, err := s.revertTarget(info, request.Before)
+	target, sandboxName, err := s.revertTarget(info, request.Before)
 	if err != nil {
 		return err
 	}
@@ -602,7 +602,7 @@ func (s *server) runRevert(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if err := s.historyAppend(info.Sandbox, "revert before "+name, current, after); err != nil {
+	if err := s.historyAppend(info.Sandbox, "revert before "+sandboxName, current, after); err != nil {
 		return err
 	}
 	answer.HistoryEntry = current
@@ -647,7 +647,7 @@ func (s *server) revertConflicts(info api.Run, paths map[string]bool) []string {
 
 // sandboxFillFromRun writes the end of turn n of a run (its end when n is
 // 0) into a new sandbox.
-func (s *server) sandboxFillFromRun(name, id string, n int) error {
+func (s *server) sandboxFillFromRun(sandboxName, id string, n int) error {
 	info, err := s.runRead(id)
 	if os.IsNotExist(err) {
 		return api.ErrorMake(api.CodeRunNotFound, "no run %q", id)
@@ -672,21 +672,21 @@ func (s *server) sandboxFillFromRun(name, id string, n int) error {
 	if err != nil {
 		return err
 	}
-	return s.treeWrite(s.sandboxSpiffs(name), tree)
+	return s.treeWrite(s.sandboxSpiffs(sandboxName), tree)
 }
 
 // historyBytesUsed is the size of the file versions the sandbox's history
 // refers to: its runs' snapshots and file ops and its own history.
-func (s *server) historyBytesUsed(name string) int64 {
+func (s *server) historyBytesUsed(sandboxName string) int64 {
 	objects := map[string]bool{}
-	for _, snapshot := range s.sandboxSnapshots(name) {
+	for _, snapshot := range s.sandboxSnapshots(sandboxName) {
 		if tree, err := s.snapshotRead(snapshot); err == nil {
 			for _, e := range tree {
 				objects[e.hash] = true
 			}
 		}
 	}
-	for _, id := range s.sandboxRunIDs(name) {
+	for _, id := range s.sandboxRunIDs(sandboxName) {
 		ops, _ := s.fileOpsRead(id)
 		for _, op := range ops {
 			objects[op.before] = true
@@ -706,16 +706,16 @@ func (s *server) historyBytesUsed(name string) int64 {
 }
 
 // sandboxSnapshots are the snapshots the sandbox's runs and history name.
-func (s *server) sandboxSnapshots(name string) []string {
+func (s *server) sandboxSnapshots(sandboxName string) []string {
 	var snapshots []string
-	for _, id := range s.sandboxRunIDs(name) {
+	for _, id := range s.sandboxRunIDs(sandboxName) {
 		if info, err := s.runRead(id); err == nil {
 			for _, t := range info.Turns {
 				snapshots = append(snapshots, t.StartSnapshot, t.EndSnapshot)
 			}
 		}
 	}
-	if content, err := os.ReadFile(filepath.Join(s.sandboxDir(name), "history.txt")); err == nil {
+	if content, err := os.ReadFile(filepath.Join(s.sandboxDir(sandboxName), "history.txt")); err == nil {
 		for _, line := range strings.Split(string(content), "\n") {
 			fields := strings.Split(line, "\t")
 			if len(fields) == 4 {
@@ -735,19 +735,19 @@ func (s *server) sandboxSnapshots(name string) []string {
 // historyPrune keeps a sandbox's history under its cap: the oldest runs
 // first lose their op level versions, then their snapshots. Their tapes
 // and logs stay.
-func (s *server) historyPrune(name string) {
-	found, err := s.sandboxSettingsRead(name)
+func (s *server) historyPrune(sandboxName string) {
+	found, err := s.sandboxSettingsRead(sandboxName)
 	if err != nil {
 		return
 	}
 	limit := found.getInt("history_bytes")
-	if limit <= 0 || s.historyBytesUsed(name) <= limit {
+	if limit <= 0 || s.historyBytesUsed(sandboxName) <= limit {
 		return
 	}
-	ids := s.sandboxRunIDs(name)
+	ids := s.sandboxRunIDs(sandboxName)
 	for _, level := range []string{"operations", "snapshots"} {
 		for _, id := range ids {
-			if s.historyBytesUsed(name) <= limit {
+			if s.historyBytesUsed(sandboxName) <= limit {
 				s.objectsCollect()
 				return
 			}
@@ -765,7 +765,7 @@ func (s *server) historyPrune(name string) {
 					r.record.Turns[i].EndSnapshot = ""
 					s.turnSave(id, r.record.Turns[i])
 				}
-				os.Remove(filepath.Join(s.sandboxDir(name), "history.txt"))
+				os.Remove(filepath.Join(s.sandboxDir(sandboxName), "history.txt"))
 			}
 			s.runSave(r)
 			s.mu.Unlock()
@@ -789,8 +789,8 @@ func (s *server) objectsCollect() {
 	snapshots := map[string]bool{}
 	objects := map[string]bool{}
 	names, _ := s.sandboxNames()
-	for _, name := range names {
-		for _, snapshot := range s.sandboxSnapshots(name) {
+	for _, sandboxName := range names {
+		for _, snapshot := range s.sandboxSnapshots(sandboxName) {
 			snapshots[snapshot] = true
 		}
 	}

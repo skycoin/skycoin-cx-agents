@@ -13,7 +13,7 @@ func (v *Agent) JSONRead(decoder *jsontext.Decoder) error {
 	return jsoncodec.ObjectRead(decoder, func(name string) error {
 		switch name {
 		case "name":
-			return jsoncodec.StringRead(decoder, &v.Name)
+			return jsoncodec.StringRead(decoder, &v.AgentName)
 		case "version":
 			return jsoncodec.StringRead(decoder, &v.Version)
 		case "commit":
@@ -49,7 +49,7 @@ func (v Agent) JSONWrite(encoder *jsontext.Encoder) error {
 	if err := jsoncodec.MemberName(encoder, "name"); err != nil {
 		return err
 	}
-	if err := jsoncodec.StringWrite(encoder, v.Name); err != nil {
+	if err := jsoncodec.StringWrite(encoder, v.AgentName); err != nil {
 		return err
 	}
 	if err := jsoncodec.MemberName(encoder, "version"); err != nil {
@@ -118,7 +118,7 @@ func (v *Backend) JSONRead(decoder *jsontext.Decoder) error {
 	return jsoncodec.ObjectRead(decoder, func(name string) error {
 		switch name {
 		case "name":
-			return jsoncodec.StringRead(decoder, &v.Name)
+			return jsoncodec.StringRead(decoder, &v.BackendName)
 		case "provider":
 			return jsoncodec.StringRead(decoder, &v.Provider)
 		case "upstream":
@@ -146,7 +146,7 @@ func (v Backend) JSONWrite(encoder *jsontext.Encoder) error {
 	if err := jsoncodec.MemberName(encoder, "name"); err != nil {
 		return err
 	}
-	if err := jsoncodec.StringWrite(encoder, v.Name); err != nil {
+	if err := jsoncodec.StringWrite(encoder, v.BackendName); err != nil {
 		return err
 	}
 	if err := jsoncodec.MemberName(encoder, "provider"); err != nil {
@@ -499,7 +499,7 @@ func (v *CheckValues) JSONRead(decoder *jsontext.Decoder) error {
 		case "same":
 			return jsoncodec.BoolRead(decoder, &v.Same)
 		case "message":
-			return jsoncodec.StringRead(decoder, &v.Message)
+			return jsoncodec.StringRead(decoder, &v.FailureText)
 		case "seconds":
 			return jsoncodec.Float64Read(decoder, &v.Seconds)
 		}
@@ -578,11 +578,11 @@ func (v CheckValues) JSONWrite(encoder *jsontext.Encoder) error {
 	if err := jsoncodec.BoolWrite(encoder, v.Same); err != nil {
 		return err
 	}
-	if v.Message != "" {
+	if v.FailureText != "" {
 		if err := jsoncodec.MemberName(encoder, "message"); err != nil {
 			return err
 		}
-		if err := jsoncodec.StringWrite(encoder, v.Message); err != nil {
+		if err := jsoncodec.StringWrite(encoder, v.FailureText); err != nil {
 			return err
 		}
 	}
@@ -627,7 +627,7 @@ func (v *Error) JSONRead(decoder *jsontext.Decoder) error {
 		case "code":
 			return jsoncodec.StringRead(decoder, &v.Code)
 		case "message":
-			return jsoncodec.StringRead(decoder, &v.Message)
+			return jsoncodec.StringRead(decoder, &v.ErrorText)
 		}
 		return jsoncodec.Skip(decoder)
 	})
@@ -647,7 +647,7 @@ func (v Error) JSONWrite(encoder *jsontext.Encoder) error {
 	if err := jsoncodec.MemberName(encoder, "message"); err != nil {
 		return err
 	}
-	if err := jsoncodec.StringWrite(encoder, v.Message); err != nil {
+	if err := jsoncodec.StringWrite(encoder, v.ErrorText); err != nil {
 		return err
 	}
 	return jsoncodec.ObjectEnd(encoder)
@@ -772,7 +772,7 @@ func (v *Operation) JSONRead(decoder *jsontext.Decoder) error {
 		case "cache":
 			return jsoncodec.StringRead(decoder, &v.Cache)
 		case "tool":
-			return jsoncodec.StringRead(decoder, &v.Tool)
+			return jsoncodec.StringRead(decoder, &v.ToolName)
 		case "failed":
 			return jsoncodec.BoolRead(decoder, &v.Failed)
 		case "op":
@@ -885,11 +885,11 @@ func (v Operation) JSONWrite(encoder *jsontext.Encoder) error {
 			return err
 		}
 	}
-	if v.Tool != "" {
+	if v.ToolName != "" {
 		if err := jsoncodec.MemberName(encoder, "tool"); err != nil {
 			return err
 		}
-		if err := jsoncodec.StringWrite(encoder, v.Tool); err != nil {
+		if err := jsoncodec.StringWrite(encoder, v.ToolName); err != nil {
 			return err
 		}
 	}
@@ -1048,7 +1048,7 @@ func (v *ReplayDiffer) JSONRead(decoder *jsontext.Decoder) error {
 		case "turn":
 			return jsoncodec.IntRead(decoder, &v.Turn)
 		case "value":
-			return jsoncodec.StringRead(decoder, &v.Value)
+			return jsoncodec.StringRead(decoder, &v.ValueName)
 		case "executor":
 			return jsoncodec.StringRead(decoder, &v.Executor)
 		case "repeat":
@@ -1058,7 +1058,7 @@ func (v *ReplayDiffer) JSONRead(decoder *jsontext.Decoder) error {
 		case "got":
 			return jsoncodec.StringRead(decoder, &v.Got)
 		case "message":
-			return jsoncodec.StringRead(decoder, &v.Message)
+			return jsoncodec.StringRead(decoder, &v.FailureText)
 		}
 		return jsoncodec.Skip(decoder)
 	})
@@ -1084,7 +1084,7 @@ func (v ReplayDiffer) JSONWrite(encoder *jsontext.Encoder) error {
 	if err := jsoncodec.MemberName(encoder, "value"); err != nil {
 		return err
 	}
-	if err := jsoncodec.StringWrite(encoder, v.Value); err != nil {
+	if err := jsoncodec.StringWrite(encoder, v.ValueName); err != nil {
 		return err
 	}
 	if v.Executor != "" {
@@ -1115,11 +1115,11 @@ func (v ReplayDiffer) JSONWrite(encoder *jsontext.Encoder) error {
 	if err := jsoncodec.StringWrite(encoder, v.Got); err != nil {
 		return err
 	}
-	if v.Message != "" {
+	if v.FailureText != "" {
 		if err := jsoncodec.MemberName(encoder, "message"); err != nil {
 			return err
 		}
-		if err := jsoncodec.StringWrite(encoder, v.Message); err != nil {
+		if err := jsoncodec.StringWrite(encoder, v.FailureText); err != nil {
 			return err
 		}
 	}
@@ -1164,7 +1164,7 @@ func (v *ReplayTurn) JSONRead(decoder *jsontext.Decoder) error {
 		case "exit_code":
 			return jsoncodec.IntRead(decoder, &v.ExitCode)
 		case "message":
-			return jsoncodec.StringRead(decoder, &v.Message)
+			return jsoncodec.StringRead(decoder, &v.FailureText)
 		}
 		return jsoncodec.Skip(decoder)
 	})
@@ -1193,11 +1193,11 @@ func (v ReplayTurn) JSONWrite(encoder *jsontext.Encoder) error {
 	if err := jsoncodec.IntWrite(encoder, v.ExitCode); err != nil {
 		return err
 	}
-	if v.Message != "" {
+	if v.FailureText != "" {
 		if err := jsoncodec.MemberName(encoder, "message"); err != nil {
 			return err
 		}
-		if err := jsoncodec.StringWrite(encoder, v.Message); err != nil {
+		if err := jsoncodec.StringWrite(encoder, v.FailureText); err != nil {
 			return err
 		}
 	}
@@ -1686,7 +1686,7 @@ func (v *RunSend) JSONRead(decoder *jsontext.Decoder) error {
 	return jsoncodec.ObjectRead(decoder, func(name string) error {
 		switch name {
 		case "message":
-			return jsoncodec.StringRead(decoder, &v.Message)
+			return jsoncodec.StringRead(decoder, &v.UserRequestText)
 		case "images":
 			return jsoncodec.SliceRead(decoder, &v.Images, func(elementDecoder *jsontext.Decoder, element *string) error {
 				return jsoncodec.StringRead(elementDecoder, element)
@@ -1704,7 +1704,7 @@ func (v RunSend) JSONWrite(encoder *jsontext.Encoder) error {
 	if err := jsoncodec.MemberName(encoder, "message"); err != nil {
 		return err
 	}
-	if err := jsoncodec.StringWrite(encoder, v.Message); err != nil {
+	if err := jsoncodec.StringWrite(encoder, v.UserRequestText); err != nil {
 		return err
 	}
 	if len(v.Images) != 0 {
@@ -1762,7 +1762,7 @@ func (v *RunStart) JSONRead(decoder *jsontext.Decoder) error {
 		case "agent":
 			return jsoncodec.StringRead(decoder, &v.Agent)
 		case "message":
-			return jsoncodec.StringRead(decoder, &v.Message)
+			return jsoncodec.StringRead(decoder, &v.UserRequestText)
 		case "images":
 			return jsoncodec.SliceRead(decoder, &v.Images, func(elementDecoder *jsontext.Decoder, element *string) error {
 				return jsoncodec.StringRead(elementDecoder, element)
@@ -1820,7 +1820,7 @@ func (v RunStart) JSONWrite(encoder *jsontext.Encoder) error {
 	if err := jsoncodec.MemberName(encoder, "message"); err != nil {
 		return err
 	}
-	if err := jsoncodec.StringWrite(encoder, v.Message); err != nil {
+	if err := jsoncodec.StringWrite(encoder, v.UserRequestText); err != nil {
 		return err
 	}
 	if len(v.Images) != 0 {
@@ -2067,7 +2067,7 @@ func (v *Sandbox) JSONRead(decoder *jsontext.Decoder) error {
 	return jsoncodec.ObjectRead(decoder, func(name string) error {
 		switch name {
 		case "name":
-			return jsoncodec.StringRead(decoder, &v.Name)
+			return jsoncodec.StringRead(decoder, &v.SandboxName)
 		case "folder":
 			return jsoncodec.StringRead(decoder, &v.Folder)
 		case "backing":
@@ -2115,7 +2115,7 @@ func (v Sandbox) JSONWrite(encoder *jsontext.Encoder) error {
 	if err := jsoncodec.MemberName(encoder, "name"); err != nil {
 		return err
 	}
-	if err := jsoncodec.StringWrite(encoder, v.Name); err != nil {
+	if err := jsoncodec.StringWrite(encoder, v.SandboxName); err != nil {
 		return err
 	}
 	if v.Folder != "" {
@@ -2234,7 +2234,7 @@ func (v *SandboxCreate) JSONRead(decoder *jsontext.Decoder) error {
 	return jsoncodec.ObjectRead(decoder, func(name string) error {
 		switch name {
 		case "name":
-			return jsoncodec.StringRead(decoder, &v.Name)
+			return jsoncodec.StringRead(decoder, &v.SandboxName)
 		case "backing":
 			return jsoncodec.StringRead(decoder, &v.Backing)
 		case "profile":
@@ -2266,7 +2266,7 @@ func (v SandboxCreate) JSONWrite(encoder *jsontext.Encoder) error {
 	if err := jsoncodec.MemberName(encoder, "name"); err != nil {
 		return err
 	}
-	if err := jsoncodec.StringWrite(encoder, v.Name); err != nil {
+	if err := jsoncodec.StringWrite(encoder, v.SandboxName); err != nil {
 		return err
 	}
 	if v.Backing != "" {
@@ -2612,7 +2612,7 @@ func (v *Turn) JSONRead(decoder *jsontext.Decoder) error {
 		case "n":
 			return jsoncodec.IntRead(decoder, &v.N)
 		case "message":
-			return jsoncodec.StringRead(decoder, &v.Message)
+			return jsoncodec.StringRead(decoder, &v.UserRequestText)
 		case "images":
 			return jsoncodec.SliceRead(decoder, &v.Images, func(elementDecoder *jsontext.Decoder, element *string) error {
 				return jsoncodec.StringRead(elementDecoder, element)
@@ -2656,7 +2656,7 @@ func (v Turn) JSONWrite(encoder *jsontext.Encoder) error {
 	if err := jsoncodec.MemberName(encoder, "message"); err != nil {
 		return err
 	}
-	if err := jsoncodec.StringWrite(encoder, v.Message); err != nil {
+	if err := jsoncodec.StringWrite(encoder, v.UserRequestText); err != nil {
 		return err
 	}
 	if len(v.Images) != 0 {

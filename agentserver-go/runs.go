@@ -211,7 +211,7 @@ func totalsAdd(sum *api.Totals, t api.Totals) {
 func (s *server) turnSave(id string, t api.Turn) error {
 	record := settingsMake().
 		setInt("n", int64(t.N)).
-		set("message_hash", hashHex([]byte(t.Message))).
+		set("message_hash", hashHex([]byte(t.UserRequestText))).
 		setTime("start", t.Start).
 		setTime("end", t.End).
 		setInt("exit_code", int64(t.ExitCode)).
@@ -222,7 +222,7 @@ func (s *server) turnSave(id string, t api.Turn) error {
 		set("record_head", t.RecordHead)
 	totalsSet(record, "", t.Totals)
 	dir := s.runDir(id)
-	if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("turn-%d.message.txt", t.N)), []byte(t.Message), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("turn-%d.message.txt", t.N)), []byte(t.UserRequestText), 0o600); err != nil {
 		return err
 	}
 	if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("turn-%d.answer.txt", t.N)), []byte(t.Answer), 0o600); err != nil {
@@ -288,21 +288,21 @@ func (s *server) turnRead(id string, n int) (api.Turn, error) {
 	if err != nil {
 		return api.Turn{}, err
 	}
-	message, _ := os.ReadFile(filepath.Join(dir, fmt.Sprintf("turn-%d.message.txt", n)))
+	userRequestBytes, _ := os.ReadFile(filepath.Join(dir, fmt.Sprintf("turn-%d.message.txt", n)))
 	answer, _ := os.ReadFile(filepath.Join(dir, fmt.Sprintf("turn-%d.answer.txt", n)))
 	return api.Turn{
-		N:             n,
-		Message:       string(message),
-		Answer:        string(answer),
-		Start:         record.getTime("start"),
-		End:           record.getTime("end"),
-		ExitCode:      int(record.getInt("exit_code")),
-		Interrupted:   record.get("interrupted") == "true",
-		StartSnapshot: record.get("start_snapshot"),
-		EndSnapshot:   record.get("end_snapshot"),
-		TapeHash:      record.get("tape_hash"),
-		RecordHead:    record.get("record_head"),
-		Totals:        totalsGet(record, ""),
+		N:               n,
+		UserRequestText: string(userRequestBytes),
+		Answer:          string(answer),
+		Start:           record.getTime("start"),
+		End:             record.getTime("end"),
+		ExitCode:        int(record.getInt("exit_code")),
+		Interrupted:     record.get("interrupted") == "true",
+		StartSnapshot:   record.get("start_snapshot"),
+		EndSnapshot:     record.get("end_snapshot"),
+		TapeHash:        record.get("tape_hash"),
+		RecordHead:      record.get("record_head"),
+		Totals:          totalsGet(record, ""),
 	}, nil
 }
 
@@ -359,7 +359,7 @@ func (s *server) runStart(w http.ResponseWriter, r *http.Request) error {
 		s.mu.Unlock()
 		return err
 	}
-	n, err := s.turnBeginLocked(live, request.Message, request.Images)
+	n, err := s.turnBeginLocked(live, request.UserRequestText, request.Images)
 	answer := runCopy(live)
 	s.mu.Unlock()
 	if err != nil {
@@ -382,7 +382,7 @@ func (s *server) runStartCheck(request api.RunStart) (api.Run, error) {
 	if !found {
 		return api.Run{}, api.ErrorMake(api.CodeAgentNotFound, "no agent %q", request.Agent)
 	}
-	if strings.TrimSpace(request.Message) == "" {
+	if strings.TrimSpace(request.UserRequestText) == "" {
 		return api.Run{}, api.ErrorMake(api.CodeRequestInvalid, "message is empty")
 	}
 	if err := imagesCheck(request.Images); err != nil {
@@ -441,19 +441,19 @@ func (s *server) runStartCheck(request api.RunStart) (api.Run, error) {
 	if info.CodeTools == nil {
 		info.CodeTools = []string{}
 	}
-	for _, tool := range info.CodeTools {
-		if tool == "check" {
+	for _, toolName := range info.CodeTools {
+		if toolName == "check" {
 			return api.Run{}, api.ErrorMake(api.CodeRequestInvalid, "the check tool needs the task checks of codingbench, the server runs run_cx only")
 		}
-		if !containsString(agent.CodeTools, tool) {
-			return api.Run{}, api.ErrorMake(api.CodeRequestInvalid, "agent %s has no code tool %q", agent.Name, tool)
+		if !containsString(agent.CodeTools, toolName) {
+			return api.Run{}, api.ErrorMake(api.CodeRequestInvalid, "agent %s has no code tool %q", agent.AgentName, toolName)
 		}
 	}
 	backend, err := s.backendFind(info.Backend)
 	if err != nil {
 		return api.Run{}, err
 	}
-	info.Backend = backend.Name
+	info.Backend = backend.BackendName
 	if info.Model == "" {
 		info.Model = backend.Model
 	}
@@ -464,7 +464,7 @@ func (s *server) runStartCheck(request api.RunStart) (api.Run, error) {
 		return api.Run{}, api.ErrorMake(api.CodeRequestInvalid, "max_cost_usd is negative")
 	}
 	if !backend.PricesKnown && info.MaxCostUSD > 0 {
-		return api.Run{}, api.ErrorMake(api.CodeRequestInvalid, "backend %s has no known price, so a cost limit cannot hold; give max_cost_usd 0 to run with no limit", backend.Name)
+		return api.Run{}, api.ErrorMake(api.CodeRequestInvalid, "backend %s has no known price, so a cost limit cannot hold; give max_cost_usd 0 to run with no limit", backend.BackendName)
 	}
 	if err := s.policyCheck(request.Sandbox, info); err != nil {
 		return api.Run{}, err
@@ -472,9 +472,9 @@ func (s *server) runStartCheck(request api.RunStart) (api.Run, error) {
 	return info, nil
 }
 
-func containsString(list []string, value string) bool {
+func containsString(list []string, candidateText string) bool {
 	for _, item := range list {
-		if item == value {
+		if item == candidateText {
 			return true
 		}
 	}
@@ -575,7 +575,7 @@ func (s *server) runSend(w http.ResponseWriter, r *http.Request) error {
 	if err := jsonRead(r, &request); err != nil {
 		return err
 	}
-	if strings.TrimSpace(request.Message) == "" {
+	if strings.TrimSpace(request.UserRequestText) == "" {
 		return api.ErrorMake(api.CodeRequestInvalid, "message is empty")
 	}
 	if err := imagesCheck(request.Images); err != nil {
@@ -607,7 +607,7 @@ func (s *server) runSend(w http.ResponseWriter, r *http.Request) error {
 		s.mu.Unlock()
 		return err
 	}
-	n, err := s.turnBeginLocked(found, request.Message, request.Images)
+	n, err := s.turnBeginLocked(found, request.UserRequestText, request.Images)
 	answer := api.RunSent{Turn: n, Run: runCopy(found)}
 	s.mu.Unlock()
 	if err != nil {

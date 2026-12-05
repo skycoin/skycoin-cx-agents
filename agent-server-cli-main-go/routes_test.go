@@ -45,7 +45,7 @@ func TestGUIRoutesAreCLIRoutes(t *testing.T) {
 	cli := map[string]bool{}
 	for _, c := range commands {
 		cli[c.route.Pattern()] = true
-		for _, more := range commandRoutesMore[c.name] {
+		for _, more := range commandRoutesMore[c.commandName] {
 			cli[more.Pattern()] = true
 		}
 	}

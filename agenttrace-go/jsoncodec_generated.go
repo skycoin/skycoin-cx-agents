@@ -61,7 +61,7 @@ func (v *Event) JSONRead(decoder *jsontext.Decoder) error {
 		case "tokens_cache_write":
 			return jsoncodec.IntRead(decoder, &v.TokensCacheWrite)
 		case "tool":
-			return jsoncodec.StringRead(decoder, &v.Tool)
+			return jsoncodec.StringRead(decoder, &v.ToolName)
 		case "tool_id":
 			return jsoncodec.StringRead(decoder, &v.ToolID)
 		case "input":
@@ -288,11 +288,11 @@ func (v Event) JSONWrite(encoder *jsontext.Encoder) error {
 			return err
 		}
 	}
-	if v.Tool != "" {
+	if v.ToolName != "" {
 		if err := jsoncodec.MemberName(encoder, "tool"); err != nil {
 			return err
 		}
-		if err := jsoncodec.StringWrite(encoder, v.Tool); err != nil {
+		if err := jsoncodec.StringWrite(encoder, v.ToolName); err != nil {
 			return err
 		}
 	}

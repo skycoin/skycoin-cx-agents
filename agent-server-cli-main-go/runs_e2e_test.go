@@ -111,7 +111,7 @@ func TestRunTurnsAndKeys(t *testing.T) {
 
 	var list []api.Backend
 	e.json(&list, "backend", "list")
-	if len(list) != 2 || list[1].Name != "fake" || !list[1].KeyPresent || !list[1].PricesKnown {
+	if len(list) != 2 || list[1].BackendName != "fake" || !list[1].KeyPresent || !list[1].PricesKnown {
 		t.Fatalf("backends %+v", list)
 	}
 	e.run("sandbox", "create", "chat")
@@ -154,7 +154,7 @@ func TestRunTurnsAndKeys(t *testing.T) {
 
 	for _, turn := range r.Turns {
 		tape := filepath.Join(e.data, "runs", r.ID, fmt.Sprintf("turn-%d.tape", turn.N))
-		exit, output := tapeReplay(t, cx, "femtoclaw", tape, turn.Message, r.CodeTools)
+		exit, output := tapeReplay(t, cx, "femtoclaw", tape, turn.UserRequestText, r.CodeTools)
 		if exit != turn.ExitCode || strings.TrimSuffix(output, "\n") != turn.Answer {
 			t.Fatalf("turn %d replay: exit %d, output %q, want exit %d, %q", turn.N, exit, output, turn.ExitCode, turn.Answer)
 		}

@@ -36,13 +36,13 @@ func stubCalls(t *testing.T, body string) (string, []modelstub.ContentBlock) {
 func TestStubSteps(t *testing.T) {
 	prompt := `{"role":"user","content":"Copy [[tool read_file {\"path\":\"/spiffs/a\"}]] [[then]] [[tool write_file {\"path\":\"/spiffs/b\",\"content\":\"{{result 1}}\"}]]"}`
 	stop, calls := stubCalls(t, `{"model":"m","messages":[`+prompt+`]}`)
-	if stop != "tool_use" || len(calls) != 1 || calls[0].Name != "read_file" {
+	if stop != "tool_use" || len(calls) != 1 || calls[0].ToolName != "read_file" {
 		t.Fatalf("step 1: %s %+v", stop, calls)
 	}
 	afterRead := `{"model":"m","messages":[` + prompt + `,{"role":"assistant","content":[]},` +
 		`{"role":"user","content":[{"type":"tool_result","tool_use_id":"x","content":"line \"one\"\n"}]}]}`
 	stop, calls = stubCalls(t, afterRead)
-	if stop != "tool_use" || len(calls) != 1 || calls[0].Name != "write_file" {
+	if stop != "tool_use" || len(calls) != 1 || calls[0].ToolName != "write_file" {
 		t.Fatalf("step 2: %s %+v", stop, calls)
 	}
 	var input map[string]string

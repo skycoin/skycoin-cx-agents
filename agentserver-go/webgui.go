@@ -55,13 +55,13 @@ var (
 
 // webguiGzip is a file of the GUI compressed with gzip, made once. The
 // wasm is about a quarter of its size compressed.
-func webguiGzip(files fs.FS, name string) []byte {
+func webguiGzip(files fs.FS, fileName string) []byte {
 	webguiGzipMu.Lock()
 	defer webguiGzipMu.Unlock()
-	if packed, found := webguiGzipFiles[name]; found {
+	if packed, found := webguiGzipFiles[fileName]; found {
 		return packed
 	}
-	content, err := fs.ReadFile(files, name)
+	content, err := fs.ReadFile(files, fileName)
 	if err != nil {
 		return nil
 	}
@@ -69,6 +69,6 @@ func webguiGzip(files fs.FS, name string) []byte {
 	writer, _ := gzip.NewWriterLevel(&out, gzip.BestCompression)
 	writer.Write(content)
 	writer.Close()
-	webguiGzipFiles[name] = out.Bytes()
+	webguiGzipFiles[fileName] = out.Bytes()
 	return out.Bytes()
 }

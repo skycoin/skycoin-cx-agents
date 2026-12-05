@@ -27,7 +27,7 @@ func TestSandboxRoundTrip(t *testing.T) {
 
 	var created api.Sandbox
 	e.json(&created, "sandbox", "create", "work", "-history", "snapshots")
-	if created.Name != "work" || created.History != api.HistorySnapshots || created.State != api.SandboxStateIdle {
+	if created.SandboxName != "work" || created.History != api.HistorySnapshots || created.State != api.SandboxStateIdle {
 		t.Fatalf("created %+v", created)
 	}
 	notes := filepath.Join(t.TempDir(), "notes.md")
@@ -52,7 +52,7 @@ func TestSandboxRoundTrip(t *testing.T) {
 	}
 	var list []api.Sandbox
 	e.json(&list, "sandbox", "list")
-	if len(list) != 1 || list[0].Name != "work" {
+	if len(list) != 1 || list[0].SandboxName != "work" {
 		t.Fatalf("list %+v", list)
 	}
 	e.run("file", "rm", "work", "in.txt")

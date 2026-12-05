@@ -57,9 +57,9 @@ var environmentAllowed = []string{"PATH", "HOME", "LANG", "TMPDIR"}
 
 func childEnvironment() []string {
 	var env []string
-	for _, name := range environmentAllowed {
-		if value, found := os.LookupEnv(name); found {
-			env = append(env, name+"="+value)
+	for _, variableName := range environmentAllowed {
+		if variableValue, found := os.LookupEnv(variableName); found {
+			env = append(env, variableName+"="+variableValue)
 		}
 	}
 	return env
@@ -74,9 +74,9 @@ func runLiveDir(id string) string {
 
 // turnBeginLocked adds turn n to the run, makes its run token and marks the
 // run running. The caller has taken the sandbox slot.
-func (s *server) turnBeginLocked(r *run, message string, images []string) (int, error) {
+func (s *server) turnBeginLocked(r *run, userRequestText string, images []string) (int, error) {
 	n := len(r.record.Turns) + 1
-	t := api.Turn{N: n, Message: message, Images: images, Start: time.Now()}
+	t := api.Turn{N: n, UserRequestText: userRequestText, Images: images, Start: time.Now()}
 	r.record.Turns = append(r.record.Turns, t)
 	return n, s.turnPrepareLocked(r, n, r.record.Clock)
 }
@@ -93,7 +93,7 @@ func (s *server) turnRerunLocked(r *run, n int) error {
 	if len(clock) == 0 && !resume {
 		clock = []int64{t.Start.Unix()}
 	}
-	*t = api.Turn{N: n, Message: t.Message, Images: t.Images, Start: time.Now(), StartSnapshot: t.StartSnapshot}
+	*t = api.Turn{N: n, UserRequestText: t.UserRequestText, Images: t.Images, Start: time.Now(), StartSnapshot: t.StartSnapshot}
 	if err := s.turnPrepareLocked(r, n, clock); err != nil {
 		return err
 	}
@@ -167,7 +167,7 @@ func (s *server) turnArguments(info api.Run, n int, clockFile, resume bool) []st
 		"--executor=" + info.Executor,
 		fmt.Sprintf("--trace=%s/turn-%d.cxtrace", liveDir, n),
 		s.agentFolder(info.Agent),
-		"++task=" + info.Turns[n-1].Message,
+		"++task=" + info.Turns[n-1].UserRequestText,
 		"++host-calls=" + mode,
 		"++model-backend-url=" + api.BackendURLName,
 		"++host-client-command=" + client,

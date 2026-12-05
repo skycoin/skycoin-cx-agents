@@ -19,27 +19,27 @@ import (
 
 var sandboxNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 
-func (s *server) sandboxDir(name string) string {
-	return filepath.Join(s.dataDir, "sandboxes", name)
+func (s *server) sandboxDir(sandboxName string) string {
+	return filepath.Join(s.dataDir, "sandboxes", sandboxName)
 }
 
 // sandboxFolder is the cwd of cx for the sandbox.
-func (s *server) sandboxFolder(name string) string {
-	return filepath.Join(s.sandboxDir(name), "folder")
+func (s *server) sandboxFolder(sandboxName string) string {
+	return filepath.Join(s.sandboxDir(sandboxName), "folder")
 }
 
 // sandboxSpiffs is the folder of the agent's files, /spiffs to the agent.
-func (s *server) sandboxSpiffs(name string) string {
-	return filepath.Join(s.sandboxFolder(name), "spiffs")
+func (s *server) sandboxSpiffs(sandboxName string) string {
+	return filepath.Join(s.sandboxFolder(sandboxName), "spiffs")
 }
 
-func (s *server) sandboxSettingsRead(name string) (*settings, error) {
-	if !sandboxNamePattern.MatchString(name) {
-		return nil, api.ErrorMake(api.CodeSandboxNotFound, "no sandbox %q", name)
+func (s *server) sandboxSettingsRead(sandboxName string) (*settings, error) {
+	if !sandboxNamePattern.MatchString(sandboxName) {
+		return nil, api.ErrorMake(api.CodeSandboxNotFound, "no sandbox %q", sandboxName)
 	}
-	found, err := settingsRead(filepath.Join(s.sandboxDir(name), "sandbox.txt"))
+	found, err := settingsRead(filepath.Join(s.sandboxDir(sandboxName), "sandbox.txt"))
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, api.ErrorMake(api.CodeSandboxNotFound, "no sandbox %q", name)
+		return nil, api.ErrorMake(api.CodeSandboxNotFound, "no sandbox %q", sandboxName)
 	}
 	return found, err
 }
@@ -122,13 +122,13 @@ func itoa(n int64) string {
 	return strconv.FormatInt(n, 10)
 }
 
-func (s *server) sandboxAnswer(name string, detail bool) (api.Sandbox, error) {
-	found, err := s.sandboxSettingsRead(name)
+func (s *server) sandboxAnswer(sandboxName string, detail bool) (api.Sandbox, error) {
+	found, err := s.sandboxSettingsRead(sandboxName)
 	if err != nil {
 		return api.Sandbox{}, err
 	}
 	answer := api.Sandbox{
-		Name:         name,
+		SandboxName:  sandboxName,
 		Backing:      found.get("backing"),
 		Profile:      found.get("profile"),
 		PolicyHash:   found.get("policy_hash"),
@@ -136,16 +136,16 @@ func (s *server) sandboxAnswer(name string, detail bool) (api.Sandbox, error) {
 		HistoryBytes: found.getInt("history_bytes"),
 		CacheScope:   found.get("cache_scope"),
 		State:        api.SandboxStateIdle,
-		Runs:         s.sandboxRunIDs(name),
+		Runs:         s.sandboxRunIDs(sandboxName),
 		Created:      found.getTime("created"),
 	}
 	s.mu.Lock()
-	if run := s.sandboxRuns[name]; run != "" {
+	if run := s.sandboxRuns[sandboxName]; run != "" {
 		answer.State = api.SandboxStateBusy
 		answer.ActiveRun = run
 	}
 	s.mu.Unlock()
-	entries, err := treeRead(s.sandboxSpiffs(name))
+	entries, err := treeRead(s.sandboxSpiffs(sandboxName))
 	if err != nil {
 		return api.Sandbox{}, err
 	}
@@ -153,11 +153,11 @@ func (s *server) sandboxAnswer(name string, detail bool) (api.Sandbox, error) {
 	for _, e := range entries {
 		answer.Bytes += e.bytes
 	}
-	answer.HistoryBytesUsed = s.historyBytesUsed(name)
+	answer.HistoryBytesUsed = s.historyBytesUsed(sandboxName)
 	if detail {
-		answer.Folder = s.sandboxFolder(name)
+		answer.Folder = s.sandboxFolder(sandboxName)
 		answer.TreeHash = hashHex(treeText(entries))
-		if policy, err := os.ReadFile(filepath.Join(s.sandboxDir(name), "policy.cxpolicy")); err == nil {
+		if policy, err := os.ReadFile(filepath.Join(s.sandboxDir(sandboxName), "policy.cxpolicy")); err == nil {
 			answer.Policy = string(policy)
 		}
 	}
@@ -169,8 +169,8 @@ func (s *server) sandboxCreate(w http.ResponseWriter, r *http.Request) error {
 	if err := jsonRead(r, &request); err != nil {
 		return err
 	}
-	if !sandboxNamePattern.MatchString(request.Name) {
-		return api.ErrorMake(api.CodeRequestInvalid, "sandbox name %q is not [a-z0-9-], 1 to 64 long, starting with a letter or digit", request.Name)
+	if !sandboxNamePattern.MatchString(request.SandboxName) {
+		return api.ErrorMake(api.CodeRequestInvalid, "sandbox name %q is not [a-z0-9-], 1 to 64 long, starting with a letter or digit", request.SandboxName)
 	}
 	if request.Backing == "" {
 		request.Backing = api.BackingOS
@@ -214,10 +214,10 @@ func (s *server) sandboxCreate(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 	}
-	dir := s.sandboxDir(request.Name)
+	dir := s.sandboxDir(request.SandboxName)
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		if errors.Is(err, os.ErrExist) {
-			return api.ErrorMake(api.CodeSandboxExists, "sandbox %q exists", request.Name)
+			return api.ErrorMake(api.CodeSandboxExists, "sandbox %q exists", request.SandboxName)
 		}
 		return err
 	}
@@ -240,12 +240,12 @@ func (s *server) sandboxCreate(w http.ResponseWriter, r *http.Request) error {
 		policyHash = hashHex([]byte(request.Policy))
 	}
 	if request.From != "" {
-		if err := folderCopy(s.sandboxSpiffs(request.From), s.sandboxSpiffs(request.Name)); err != nil {
+		if err := folderCopy(s.sandboxSpiffs(request.From), s.sandboxSpiffs(request.SandboxName)); err != nil {
 			return err
 		}
 	}
 	if request.FromRun != "" {
-		if err := s.sandboxFillFromRun(request.Name, request.FromRun, request.Turn); err != nil {
+		if err := s.sandboxFillFromRun(request.SandboxName, request.FromRun, request.Turn); err != nil {
 			return err
 		}
 	}
@@ -261,7 +261,7 @@ func (s *server) sandboxCreate(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	created = true
-	answer, err := s.sandboxAnswer(request.Name, true)
+	answer, err := s.sandboxAnswer(request.SandboxName, true)
 	if err != nil {
 		return err
 	}
@@ -313,8 +313,8 @@ func (s *server) sandboxList(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	answers := []api.Sandbox{}
-	for _, name := range names {
-		answer, err := s.sandboxAnswer(name, false)
+	for _, sandboxName := range names {
+		answer, err := s.sandboxAnswer(sandboxName, false)
 		if err != nil {
 			continue
 		}
@@ -332,33 +332,33 @@ func (s *server) sandboxShow(w http.ResponseWriter, r *http.Request) error {
 }
 
 // sandboxBusyCheck refuses a change to a sandbox with an active run.
-func (s *server) sandboxBusyCheck(name string) error {
+func (s *server) sandboxBusyCheck(sandboxName string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if run := s.sandboxRuns[name]; run != "" {
-		return api.ErrorMake(api.CodeSandboxBusy, "sandbox %q has the active run %s", name, run)
+	if run := s.sandboxRuns[sandboxName]; run != "" {
+		return api.ErrorMake(api.CodeSandboxBusy, "sandbox %q has the active run %s", sandboxName, run)
 	}
 	return nil
 }
 
 func (s *server) sandboxDelete(w http.ResponseWriter, r *http.Request) error {
-	name := r.PathValue("name")
-	if _, err := s.sandboxSettingsRead(name); err != nil {
+	sandboxName := r.PathValue("name")
+	if _, err := s.sandboxSettingsRead(sandboxName); err != nil {
 		return err
 	}
-	if err := s.sandboxBusyCheck(name); err != nil {
+	if err := s.sandboxBusyCheck(sandboxName); err != nil {
 		return err
 	}
 	deleted := 0
 	if r.URL.Query().Get("force") == "1" {
-		for _, run := range s.sandboxRunIDs(name) {
+		for _, run := range s.sandboxRunIDs(sandboxName) {
 			if err := os.RemoveAll(s.runDir(run)); err != nil {
 				return err
 			}
 			deleted++
 		}
 	}
-	if err := os.RemoveAll(s.sandboxDir(name)); err != nil {
+	if err := os.RemoveAll(s.sandboxDir(sandboxName)); err != nil {
 		return err
 	}
 	return jsonWrite(w, http.StatusOK, api.SandboxDeleted{Deleted: true, RunsDeleted: deleted})
@@ -366,20 +366,20 @@ func (s *server) sandboxDelete(w http.ResponseWriter, r *http.Request) error {
 
 // sandboxRoot opens the spiffs folder of a sandbox as an os.Root, which
 // refuses any path that leaves it, symlinks included.
-func (s *server) sandboxRoot(name string) (*os.Root, error) {
-	if _, err := s.sandboxSettingsRead(name); err != nil {
+func (s *server) sandboxRoot(sandboxName string) (*os.Root, error) {
+	if _, err := s.sandboxSettingsRead(sandboxName); err != nil {
 		return nil, err
 	}
-	return os.OpenRoot(s.sandboxSpiffs(name))
+	return os.OpenRoot(s.sandboxSpiffs(sandboxName))
 }
 
 func (s *server) fileList(w http.ResponseWriter, r *http.Request) error {
-	name := r.PathValue("name")
+	sandboxName := r.PathValue("name")
 	clean, err := pathClean(r.URL.Query().Get("path"))
 	if err != nil {
 		return err
 	}
-	root, err := s.sandboxRoot(name)
+	root, err := s.sandboxRoot(sandboxName)
 	if err != nil {
 		return err
 	}
@@ -388,7 +388,7 @@ func (s *server) fileList(w http.ResponseWriter, r *http.Request) error {
 	err = fs.WalkDir(root.FS(), clean, func(file string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if errors.Is(err, fs.ErrNotExist) {
-				return api.ErrorMake(api.CodeFileNotFound, "no %q in sandbox %q", clean, name)
+				return api.ErrorMake(api.CodeFileNotFound, "no %q in sandbox %q", clean, sandboxName)
 			}
 			return err
 		}
@@ -416,12 +416,12 @@ func (s *server) fileList(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) fileRead(w http.ResponseWriter, r *http.Request) error {
-	name := r.PathValue("name")
+	sandboxName := r.PathValue("name")
 	clean, err := pathClean(r.PathValue("path"))
 	if err != nil {
 		return err
 	}
-	root, err := s.sandboxRoot(name)
+	root, err := s.sandboxRoot(sandboxName)
 	if err != nil {
 		return err
 	}
@@ -429,7 +429,7 @@ func (s *server) fileRead(w http.ResponseWriter, r *http.Request) error {
 	content, err := root.ReadFile(clean)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			return api.ErrorMake(api.CodeFileNotFound, "no %q in sandbox %q", clean, name)
+			return api.ErrorMake(api.CodeFileNotFound, "no %q in sandbox %q", clean, sandboxName)
 		}
 		return api.ErrorMake(api.CodePathInvalid, "%v", err)
 	}
@@ -440,7 +440,7 @@ func (s *server) fileRead(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) fileWrite(w http.ResponseWriter, r *http.Request) error {
-	name := r.PathValue("name")
+	sandboxName := r.PathValue("name")
 	clean, err := pathClean(r.PathValue("path"))
 	if err != nil {
 		return err
@@ -448,7 +448,7 @@ func (s *server) fileWrite(w http.ResponseWriter, r *http.Request) error {
 	if clean == "." {
 		return api.ErrorMake(api.CodePathInvalid, "a file write needs a file path")
 	}
-	root, err := s.sandboxRoot(name)
+	root, err := s.sandboxRoot(sandboxName)
 	if err != nil {
 		return err
 	}
@@ -460,7 +460,7 @@ func (s *server) fileWrite(w http.ResponseWriter, r *http.Request) error {
 	if int64(len(content)) > s.options.fileBytesMax {
 		return api.ErrorMake(api.CodeTooLarge, "file is over %d bytes", s.options.fileBytesMax)
 	}
-	err = s.sandboxUserChange(name, func() error {
+	err = s.sandboxUserChange(sandboxName, func() error {
 		if dir := path.Dir(clean); dir != "." {
 			if err := root.MkdirAll(dir, 0o700); err != nil {
 				return api.ErrorMake(api.CodePathInvalid, "%v", err)
@@ -478,7 +478,7 @@ func (s *server) fileWrite(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) fileDelete(w http.ResponseWriter, r *http.Request) error {
-	name := r.PathValue("name")
+	sandboxName := r.PathValue("name")
 	clean, err := pathClean(r.PathValue("path"))
 	if err != nil {
 		return err
@@ -486,15 +486,15 @@ func (s *server) fileDelete(w http.ResponseWriter, r *http.Request) error {
 	if clean == "." {
 		return api.ErrorMake(api.CodePathInvalid, "a file delete needs a path")
 	}
-	root, err := s.sandboxRoot(name)
+	root, err := s.sandboxRoot(sandboxName)
 	if err != nil {
 		return err
 	}
 	defer root.Close()
 	if _, err := root.Lstat(clean); err != nil {
-		return api.ErrorMake(api.CodeFileNotFound, "no %q in sandbox %q", clean, name)
+		return api.ErrorMake(api.CodeFileNotFound, "no %q in sandbox %q", clean, sandboxName)
 	}
-	err = s.sandboxUserChange(name, func() error {
+	err = s.sandboxUserChange(sandboxName, func() error {
 		return root.RemoveAll(clean)
 	})
 	if err != nil {
@@ -504,7 +504,7 @@ func (s *server) fileDelete(w http.ResponseWriter, r *http.Request) error {
 }
 
 // sandboxRunIDs lists the runs made in a sandbox, oldest first.
-func (s *server) sandboxRunIDs(name string) []string {
+func (s *server) sandboxRunIDs(sandboxName string) []string {
 	runs := []string{}
 	entries, err := os.ReadDir(filepath.Join(s.dataDir, "runs"))
 	if err != nil {
@@ -512,7 +512,7 @@ func (s *server) sandboxRunIDs(name string) []string {
 	}
 	for _, e := range entries {
 		found, err := settingsRead(filepath.Join(s.dataDir, "runs", e.Name(), "run.txt"))
-		if err == nil && found.get("sandbox") == name {
+		if err == nil && found.get("sandbox") == sandboxName {
 			runs = append(runs, e.Name())
 		}
 	}

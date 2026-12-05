@@ -65,20 +65,20 @@ func RoutePath(route Route, values ...string) string {
 		if !strings.HasPrefix(part, "{") {
 			continue
 		}
-		value := ""
+		partValue := ""
 		if next < len(values) {
-			value = values[next]
+			partValue = values[next]
 		}
 		next++
 		if strings.HasSuffix(part, "...}") {
-			segments := strings.Split(strings.TrimPrefix(value, "/"), "/")
+			segments := strings.Split(strings.TrimPrefix(partValue, "/"), "/")
 			for j := range segments {
 				segments[j] = url.PathEscape(segments[j])
 			}
 			parts[i] = strings.Join(segments, "/")
 			continue
 		}
-		parts[i] = url.PathEscape(value)
+		parts[i] = url.PathEscape(partValue)
 	}
 	return strings.Join(parts, "/")
 }
@@ -127,7 +127,7 @@ func (c *Client) Send(request Request) (*http.Response, error) {
 	apiError := &Error{Status: response.StatusCode}
 	if jsoncodec.Decode(body, apiError) != nil || apiError.Code == "" {
 		apiError.Code = CodeServerFailed
-		apiError.Message = fmt.Sprintf("status %d: %s", response.StatusCode, strings.TrimSpace(string(body)))
+		apiError.ErrorText = fmt.Sprintf("status %d: %s", response.StatusCode, strings.TrimSpace(string(body)))
 	}
 	return nil, apiError
 }
@@ -188,21 +188,21 @@ func (c *Client) SandboxList() ([]Sandbox, error) {
 	return out, nil
 }
 
-func (c *Client) SandboxShow(name string) (Sandbox, error) {
+func (c *Client) SandboxShow(sandboxName string) (Sandbox, error) {
 	var out Sandbox
-	if err := c.call(RouteSandboxShow, []string{name}, nil, nil, &out); err != nil {
+	if err := c.call(RouteSandboxShow, []string{sandboxName}, nil, nil, &out); err != nil {
 		return out, err
 	}
 	return out, nil
 }
 
-func (c *Client) SandboxDelete(name string, force bool) (SandboxDeleted, error) {
+func (c *Client) SandboxDelete(sandboxName string, force bool) (SandboxDeleted, error) {
 	var out SandboxDeleted
 	query := url.Values{}
 	if force {
 		query.Set("force", "1")
 	}
-	if err := c.call(RouteSandboxDelete, []string{name}, query, nil, &out); err != nil {
+	if err := c.call(RouteSandboxDelete, []string{sandboxName}, query, nil, &out); err != nil {
 		return out, err
 	}
 	return out, nil
@@ -258,9 +258,9 @@ func (c *Client) AgentList() ([]Agent, error) {
 	return out, nil
 }
 
-func (c *Client) AgentShow(name string) (Agent, error) {
+func (c *Client) AgentShow(agentName string) (Agent, error) {
 	var out Agent
-	if err := c.call(RouteAgentShow, []string{name}, nil, nil, &out); err != nil {
+	if err := c.call(RouteAgentShow, []string{agentName}, nil, nil, &out); err != nil {
 		return out, err
 	}
 	return out, nil

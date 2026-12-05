@@ -161,20 +161,20 @@ func TestGate(t *testing.T) {
 func TestSandboxFiles(t *testing.T) {
 	s, h := serverTest(t, cxFake(t))
 	client := api.ClientMake(h.URL, s.token)
-	if _, err := client.SandboxCreate(api.SandboxCreate{Name: "Bad Name"}); apiCode(err) != api.CodeRequestInvalid {
+	if _, err := client.SandboxCreate(api.SandboxCreate{SandboxName: "Bad Name"}); apiCode(err) != api.CodeRequestInvalid {
 		t.Fatalf("bad name: %v", err)
 	}
-	if _, err := client.SandboxCreate(api.SandboxCreate{Name: "m", Backing: "memory"}); apiCode(err) != api.CodeBackingUnsupported {
+	if _, err := client.SandboxCreate(api.SandboxCreate{SandboxName: "m", Backing: "memory"}); apiCode(err) != api.CodeBackingUnsupported {
 		t.Fatalf("memory backing: %v", err)
 	}
-	created, err := client.SandboxCreate(api.SandboxCreate{Name: "one"})
+	created, err := client.SandboxCreate(api.SandboxCreate{SandboxName: "one"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if created.History != api.HistoryOperations || created.HistoryBytes != api.HistoryBytesDefault || created.Profile != api.ProfileTest {
 		t.Fatalf("defaults: %+v", created)
 	}
-	if _, err := client.SandboxCreate(api.SandboxCreate{Name: "one"}); apiCode(err) != api.CodeSandboxExists {
+	if _, err := client.SandboxCreate(api.SandboxCreate{SandboxName: "one"}); apiCode(err) != api.CodeSandboxExists {
 		t.Fatalf("second create: %v", err)
 	}
 	if _, err := client.FileWrite("one", "notes/a.txt", []byte("hello\n")); err != nil {
@@ -194,7 +194,7 @@ func TestSandboxFiles(t *testing.T) {
 	if err != nil || len(entries) != 2 || entries[1].Path != "notes/a.txt" || entries[1].Hash != hashHex([]byte("hello\n")) {
 		t.Fatalf("list %+v, %v", entries, err)
 	}
-	copied, err := client.SandboxCreate(api.SandboxCreate{Name: "two", From: "one"})
+	copied, err := client.SandboxCreate(api.SandboxCreate{SandboxName: "two", From: "one"})
 	if err != nil || copied.Files != 1 {
 		t.Fatalf("copy %+v, %v", copied, err)
 	}
@@ -220,7 +220,7 @@ func TestSandboxFiles(t *testing.T) {
 		t.Fatalf("show deleted: %v", err)
 	}
 	agents, err := client.AgentList()
-	if err != nil || len(agents) != 4 || agents[1].Name != "femtoclaw" || len(agents[1].CodeTools) != 2 {
+	if err != nil || len(agents) != 4 || agents[1].AgentName != "femtoclaw" || len(agents[1].CodeTools) != 2 {
 		t.Fatalf("agents %+v, %v", agents, err)
 	}
 }
@@ -230,7 +230,7 @@ func TestSandboxFiles(t *testing.T) {
 func TestAgentsLoadCxAgent(t *testing.T) {
 	s, h := serverTest(t, cxFake(t))
 	agents, err := api.ClientMake(h.URL, s.token).AgentList()
-	if err != nil || len(agents) == 0 || agents[0].Name != "cx-agent" {
+	if err != nil || len(agents) == 0 || agents[0].AgentName != "cx-agent" {
 		t.Fatalf("agents %+v, %v", agents, err)
 	}
 	agent := agents[0]
@@ -245,10 +245,10 @@ func TestAgentsLoadCxAgent(t *testing.T) {
 	if folder := s.agentFolder("cx-agent"); filepath.Base(folder) != "t0-cx-agent-cx" {
 		t.Fatalf("cx-agent folder %s", folder)
 	}
-	if _, err := api.ClientMake(h.URL, s.token).SandboxCreate(api.SandboxCreate{Name: "default"}); err != nil {
+	if _, err := api.ClientMake(h.URL, s.token).SandboxCreate(api.SandboxCreate{SandboxName: "default"}); err != nil {
 		t.Fatal(err)
 	}
-	if info, err := s.runStartCheck(api.RunStart{Sandbox: "default", Message: "hi"}); err != nil || info.Agent != api.AgentNameDefault {
+	if info, err := s.runStartCheck(api.RunStart{Sandbox: "default", UserRequestText: "hi"}); err != nil || info.Agent != api.AgentNameDefault {
 		t.Fatalf("a run start with no agent: %+v, %v", info, err)
 	}
 }

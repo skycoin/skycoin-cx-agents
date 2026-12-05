@@ -25,7 +25,7 @@ const (
 
 // toolResult is one tool run, for the proc event of the log.
 type toolResult struct {
-	name     string
+	toolName string
 	command  []string
 	exitCode int
 	stdout   string
@@ -37,16 +37,16 @@ type toolResult struct {
 
 // toolRun runs code tool name of the run on a copy of its spiffs/ and
 // returns what the tool prints.
-func (s *server) toolRun(r *run, name string, input []byte) (string, error) {
+func (s *server) toolRun(r *run, toolName string, input []byte) (string, error) {
 	s.mu.Lock()
 	info := runCopy(r)
 	s.mu.Unlock()
-	if !containsString(info.CodeTools, name) {
-		return "", api.ErrorMake(api.CodePolicyRefused, "run %s has no code tool %q", info.ID, name)
+	if !containsString(info.CodeTools, toolName) {
+		return "", api.ErrorMake(api.CodePolicyRefused, "run %s has no code tool %q", info.ID, toolName)
 	}
-	result := s.toolRunCx(info, input)
-	s.toolEvent(r, result)
-	return result.output(), nil
+	toolRunResult := s.toolRunCx(info, input)
+	s.toolEvent(r, toolRunResult)
+	return toolRunResult.output(), nil
 }
 
 func (t toolResult) output() string {
@@ -61,44 +61,44 @@ func (t toolResult) output() string {
 }
 
 func (s *server) toolRunCx(info api.Run, input []byte) toolResult {
-	result := toolResult{name: "run_cx", start: time.Now()}
-	defer func() { result.duration = time.Since(result.start) }()
+	toolRunResult := toolResult{toolName: "run_cx", start: time.Now()}
+	defer func() { toolRunResult.duration = time.Since(toolRunResult.start) }()
 	var args struct {
 		Files []string `json:"files"`
 		Args  []string `json:"args"`
 	}
 	if err := json.Unmarshal(input, &args); err != nil {
-		result.runError = "run_cx takes {\"files\": [...], \"args\": [...]}: " + err.Error()
-		return result
+		toolRunResult.runError = "run_cx takes {\"files\": [...], \"args\": [...]}: " + err.Error()
+		return toolRunResult
 	}
 	if len(args.Files) == 0 {
-		result.runError = "run_cx needs at least one file in files"
-		return result
+		toolRunResult.runError = "run_cx needs at least one file in files"
+		return toolRunResult
 	}
 	var files []string
 	for _, f := range args.Files {
 		rel, found := strings.CutPrefix(f, "/spiffs/")
 		clean, err := pathClean(rel)
 		if !found || err != nil || clean == "." {
-			result.runError = f + " is not a file below /spiffs/"
-			return result
+			toolRunResult.runError = f + " is not a file below /spiffs/"
+			return toolRunResult
 		}
 		files = append(files, filepath.FromSlash(clean))
 	}
 	copyDir, err := os.MkdirTemp(filepath.Join(s.dataDir, "scratch"), "tool-")
 	if err != nil {
-		result.runError = err.Error()
-		return result
+		toolRunResult.runError = err.Error()
+		return toolRunResult
 	}
 	defer os.RemoveAll(copyDir)
 	if err := os.CopyFS(copyDir, os.DirFS(s.sandboxSpiffs(info.Sandbox))); err != nil {
-		result.runError = err.Error()
-		return result
+		toolRunResult.runError = err.Error()
+		return toolRunResult
 	}
 	for i, f := range files {
 		if _, err := os.Stat(filepath.Join(copyDir, f)); err != nil {
-			result.runError = args.Files[i] + " does not exist"
-			return result
+			toolRunResult.runError = args.Files[i] + " does not exist"
+			return toolRunResult
 		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), toolProgramTimeout)
@@ -107,7 +107,7 @@ func (s *server) toolRunCx(info api.Run, input []byte) toolResult {
 	for _, arg := range args.Args {
 		command = append(command, "++"+arg)
 	}
-	result.command = append([]string{"cx"}, command...)
+	toolRunResult.command = append([]string{"cx"}, command...)
 	stdout := &outputCapped{limit: toolProgramPrintMost}
 	stderr := &outputCapped{limit: toolProgramPrintMost}
 	cmd := exec.CommandContext(ctx, s.cxPath, command...)
@@ -117,8 +117,8 @@ func (s *server) toolRunCx(info api.Run, input []byte) toolResult {
 	cmd.Stderr = stderr
 	cmd.WaitDelay = time.Second
 	err = cmd.Run()
-	result.stdout = stdout.text.String()
-	result.stderr = stderr.text.String()
+	toolRunResult.stdout = stdout.text.String()
+	toolRunResult.stderr = stderr.text.String()
 	switch {
 	case stdout.text.Len() >= toolProgramPrintMost || stderr.text.Len() >= toolProgramPrintMost:
 		err = fmt.Errorf("cx printed more than %d bytes and was stopped", toolProgramPrintMost)
@@ -127,12 +127,12 @@ func (s *server) toolRunCx(info api.Run, input []byte) toolResult {
 	}
 	var exitErr *exec.ExitError
 	if errors.As(err, &exitErr) {
-		result.exitCode = exitErr.ExitCode()
+		toolRunResult.exitCode = exitErr.ExitCode()
 	} else if err != nil {
-		result.exitCode = -1
-		result.runError = err.Error()
+		toolRunResult.exitCode = -1
+		toolRunResult.runError = err.Error()
 	}
-	return result
+	return toolRunResult
 }
 
 // textCut keeps the first limit bytes of s, cut at a character boundary,

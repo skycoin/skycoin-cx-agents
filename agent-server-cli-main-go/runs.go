@@ -15,7 +15,7 @@ func runStart(c *cli, args []string) error {
 	var request api.RunStart
 	flags.StringVar(&request.Sandbox, "sandbox", "", "sandbox to run in")
 	flags.StringVar(&request.Agent, "agent", api.AgentNameDefault, "cx-agent, femtoclaw, mimiclaw or zclaw")
-	flags.StringVar(&request.Message, "message", "", "the first message")
+	flags.StringVar(&request.UserRequestText, "message", "", "the first message")
 	images := flags.String("image", "", "comma separated /spiffs/ paths of sandbox images the message attaches")
 	flags.StringVar(&request.Mode, "mode", "", "record (default) or live")
 	flags.StringVar(&request.Backend, "backend", "", "backend name (default stub)")
@@ -49,11 +49,11 @@ func runStart(c *cli, args []string) error {
 		if part == "" {
 			continue
 		}
-		value, err := strconv.ParseInt(part, 10, 64)
+		clockValue, err := strconv.ParseInt(part, 10, 64)
 		if err != nil {
 			return fmt.Errorf("-clock: %v", err)
 		}
-		request.Clock = append(request.Clock, value)
+		request.Clock = append(request.Clock, clockValue)
 	}
 	answer, err := c.client.RunStart(request)
 	if err != nil {
@@ -85,12 +85,12 @@ func runPrint(c *cli, answer api.Run) error {
 			if t.Interrupted {
 				fmt.Fprint(w, ", interrupted")
 			}
-			fmt.Fprintf(w, "\n  message\t%s\n  answer\t%s\n", oneLine(t.Message), oneLine(t.Answer))
+			fmt.Fprintf(w, "\n  message\t%s\n  answer\t%s\n", oneLine(t.UserRequestText), oneLine(t.Answer))
 		}
 		if answer.Replay != nil {
 			fmt.Fprintf(w, "replay same\t%v\n", answer.Replay.Same)
 			if answer.Replay.First != nil {
-				fmt.Fprintf(w, "first difference\tturn %d %s: %s\n", answer.Replay.First.Turn, answer.Replay.First.Value, answer.Replay.First.Message)
+				fmt.Fprintf(w, "first difference\tturn %d %s: %s\n", answer.Replay.First.Turn, answer.Replay.First.ValueName, answer.Replay.First.FailureText)
 			}
 		}
 	})

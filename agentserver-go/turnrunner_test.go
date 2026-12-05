@@ -134,7 +134,7 @@ func turnRunnerRecord(t *testing.T, cx, kind string, c turnRunnerCase, executor 
 		change(s)
 	}
 	client := api.ClientMake(h.URL, s.token)
-	if _, err := client.SandboxCreate(api.SandboxCreate{Name: "tape"}); err != nil {
+	if _, err := client.SandboxCreate(api.SandboxCreate{SandboxName: "tape"}); err != nil {
 		t.Fatal(err)
 	}
 	matches, err := filepath.Glob(c.fixture + ".spiffs+*")
@@ -164,7 +164,7 @@ func turnRunnerRecord(t *testing.T, cx, kind string, c turnRunnerCase, executor 
 		clock = append(clock, second)
 	}
 	maxCost := 0.0
-	started, err := client.RunStart(api.RunStart{Sandbox: "tape", Agent: c.agent, Message: c.messages[0], Mode: api.ModeRecord, Backend: api.BackendStub, Cache: api.CacheOff, Executor: executor, Clock: clock, MaxCostUSD: &maxCost})
+	started, err := client.RunStart(api.RunStart{Sandbox: "tape", Agent: c.agent, UserRequestText: c.messages[0], Mode: api.ModeRecord, Backend: api.BackendStub, Cache: api.CacheOff, Executor: executor, Clock: clock, MaxCostUSD: &maxCost})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -312,12 +312,12 @@ func TestTurnRunnerEmbeddedStop(t *testing.T) {
 	s, h := serverTest(t, cx, func(o *serverOptions) { o.turnRunnerKind = turnRunnerKindEmbedded })
 	s.clientBinary = filepath.Join(t.TempDir(), "no-such-client")
 	client := api.ClientMake(h.URL, s.token)
-	if _, err := client.SandboxCreate(api.SandboxCreate{Name: "stop"}); err != nil {
+	if _, err := client.SandboxCreate(api.SandboxCreate{SandboxName: "stop"}); err != nil {
 		t.Fatal(err)
 	}
 	maxCost := 0.0
 	for _, executor := range []string{api.ExecutorOld, api.ExecutorAuto} {
-		started, err := client.RunStart(api.RunStart{Sandbox: "stop", Agent: "femtoclaw", Message: "Hi, I am Sam", Mode: api.ModeRecord, Backend: api.BackendStub, Cache: api.CacheOff, Executor: executor, MaxCostUSD: &maxCost})
+		started, err := client.RunStart(api.RunStart{Sandbox: "stop", Agent: "femtoclaw", UserRequestText: "Hi, I am Sam", Mode: api.ModeRecord, Backend: api.BackendStub, Cache: api.CacheOff, Executor: executor, MaxCostUSD: &maxCost})
 		if err != nil {
 			t.Fatal(err)
 		}

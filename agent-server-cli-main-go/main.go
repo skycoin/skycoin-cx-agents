@@ -29,10 +29,10 @@ type cli struct {
 
 // command is one CLI command and the API route it calls.
 type command struct {
-	name  string
-	usage string
-	route api.Route
-	run   func(c *cli, args []string) error
+	commandName string
+	usage       string
+	route       api.Route
+	run         func(c *cli, args []string) error
 }
 
 func main() {
@@ -77,11 +77,11 @@ func commandFind(args []string) (*command, []string) {
 	var best *command
 	bestWords := 0
 	for i := range commands {
-		words := strings.Fields(commands[i].name)
+		words := strings.Fields(commands[i].commandName)
 		if len(words) > len(args) || len(words) <= bestWords {
 			continue
 		}
-		if strings.Join(args[:len(words)], " ") == commands[i].name {
+		if strings.Join(args[:len(words)], " ") == commands[i].commandName {
 			best = &commands[i]
 			bestWords = len(words)
 		}
@@ -96,13 +96,13 @@ func commandsHelp(w io.Writer) {
 	fmt.Fprintln(w, "usage: agent-server-cli [-server URL] [-token-file F] [-json] COMMAND [ARGUMENTS]")
 	fmt.Fprintln(w)
 	sorted := append([]command(nil), commands...)
-	sort.Slice(sorted, func(i, j int) bool { return sorted[i].name < sorted[j].name })
+	sort.Slice(sorted, func(i, j int) bool { return sorted[i].commandName < sorted[j].commandName })
 	for _, c := range sorted {
 		routes := c.route.Pattern()
-		for _, more := range commandRoutesMore[c.name] {
+		for _, more := range commandRoutesMore[c.commandName] {
 			routes += ", " + more.Pattern()
 		}
-		fmt.Fprintf(w, "  %s\n        %s\n", strings.TrimSpace(c.name+" "+c.usage), routes)
+		fmt.Fprintf(w, "  %s\n        %s\n", strings.TrimSpace(c.commandName+" "+c.usage), routes)
 	}
 }
 

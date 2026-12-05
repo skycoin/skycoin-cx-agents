@@ -86,13 +86,13 @@ func route() {
 	current = &page{ctx: ctx, cancel: cancel}
 	hash := strings.TrimPrefix(window.Get("location").Get("hash").String(), "#")
 	parts := strings.Split(strings.Trim(hash, "/"), "/")
-	name := parts[0]
+	pageName := parts[0]
 	argument := ""
 	if len(parts) > 1 {
 		argument = parts[1]
 	}
-	navigationMark(name)
-	switch name {
+	navigationMark(pageName)
+	switch pageName {
 	case "runs":
 		if argument != "" {
 			runPage(current, argument)
@@ -110,14 +110,14 @@ func route() {
 	}
 }
 
-func navigationMark(name string) {
-	if name == "" {
-		name = "chat"
+func navigationMark(pageName string) {
+	if pageName == "" {
+		pageName = "chat"
 	}
 	links := document.Call("querySelectorAll", "#nav a")
 	for i := 0; i < links.Length(); i++ {
 		link := links.Index(i)
-		if link.Get("dataset").Get("page").String() == name {
+		if link.Get("dataset").Get("page").String() == pageName {
 			link.Get("classList").Call("add", "active")
 		} else {
 			link.Get("classList").Call("remove", "active")
@@ -136,8 +136,8 @@ type attrs map[string]string
 // (text) or nil (skipped).
 func h(tag string, a attrs, children ...any) js.Value {
 	element := document.Call("createElement", tag)
-	for name, value := range a {
-		element.Call("setAttribute", name, value)
+	for attributeName, attributeValue := range a {
+		element.Call("setAttribute", attributeName, attributeValue)
 	}
 	childrenAdd(element, children...)
 	return element
@@ -200,7 +200,7 @@ func (p *page) button(label, class, test string, f func()) js.Value {
 	return b
 }
 
-func value(element js.Value) string {
+func elementValueText(element js.Value) string {
 	return element.Get("value").String()
 }
 
@@ -224,7 +224,7 @@ func errorShow(element js.Value, err error) {
 	}
 	var apiError *api.Error
 	if errors.As(err, &apiError) {
-		element.Set("textContent", apiError.Code+": "+apiError.Message)
+		element.Set("textContent", apiError.Code+": "+apiError.ErrorText)
 	} else {
 		element.Set("textContent", err.Error())
 	}
@@ -302,14 +302,14 @@ func diffView(text string) js.Value {
 // bytesText is a byte count for people: 1.4 KiB, 256 MiB.
 func bytesText(n int64) string {
 	units := []string{"B", "KiB", "MiB", "GiB"}
-	value := float64(n)
+	scaledByteCount := float64(n)
 	unit := 0
-	for value >= 1024 && unit < len(units)-1 {
-		value /= 1024
+	for scaledByteCount >= 1024 && unit < len(units)-1 {
+		scaledByteCount /= 1024
 		unit++
 	}
 	if unit == 0 {
 		return fmt.Sprintf("%d B", n)
 	}
-	return fmt.Sprintf("%.1f %s", value, units[unit])
+	return fmt.Sprintf("%.1f %s", scaledByteCount, units[unit])
 }

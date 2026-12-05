@@ -77,7 +77,7 @@ func TestServeRecordReplayPerProvider(t *testing.T) {
 			if err := json.Unmarshal(recorded, &reply); err != nil || status != 200 {
 				t.Fatalf("record: %d %s %v", status, recorded, err)
 			}
-			if reply.StopReason != "tool_use" || len(reply.Content) != 2 || reply.Content[1].Name != "read_file" || string(reply.Content[1].Input) != `{"path":"/spiffs/a.md"}` {
+			if reply.StopReason != "tool_use" || len(reply.Content) != 2 || reply.Content[1].ToolName != "read_file" || string(reply.Content[1].Input) != `{"path":"/spiffs/a.md"}` {
 				t.Fatalf("record: not the tool call: %s", recorded)
 			}
 			db, err = bolt.Open(path, 0o644, &bolt.Options{Timeout: time.Second, ReadOnly: true})

@@ -70,9 +70,9 @@ const AgentNameDefault = "cx-agent"
 // RunStart is the request of POST /v1/runs. An empty Agent is
 // AgentNameDefault.
 type RunStart struct {
-	Sandbox string `json:"sandbox"`
-	Agent   string `json:"agent"`
-	Message string `json:"message"`
+	Sandbox         string `json:"sandbox"`
+	Agent           string `json:"agent"`
+	UserRequestText string `json:"message"`
 	// Images are /spiffs/ paths of images in the sandbox the message
 	// attaches. The server reads them; the agent sends only the paths.
 	Images         []string `json:"images,omitempty"`
@@ -111,19 +111,19 @@ type Totals struct {
 
 // Turn is one message and the agent's work on it.
 type Turn struct {
-	N             int       `json:"n"`
-	Message       string    `json:"message"`
-	Images        []string  `json:"images,omitempty"`
-	Start         time.Time `json:"start"`
-	End           time.Time `json:"end,omitzero"`
-	ExitCode      int       `json:"exit_code"`
-	Answer        string    `json:"answer"`
-	Interrupted   bool      `json:"interrupted,omitempty"`
-	StartSnapshot string    `json:"start_snapshot,omitempty"`
-	EndSnapshot   string    `json:"end_snapshot,omitempty"`
-	TapeHash      string    `json:"tape_hash,omitempty"`
-	RecordHead    string    `json:"record_head,omitempty"`
-	Totals        Totals    `json:"totals"`
+	N               int       `json:"n"`
+	UserRequestText string    `json:"message"`
+	Images          []string  `json:"images,omitempty"`
+	Start           time.Time `json:"start"`
+	End             time.Time `json:"end,omitzero"`
+	ExitCode        int       `json:"exit_code"`
+	Answer          string    `json:"answer"`
+	Interrupted     bool      `json:"interrupted,omitempty"`
+	StartSnapshot   string    `json:"start_snapshot,omitempty"`
+	EndSnapshot     string    `json:"end_snapshot,omitempty"`
+	TapeHash        string    `json:"tape_hash,omitempty"`
+	RecordHead      string    `json:"record_head,omitempty"`
+	Totals          Totals    `json:"totals"`
 }
 
 // Run is the answer of run show and run start.
@@ -187,8 +187,8 @@ type RunListFilter struct {
 
 // RunSend is the request of POST /v1/runs/RUN/messages.
 type RunSend struct {
-	Message string   `json:"message"`
-	Images  []string `json:"images,omitempty"`
+	UserRequestText string   `json:"message"`
+	Images          []string `json:"images,omitempty"`
 }
 
 // RunSent is the answer of a message sent to a run.
@@ -216,22 +216,22 @@ type Replay struct {
 
 // ReplayTurn compares one replayed turn with the original.
 type ReplayTurn struct {
-	N        int    `json:"n"`
-	Same     bool   `json:"same"`
-	ExitCode int    `json:"exit_code"`
-	Message  string `json:"message,omitempty"`
+	N           int    `json:"n"`
+	Same        bool   `json:"same"`
+	ExitCode    int    `json:"exit_code"`
+	FailureText string `json:"message,omitempty"`
 }
 
 // ReplayDiffer names the first value that differs.
 type ReplayDiffer struct {
-	Code     string `json:"code"`
-	Turn     int    `json:"turn"`
-	Value    string `json:"value"`
-	Executor string `json:"executor,omitempty"`
-	Repeat   int    `json:"repeat,omitempty"`
-	Want     string `json:"want"`
-	Got      string `json:"got"`
-	Message  string `json:"message,omitempty"`
+	Code        string `json:"code"`
+	Turn        int    `json:"turn"`
+	ValueName   string `json:"value"`
+	Executor    string `json:"executor,omitempty"`
+	Repeat      int    `json:"repeat,omitempty"`
+	Want        string `json:"want"`
+	Got         string `json:"got"`
+	FailureText string `json:"message,omitempty"`
 }
 
 // CodeReplayDiverged marks a replay or check result that differs. It is
@@ -268,9 +268,9 @@ func (c *Client) RunStart(in RunStart) (Run, error) {
 
 func (c *Client) RunList(filter RunListFilter) ([]RunSummary, error) {
 	query := url.Values{}
-	for key, value := range map[string]string{"sandbox": filter.Sandbox, "agent": filter.Agent, "state": filter.State, "after": filter.After} {
-		if value != "" {
-			query.Set(key, value)
+	for key, filterValue := range map[string]string{"sandbox": filter.Sandbox, "agent": filter.Agent, "state": filter.State, "after": filter.After} {
+		if filterValue != "" {
+			query.Set(key, filterValue)
 		}
 	}
 	if filter.Limit > 0 {
@@ -299,9 +299,9 @@ func (c *Client) RunDelete(run string) (Deleted, error) {
 	return out, nil
 }
 
-func (c *Client) RunSend(run, message string, images ...string) (RunSent, error) {
+func (c *Client) RunSend(run, userRequestText string, images ...string) (RunSent, error) {
 	var out RunSent
-	if err := c.call(RouteRunSend, []string{run}, nil, RunSend{Message: message, Images: images}, &out); err != nil {
+	if err := c.call(RouteRunSend, []string{run}, nil, RunSend{UserRequestText: userRequestText, Images: images}, &out); err != nil {
 		return out, err
 	}
 	return out, nil
@@ -402,7 +402,7 @@ type Operation struct {
 	TokensOut   int       `json:"tokens_out,omitempty"`
 	CostUSD     float64   `json:"cost_usd,omitempty"`
 	Cache       string    `json:"cache,omitempty"`
-	Tool        string    `json:"tool,omitempty"`
+	ToolName    string    `json:"tool,omitempty"`
 	Failed      bool      `json:"failed,omitempty"`
 	FileOp      string    `json:"op,omitempty"`
 	Path        string    `json:"path,omitempty"`
@@ -571,7 +571,7 @@ type CheckValues struct {
 	ChainHash   string  `json:"chain_hash,omitempty"`
 	RecordHead  string  `json:"record_head,omitempty"`
 	Same        bool    `json:"same"`
-	Message     string  `json:"message,omitempty"`
+	FailureText string  `json:"message,omitempty"`
 	Seconds     float64 `json:"seconds"`
 }
 

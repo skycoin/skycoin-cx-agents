@@ -13,7 +13,7 @@ import (
 func sandboxesPage(p *page) {
 	list := h("div", attrs{"class": "scroll-x"})
 	errorLine := h("div", attrs{"class": "error"})
-	name := h("input", attrs{"placeholder": "name, a-z 0-9 -", "data-test": "sandbox-name", "aria-label": "Sandbox name"})
+	sandboxNameInput := h("input", attrs{"placeholder": "name, a-z 0-9 -", "data-test": "sandbox-name", "aria-label": "Sandbox name"})
 	history := h("select", attrs{"data-test": "sandbox-history", "aria-label": "File history"},
 		h("option", attrs{"value": "operations"}, "history: every operation"),
 		h("option", attrs{"value": "snapshots"}, "history: snapshots per turn"),
@@ -23,10 +23,10 @@ func sandboxesPage(p *page) {
 		h("option", attrs{"value": "private"}, "cache: private"))
 	var refresh func()
 	create := p.button("Create", "primary", "sandbox-create", func() {
-		_, err := client.SandboxCreate(api.SandboxCreate{Name: value(name), History: value(history), CacheScope: value(scope)})
+		_, err := client.SandboxCreate(api.SandboxCreate{SandboxName: elementValueText(sandboxNameInput), History: elementValueText(history), CacheScope: elementValueText(scope)})
 		errorShow(errorLine, err)
 		if err == nil {
-			name.Set("value", "")
+			sandboxNameInput.Set("value", "")
 			statusSet("sandbox created")
 			refresh()
 		}
@@ -37,9 +37,9 @@ func sandboxesPage(p *page) {
 		table := h("table", nil, h("tr", nil, h("th", nil, "Name"), h("th", nil, "State"), h("th", nil, "History"), h("th", nil, "Files"), h("th", attrs{"class": "hide-narrow"}, "Bytes"), h("th", nil, "Runs")))
 		for _, s := range sandboxes {
 			row := h("tr", attrs{"class": "click", "data-test": "sandbox-row"},
-				h("td", nil, h("b", nil, s.Name)), h("td", nil, badge(s.State)), h("td", nil, s.History),
+				h("td", nil, h("b", nil, s.SandboxName)), h("td", nil, badge(s.State)), h("td", nil, s.History),
 				h("td", nil, fmt.Sprint(s.Files)), h("td", attrs{"class": "hide-narrow"}, fmt.Sprint(s.Bytes)), h("td", nil, fmt.Sprint(len(s.Runs))))
-			target := s.Name
+			target := s.SandboxName
 			p.click(row, func() { navigate("#/sandboxes/" + target) })
 			childrenAdd(table, row)
 		}
@@ -51,14 +51,14 @@ func sandboxesPage(p *page) {
 		}
 	}
 	mainSet(h("div", attrs{"class": "page"},
-		h("div", attrs{"class": "card"}, h("h2", nil, "New sandbox"), h("div", attrs{"class": "row"}, name, history, scope, create), errorLine),
+		h("div", attrs{"class": "card"}, h("h2", nil, "New sandbox"), h("div", attrs{"class": "row"}, sandboxNameInput, history, scope, create), errorLine),
 		h("div", attrs{"class": "card"}, h("h2", nil, "Sandboxes"), list)))
 	refresh()
 }
 
 // sandboxPage shows the files of a sandbox, one file at a time, and its
 // runs.
-func sandboxPage(p *page, name string) {
+func sandboxPage(p *page, sandboxName string) {
 	errorLine := h("div", attrs{"class": "error"})
 	summary := h("div", attrs{"class": "stats"})
 	files := h("div", attrs{"class": "scroll-x"})
@@ -73,12 +73,12 @@ func sandboxPage(p *page, name string) {
 			return
 		}
 		file := chosen.Index(0)
-		target := value(path)
+		target := elementValueText(path)
 		if target == "" {
 			target = file.Get("name").String()
 		}
 		content := awaitBytes(file.Call("arrayBuffer"))
-		_, err := client.FileWrite(name, target, content)
+		_, err := client.FileWrite(sandboxName, target, content)
 		errorShow(errorLine, err)
 		if err == nil {
 			statusSet("uploaded " + target)
@@ -86,17 +86,17 @@ func sandboxPage(p *page, name string) {
 		}
 	})
 	remove := p.button("Delete sandbox", "danger", "sandbox-delete", func() {
-		if !window.Call("confirm", "Delete sandbox "+name+"? Its runs stay replayable.").Bool() {
+		if !window.Call("confirm", "Delete sandbox "+sandboxName+"? Its runs stay replayable.").Bool() {
 			return
 		}
-		_, err := client.SandboxDelete(name, false)
+		_, err := client.SandboxDelete(sandboxName, false)
 		errorShow(errorLine, err)
 		if err == nil {
 			navigate("#/sandboxes")
 		}
 	})
 	refresh = func() {
-		shown, err := client.SandboxShow(name)
+		shown, err := client.SandboxShow(sandboxName)
 		errorShow(errorLine, err)
 		if err != nil {
 			return
@@ -114,7 +114,7 @@ func sandboxPage(p *page, name string) {
 			link := h("a", attrs{"href": "#/runs/" + target, "class": "mono small"}, target)
 			childrenAdd(runs, link)
 		}
-		entries, err := client.FileList(name, "")
+		entries, err := client.FileList(sandboxName, "")
 		errorShow(errorLine, err)
 		table := h("table", nil, h("tr", nil, h("th", nil, "Path"), h("th", nil, "Bytes"), h("th", attrs{"class": "hide-narrow"}, "Hash"), h("th", nil, "")))
 		for _, e := range entries {
@@ -126,13 +126,13 @@ func sandboxPage(p *page, name string) {
 				h("td", attrs{"class": "mono"}, entry.Path), h("td", nil, fmt.Sprint(entry.Bytes)),
 				h("td", attrs{"class": "mono small hide-narrow"}, entry.Hash[:12]))
 			del := p.button("Delete", "danger", "file-delete", func() {
-				_, err := client.FileDelete(name, entry.Path)
+				_, err := client.FileDelete(sandboxName, entry.Path)
 				errorShow(errorLine, err)
 				refresh()
 			})
 			childrenAdd(open, h("td", nil, del))
 			p.click(open, func() {
-				content, err := client.FileRead(name, entry.Path)
+				content, err := client.FileRead(sandboxName, entry.Path)
 				errorShow(errorLine, err)
 				clear(viewer)
 				childrenAdd(viewer, h("div", attrs{"class": "card"}, h("h3", nil, entry.Path), h("pre", attrs{"class": "diff"}, string(content))))
@@ -143,7 +143,7 @@ func sandboxPage(p *page, name string) {
 		childrenAdd(files, table)
 	}
 	mainSet(h("div", attrs{"class": "page"},
-		h("div", attrs{"class": "row"}, h("h2", attrs{"class": "grow"}, "Sandbox "+name), h("a", attrs{"href": "#/chat"}, h("button", attrs{"class": "primary"}, "Chat in it")), remove),
+		h("div", attrs{"class": "row"}, h("h2", attrs{"class": "grow"}, "Sandbox "+sandboxName), h("a", attrs{"href": "#/chat"}, h("button", attrs{"class": "primary"}, "Chat in it")), remove),
 		h("div", attrs{"class": "card"}, summary, h("h3", nil, "Runs"), runs),
 		h("div", attrs{"class": "card"}, h("h3", nil, "Files in /spiffs"), files, h("div", attrs{"class": "row"}, upload, path, put), errorLine),
 		viewer))

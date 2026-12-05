@@ -274,19 +274,19 @@ func errorWrite(w http.ResponseWriter, apiError *api.Error) {
 	json.NewEncoder(w).Encode(apiError)
 }
 
-func jsonWrite(w http.ResponseWriter, status int, value any) error {
+func jsonWrite(w http.ResponseWriter, status int, jsonValue any) error {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(status)
-	return json.NewEncoder(w).Encode(value)
+	return json.NewEncoder(w).Encode(jsonValue)
 }
 
 // jsonRead decodes a request body of at most 1 MiB and refuses unknown
 // fields, so a misspelled option is an error and not a silent default.
-func jsonRead(r *http.Request, value any) error {
+func jsonRead(r *http.Request, jsonValue any) error {
 	decoder := json.NewDecoder(io.LimitReader(r.Body, 1<<20))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(value); err != nil {
+	if err := decoder.Decode(jsonValue); err != nil {
 		return api.ErrorMake(api.CodeRequestInvalid, "request body: %v", err)
 	}
 	return nil

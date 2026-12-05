@@ -124,11 +124,11 @@ func (s *server) runClientCommandOutput(ctx context.Context, found *run, directo
 	if err := flags.Parse(operationWords[1:]); err != nil {
 		return nil, err
 	}
-	path := func(name string) string {
-		if filepath.IsAbs(name) {
-			return name
+	path := func(fileName string) string {
+		if filepath.IsAbs(fileName) {
+			return fileName
 		}
-		return filepath.Join(directory, name)
+		return filepath.Join(directory, fileName)
 	}
 	if operation == "listdir" {
 		listing, err := api.RunClientListDirText(path(*root))

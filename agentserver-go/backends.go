@@ -31,7 +31,7 @@ type backendConfig struct {
 // backendsDefault is the free stub, always present unless the backends
 // file names its own "stub".
 func backendStubMake() *backendConfig {
-	return &backendConfig{listing: api.Backend{Name: api.BackendStub, Provider: api.BackendStub, Model: "stub", PricesKnown: true}, price: &modelbackend.Price{}}
+	return &backendConfig{listing: api.Backend{BackendName: api.BackendStub, Provider: api.BackendStub, Model: "stub", PricesKnown: true}, price: &modelbackend.Price{}}
 }
 
 // backendsParse reads a backends file of text sections:
@@ -58,13 +58,13 @@ func backendsParse(content []byte) ([]*backendConfig, error) {
 		if text == "" || strings.HasPrefix(text, "#") {
 			continue
 		}
-		key, value, _ := strings.Cut(text, " ")
-		value = strings.TrimSpace(value)
+		key, lineArgument, _ := strings.Cut(text, " ")
+		lineArgument = strings.TrimSpace(lineArgument)
 		if key == "backend" {
-			if !sandboxNamePattern.MatchString(value) {
-				return nil, fmt.Errorf("backends line %d: backend name %q is not [a-z0-9-]", line, value)
+			if !sandboxNamePattern.MatchString(lineArgument) {
+				return nil, fmt.Errorf("backends line %d: backend name %q is not [a-z0-9-]", line, lineArgument)
 			}
-			current = &backendConfig{listing: api.Backend{Name: value}, apiVersion: "2023-06-01"}
+			current = &backendConfig{listing: api.Backend{BackendName: lineArgument}, apiVersion: "2023-06-01"}
 			backends = append(backends, current)
 			continue
 		}
@@ -74,25 +74,25 @@ func backendsParse(content []byte) ([]*backendConfig, error) {
 		var err error
 		switch key {
 		case "provider":
-			current.listing.Provider = value
+			current.listing.Provider = lineArgument
 		case "upstream":
-			current.listing.Upstream = value
+			current.listing.Upstream = lineArgument
 		case "model":
-			current.listing.Model = value
+			current.listing.Model = lineArgument
 		case "key_file":
-			current.keyFile = value
+			current.keyFile = lineArgument
 		case "api_version":
-			current.apiVersion = value
+			current.apiVersion = lineArgument
 		case "max_reply_tokens":
-			current.listing.ReplyLimit, err = strconv.Atoi(value)
+			current.listing.ReplyLimit, err = strconv.Atoi(lineArgument)
 		case "reasoning":
-			current.listing.Reasoning = value
-			_, err = modelbackend.ReasoningJSON(value)
+			current.listing.Reasoning = lineArgument
+			_, err = modelbackend.ReasoningJSON(lineArgument)
 		case "prompt_cache":
-			current.promptCache = value == "on"
+			current.promptCache = lineArgument == "on"
 		case "price_input_usd_per_million", "price_output_usd_per_million":
 			var amount float64
-			amount, err = strconv.ParseFloat(value, 64)
+			amount, err = strconv.ParseFloat(lineArgument, 64)
 			if current.price == nil {
 				current.price = &modelbackend.Price{}
 			}
@@ -122,10 +122,10 @@ func backendsParse(content []byte) ([]*backendConfig, error) {
 				b.listing.Upstream = modelbackend.ProviderDefaultUpstream[b.listing.Provider]
 			}
 		default:
-			return nil, fmt.Errorf("backend %s: provider %q is not anthropic, openai, openrouter or stub", b.listing.Name, b.listing.Provider)
+			return nil, fmt.Errorf("backend %s: provider %q is not anthropic, openai, openrouter or stub", b.listing.BackendName, b.listing.Provider)
 		}
 		if b.listing.Model == "" {
-			return nil, fmt.Errorf("backend %s has no model", b.listing.Name)
+			return nil, fmt.Errorf("backend %s has no model", b.listing.BackendName)
 		}
 	}
 	return backends, nil
@@ -182,10 +182,10 @@ func (s *server) backendsLoad() error {
 				return err
 			}
 		}
-		if _, known := s.backends[b.listing.Name]; !known {
-			s.backendNames = append(s.backendNames, b.listing.Name)
+		if _, known := s.backends[b.listing.BackendName]; !known {
+			s.backendNames = append(s.backendNames, b.listing.BackendName)
 		}
-		s.backends[b.listing.Name] = b
+		s.backends[b.listing.BackendName] = b
 	}
 	return nil
 }
@@ -206,21 +206,21 @@ func (b *backendConfig) priceOf(model string) (modelbackend.Price, bool) {
 	return modelbackend.PriceFind(model)
 }
 
-func (s *server) backendFind(name string) (api.Backend, error) {
-	if name == "" {
-		name = api.BackendStub
+func (s *server) backendFind(backendName string) (api.Backend, error) {
+	if backendName == "" {
+		backendName = api.BackendStub
 	}
-	b := s.backends[name]
+	b := s.backends[backendName]
 	if b == nil {
-		return api.Backend{}, api.ErrorMake(api.CodeBackendNotFound, "no backend %q", name)
+		return api.Backend{}, api.ErrorMake(api.CodeBackendNotFound, "no backend %q", backendName)
 	}
 	return b.answer(), nil
 }
 
 func (s *server) backendList(w http.ResponseWriter, r *http.Request) error {
 	answers := []api.Backend{}
-	for _, name := range s.backendNames {
-		answers = append(answers, s.backends[name].answer())
+	for _, backendName := range s.backendNames {
+		answers = append(answers, s.backends[backendName].answer())
 	}
 	return jsonWrite(w, http.StatusOK, answers)
 }

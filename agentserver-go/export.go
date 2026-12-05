@@ -171,18 +171,18 @@ func (s *server) runExport(w http.ResponseWriter, r *http.Request) error {
 		set("model", info.Model).
 		setTime("exported", time.Now())
 	names := make([]string, 0, len(members))
-	for name := range members {
-		names = append(names, name)
+	for memberName := range members {
+		names = append(names, memberName)
 	}
 	sort.Strings(names)
-	for _, name := range names {
-		manifest.set("member:"+name, hashHex(members[name]))
+	for _, memberName := range names {
+		manifest.set("member:"+memberName, hashHex(members[memberName]))
 	}
 	w.Header().Set("Content-Type", "application/x-tar")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", info.ID+".tar"))
 	archive := tar.NewWriter(w)
-	write := func(name string, content []byte) error {
-		if err := archive.WriteHeader(&tar.Header{Name: name, Mode: 0o600, Size: int64(len(content)), ModTime: time.Unix(0, 0), Typeflag: tar.TypeReg}); err != nil {
+	write := func(memberName string, content []byte) error {
+		if err := archive.WriteHeader(&tar.Header{Name: memberName, Mode: 0o600, Size: int64(len(content)), ModTime: time.Unix(0, 0), Typeflag: tar.TypeReg}); err != nil {
 			return err
 		}
 		_, err := archive.Write(content)
@@ -191,16 +191,16 @@ func (s *server) runExport(w http.ResponseWriter, r *http.Request) error {
 	if err := write("manifest.txt", manifest.bytes()); err != nil {
 		return nil
 	}
-	for _, name := range names {
-		if err := write(name, members[name]); err != nil {
+	for _, memberName := range names {
+		if err := write(memberName, members[memberName]); err != nil {
 			return nil
 		}
 	}
 	return archive.Close()
 }
 
-func (s *server) sandboxProfile(name string) string {
-	found, err := s.sandboxSettingsRead(name)
+func (s *server) sandboxProfile(sandboxName string) string {
+	found, err := s.sandboxSettingsRead(sandboxName)
 	if err != nil {
 		return ""
 	}
@@ -232,22 +232,22 @@ func (s *server) runImport(w http.ResponseWriter, r *http.Request) error {
 		if err != nil {
 			return invalid("archive: %v", err)
 		}
-		name := header.Name
-		if header.Typeflag != tar.TypeReg || strings.ContainsAny(name, " \t\n") || name != path.Clean(name) || path.IsAbs(name) || strings.HasPrefix(name, "../") || strings.Contains(name, "\\") || name == ".." {
-			return invalid("member %q is not a plain file inside the archive", name)
+		memberName := header.Name
+		if header.Typeflag != tar.TypeReg || strings.ContainsAny(memberName, " \t\n") || memberName != path.Clean(memberName) || path.IsAbs(memberName) || strings.HasPrefix(memberName, "../") || strings.Contains(memberName, "\\") || memberName == ".." {
+			return invalid("member %q is not a plain file inside the archive", memberName)
 		}
 		body, err := io.ReadAll(archive)
 		if err != nil {
-			return invalid("member %s: %v", name, err)
+			return invalid("member %s: %v", memberName, err)
 		}
-		if _, twice := members[name]; twice || (name == "manifest.txt" && manifestBytes != nil) {
-			return invalid("member %s is in the archive twice", name)
+		if _, twice := members[memberName]; twice || (memberName == "manifest.txt" && manifestBytes != nil) {
+			return invalid("member %s is in the archive twice", memberName)
 		}
-		if name == "manifest.txt" {
+		if memberName == "manifest.txt" {
 			manifestBytes = body
 			continue
 		}
-		members[name] = body
+		members[memberName] = body
 	}
 	if manifestBytes == nil {
 		return invalid("the archive has no manifest.txt")
@@ -258,43 +258,43 @@ func (s *server) runImport(w http.ResponseWriter, r *http.Request) error {
 	}
 	listed := 0
 	for _, key := range manifest.keys {
-		name, isMember := strings.CutPrefix(key, "member:")
+		memberName, isMember := strings.CutPrefix(key, "member:")
 		if !isMember {
 			continue
 		}
 		listed++
-		body, found := members[name]
+		body, found := members[memberName]
 		if !found {
-			return invalid("member %s of the manifest is missing", name)
+			return invalid("member %s of the manifest is missing", memberName)
 		}
 		if hashHex(body) != manifest.get(key) {
-			return invalid("member %s does not match its hash in the manifest", name)
+			return invalid("member %s does not match its hash in the manifest", memberName)
 		}
 	}
 	if listed != len(members) {
-		for name := range members {
-			if manifest.get("member:"+name) == "" {
-				return invalid("member %s is not in the manifest", name)
+		for memberName := range members {
+			if manifest.get("member:"+memberName) == "" {
+				return invalid("member %s is not in the manifest", memberName)
 			}
 		}
 	}
-	for name, body := range members {
+	for memberName, body := range members {
 		switch {
-		case strings.HasPrefix(name, "objects/"):
-			if hash := strings.TrimPrefix(name, "objects/"); hashHex(body) != hash {
+		case strings.HasPrefix(memberName, "objects/"):
+			if hash := strings.TrimPrefix(memberName, "objects/"); hashHex(body) != hash {
 				return invalid("object %s does not match its name", hash)
 			}
-		case strings.HasPrefix(name, "snapshots/"):
-			if hashHex(body)+".txt" != strings.TrimPrefix(name, "snapshots/") {
-				return invalid("snapshot %s does not match its name", name)
+		case strings.HasPrefix(memberName, "snapshots/"):
+			if hashHex(body)+".txt" != strings.TrimPrefix(memberName, "snapshots/") {
+				return invalid("snapshot %s does not match its name", memberName)
 			}
-		case strings.HasPrefix(name, "run/"):
-			if strings.Contains(strings.TrimPrefix(name, "run/"), "/") {
-				return invalid("member %s is below run/ twice", name)
+		case strings.HasPrefix(memberName, "run/"):
+			if strings.Contains(strings.TrimPrefix(memberName, "run/"), "/") {
+				return invalid("member %s is below run/ twice", memberName)
 			}
-		case name == "cache.txt", name == "policy.cxpolicy":
+		case memberName == "cache.txt", memberName == "policy.cxpolicy":
 		default:
-			return invalid("member %s is not a part of an export", name)
+			return invalid("member %s is not a part of an export", memberName)
 		}
 	}
 	record, err := settingsParse(members["run/run.txt"])
@@ -310,18 +310,18 @@ func (s *server) runImport(w http.ResponseWriter, r *http.Request) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	for name, body := range members {
+	for memberName, body := range members {
 		var target string
 		switch {
-		case strings.HasPrefix(name, "objects/"):
+		case strings.HasPrefix(memberName, "objects/"):
 			if _, err := s.objectWrite(body); err != nil {
 				return err
 			}
 			continue
-		case strings.HasPrefix(name, "snapshots/"):
-			target = filepath.Join(s.dataDir, "snapshots", strings.TrimPrefix(name, "snapshots/"))
-		case strings.HasPrefix(name, "run/"):
-			target = filepath.Join(dir, strings.TrimPrefix(name, "run/"))
+		case strings.HasPrefix(memberName, "snapshots/"):
+			target = filepath.Join(s.dataDir, "snapshots", strings.TrimPrefix(memberName, "snapshots/"))
+		case strings.HasPrefix(memberName, "run/"):
+			target = filepath.Join(dir, strings.TrimPrefix(memberName, "run/"))
 		default:
 			continue
 		}

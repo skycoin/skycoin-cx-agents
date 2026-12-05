@@ -93,7 +93,7 @@ func TestReplayAndCheck(t *testing.T) {
 	os.WriteFile(tapePath, changed, 0o600)
 	e.json(&started, "check", r.ID, "-executors", "vm", "-repeats", "1")
 	differs := e.checkWait(started.ID)
-	if differs.Verdict != api.VerdictDiffers || differs.First == nil || differs.First.Turn != 1 || differs.First.Value != "tape" || !strings.Contains(differs.First.Message, "net-request body") {
+	if differs.Verdict != api.VerdictDiffers || differs.First == nil || differs.First.Turn != 1 || differs.First.ValueName != "tape" || !strings.Contains(differs.First.FailureText, "net-request body") {
 		t.Fatalf("changed tape: %s %+v", differs.Verdict, differs.First)
 	}
 }
