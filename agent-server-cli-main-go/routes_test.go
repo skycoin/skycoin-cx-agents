@@ -38,9 +38,9 @@ func clientMethodRoutes(t *testing.T) map[string][]string {
 	return routes
 }
 
-// TestGUIRoutesAreCLIRoutes is the T58i check that every API route the
+// TestFunctionalGUIRoutesAreCLIRoutes is the T58i check that every API route the
 // GUI calls is an operation of the CLI too.
-func TestGUIRoutesAreCLIRoutes(t *testing.T) {
+func TestFunctionalGUIRoutesAreCLIRoutes(t *testing.T) {
 	methods := clientMethodRoutes(t)
 	cli := map[string]bool{}
 	for _, c := range commands {

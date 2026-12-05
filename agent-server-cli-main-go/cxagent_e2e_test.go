@@ -14,10 +14,10 @@ func cxAgentWriteRead() string {
 		"[[then]]" + toolDirective("read_file", map[string]any{"path": "/spiffs/hello.txt"})
 }
 
-// TestRunCxAgentStarts wants cx-agent first in the agent list and a run
+// TestIntegrationRunCxAgentStarts wants cx-agent first in the agent list and a run
 // start with no -agent to run cx-agent on the stub, which writes its file
 // into the sandbox.
-func TestRunCxAgentStarts(t *testing.T) {
+func TestIntegrationRunCxAgentStarts(t *testing.T) {
 	e := e2eStart(t, cxPath(t))
 	var agents []api.Agent
 	e.json(&agents, "agent", "list")
@@ -37,9 +37,9 @@ func TestRunCxAgentStarts(t *testing.T) {
 	}
 }
 
-// TestRunToolRunCount wants a turn to count the calls of the agent's own
+// TestIntegrationRunToolRunCount wants a turn to count the calls of the agent's own
 // tools, which run in the agent and not in the server.
-func TestRunToolRunCount(t *testing.T) {
+func TestIntegrationRunToolRunCount(t *testing.T) {
 	e := e2eStart(t, cxPath(t))
 	e.run("sandbox", "create", "count")
 	r := e.runStartWait("-sandbox", "count", "-agent", "cx-agent", "-message", cxAgentWriteRead())
@@ -48,9 +48,9 @@ func TestRunToolRunCount(t *testing.T) {
 	}
 }
 
-// TestReplayAnswer wants each turn of a replay run to carry the answer the
+// TestIntegrationReplayAnswer wants each turn of a replay run to carry the answer the
 // replayed agent printed, the same as the original's, and its counts.
-func TestReplayAnswer(t *testing.T) {
+func TestIntegrationReplayAnswer(t *testing.T) {
 	e := e2eStart(t, cxPath(t))
 	e.run("sandbox", "create", "again")
 	r := e.runStartWait("-sandbox", "again", "-agent", "cx-agent", "-message", cxAgentWriteRead())

@@ -44,8 +44,8 @@ func tapeCost(t *testing.T, tape []byte, price modelbackend.Price) float64 {
 	return total
 }
 
-// TestLogAndOperations is the T58c acceptance.
-func TestLogAndOperations(t *testing.T) {
+// TestIntegrationLogAndOperations is the T58c acceptance.
+func TestIntegrationLogAndOperations(t *testing.T) {
 	cx := cxPath(t)
 	backends := filepath.Join(t.TempDir(), "backends.txt")
 	os.WriteFile(backends, []byte("backend pricey\nprovider stub\nmodel stub-priced\nprice_input_usd_per_million 3\nprice_output_usd_per_million 15\n"), 0o600)

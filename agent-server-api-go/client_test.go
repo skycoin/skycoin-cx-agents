@@ -2,7 +2,7 @@ package agentserverapi
 
 import "testing"
 
-func TestRoutePath(t *testing.T) {
+func TestFunctionalRoutePath(t *testing.T) {
 	cases := []struct {
 		route  Route
 		values []string
@@ -19,7 +19,7 @@ func TestRoutePath(t *testing.T) {
 	}
 }
 
-func TestErrorCodesHaveStatus(t *testing.T) {
+func TestFunctionalErrorCodesHaveStatus(t *testing.T) {
 	for code, status := range CodeStatus {
 		if err := ErrorMake(code, "x"); err.Status != status {
 			t.Errorf("%s: status %d, want %d", code, err.Status, status)

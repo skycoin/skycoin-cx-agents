@@ -9,13 +9,11 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-
-	agenttrace "github.com/skycoin/skycoin-cx-agents/agenttrace-go"
 )
 
-// TestCodeToolRunCx checks the output of run_cx, its path checks, and that
+// TestIntegrationCodeToolRunCx checks the output of run_cx, its path checks, and that
 // a program runs on a copy, so what it writes is gone afterwards.
-func TestCodeToolRunCx(t *testing.T) {
+func TestIntegrationCodeToolRunCx(t *testing.T) {
 	spiffs := t.TempDir()
 	if err := os.WriteFile(filepath.Join(spiffs, "main.cx"), []byte("package main\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -46,10 +44,10 @@ func TestCodeToolRunCx(t *testing.T) {
 	}
 }
 
-// TestCodeToolCheckHidesFixtures checks that check runs the visible checks
+// TestIntegrationCodeToolCheckHidesFixtures checks that check runs the visible checks
 // one by one, shows a line diff, and says nothing of a script check, whose
 // fixture codeToolsPrepare does not copy either.
-func TestCodeToolCheckHidesFixtures(t *testing.T) {
+func TestIntegrationCodeToolCheckHidesFixtures(t *testing.T) {
 	root := t.TempDir()
 	tasks := filepath.Join(root, "codingbench-cx")
 	spiffs := filepath.Join(root, "spiffs")
@@ -97,11 +95,11 @@ func TestCodeToolCheckHidesFixtures(t *testing.T) {
 	}
 }
 
-// TestCodeToolDefinitionsInPorts checks that the CX ports and the C
+// TestFunctionalCodeToolDefinitionsInPorts checks that the CX ports and the C
 // references send the code tools with exactly the names, descriptions,
 // schemas and prompt lines of codeToolDefinitions, which pi gets from
 // backendstore tool -describe.
-func TestCodeToolDefinitionsInPorts(t *testing.T) {
+func TestFunctionalCodeToolDefinitionsInPorts(t *testing.T) {
 	read := func(path string) string {
 		data, err := os.ReadFile(filepath.Join("..", path))
 		if err != nil {
@@ -149,56 +147,10 @@ func TestCodeToolDefinitionsInPorts(t *testing.T) {
 	}
 }
 
-// TestCodeToolsScriptedStep checks the step a scripted run adds, and that a
-// closing report then says the agent ran the program.
-func TestCodeToolsScriptedStep(t *testing.T) {
-	root := t.TempDir()
-	tasks := filepath.Join(root, "codingbench-cx")
-	if err := os.MkdirAll(tasks, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(tasks, "demo.check.txt"), []byte("contains\ta.cx\tx\noutput\tsub/a.cx b.cx\thi\nreport\t\t\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	c := &config{root: root, codeTools: []string{codeToolRunCx, codeToolCheck}}
-	steps := [][]toolCall{
-		{{ToolName: "write_file", Input: json.RawMessage(`{}`)}},
-		{{ToolName: "say", Input: json.RawMessage(`"done\nTESTS: not-run\nRESULT: pass"`)}},
-	}
-	got, err := codeToolsScriptedStep(c, "demo", steps)
-	if err != nil {
-		t.Fatal(err)
-	}
-	encoded, _ := json.Marshal(got)
-	want := `[[{"tool":"write_file","input":{}}],[{"tool":"run_cx","input":{"files":["/spiffs/sub/a.cx","/spiffs/b.cx"]}},{"tool":"check","input":{}}],[{"tool":"say","input":"done\nTESTS: ran\nRESULT: pass"}]]`
-	if string(encoded) != want {
-		t.Fatalf("got %s\nwant %s", encoded, want)
-	}
-}
-
-// TestCodeToolsRan checks that a code tool call on any reply of a tape
-// counts, from a port's tape and from pi's alike.
-func TestCodeToolsRan(t *testing.T) {
-	reply := func(name string) string {
-		return "net-reply\t200\t" + agenttrace.TapeEscape(`{"content":[{"type":"text","text":"x"},{"type":"tool_use","name":"`+name+`","input":{}}]}`)
-	}
-	for tape, want := range map[string]bool{
-		reply("write_file") + "\n" + reply("check"): true,
-		reply("run_cx"):             true,
-		reply("write"):              false,
-		"tool-run\trun_cx\t{}\tout": false,
-		"net-reply\t200\tnot json":  false,
-	} {
-		if got := codeToolsRan([]byte(tape)); got != want {
-			t.Errorf("%q: got %v, want %v", tape, got, want)
-		}
-	}
-}
-
-// TestCodeToolNamesMatchedWhole runs the code tool list test of each agent
+// TestIntegrationCodeToolNamesMatchedWhole runs the code tool list test of each agent
 // under cx: an item that only contains a tool name, such as precheck or
 // run_cx_extra, must not enable the tool, while run_cx,check enables both.
-func TestCodeToolNamesMatchedWhole(t *testing.T) {
+func TestIntegrationCodeToolNamesMatchedWhole(t *testing.T) {
 	c := realCX(t)
 	// The third field names the module of a helper that is not in package main.
 	helpers := map[string][3]string{

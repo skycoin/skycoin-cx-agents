@@ -20,11 +20,11 @@ func resumeSteps() string {
 		"[[then]]" + toolDirective("edit_file", map[string]any{"path": "/spiffs/b.txt", "old_string": "bee", "new_string": "BEE"})
 }
 
-// TestExactResume is the T58j acceptance: a checkpoint before each of the
+// TestIntegrationExactResume is the T58j acceptance: a checkpoint before each of the
 // first three model requests of a stub run resumes, with the model cache
 // cleared, to a tape and folder byte identical to the unpaused run. zclaw
 // has no slow tool to pause behind, so it checkpoints before request 1.
-func TestExactResume(t *testing.T) {
+func TestIntegrationExactResume(t *testing.T) {
 	cx := cxPath(t)
 	e := e2eStart(t, cx, "-hold-seconds", "1")
 	zclawSteps := toolDirective("memory_set", map[string]any{"key": "u_color", "value": "blue"}) +

@@ -42,7 +42,7 @@ func hexSHA256(data []byte) string {
 
 const imageRequest = `{"model":"m","max_tokens":10,"messages":[{"role":"user","content":[{"type":"image","source":{"type":"spiffs","path":"/spiffs/images/a.png"}},{"type":"text","text":"What is it?"}]}]}`
 
-func TestImageReferencesResolve(t *testing.T) {
+func TestFunctionalImageReferencesResolve(t *testing.T) {
 	root := t.TempDir()
 	data := imageFileWrite(t, root, "images/a.png", 200)
 	resolved, images, err := ImageReferencesResolve([]byte(imageRequest), root)
@@ -69,7 +69,7 @@ func TestImageReferencesResolve(t *testing.T) {
 	}
 }
 
-func TestImageReferencesRefused(t *testing.T) {
+func TestFunctionalImageReferencesRefused(t *testing.T) {
 	root := t.TempDir()
 	imageFileWrite(t, root, "images/a.png", 200)
 	if err := os.WriteFile(filepath.Join(root, "spiffs", "notes.txt"), []byte("plain text"), 0o644); err != nil {
@@ -103,7 +103,7 @@ func TestImageReferencesRefused(t *testing.T) {
 	}
 }
 
-func TestImageTapeCheck(t *testing.T) {
+func TestFunctionalImageTapeCheck(t *testing.T) {
 	root := t.TempDir()
 	data := imageFileWrite(t, root, "images/a.png", 200)
 	tape := []byte("inbound\ttelegram\t1\tWhat is it?\nnet-image\t/spiffs/images/a.png\t" + hexSHA256(data) + "\t99\timage/png\nnet-request\tu\t{}\n")
@@ -123,7 +123,7 @@ func TestImageTapeCheck(t *testing.T) {
 	}
 }
 
-func TestImageOpenAITranslation(t *testing.T) {
+func TestFunctionalImageOpenAITranslation(t *testing.T) {
 	root := t.TempDir()
 	data := imageFileWrite(t, root, "images/a.png", 200)
 	resolved, _, err := ImageReferencesResolve([]byte(imageRequest), root)

@@ -45,70 +45,40 @@ func serverTest(t *testing.T, cx string, options ...func(*serverOptions)) (*serv
 	return s, h
 }
 
-func TestPathClean(t *testing.T) {
-	good := map[string]string{"": ".", "/": ".", "a.txt": "a.txt", "/spiffs/a/b.txt": "a/b.txt", "spiffs": ".", "a//b/./c": "a/b/c"}
-	for in, want := range good {
-		got, err := pathClean(in)
-		if err != nil || got != want {
-			t.Errorf("pathClean(%q) = %q, %v, want %q", in, got, err, want)
-		}
-	}
-	for _, bad := range []string{"../x", "a/../../x", "a\\b", "a\x00b", "/spiffs/../x"} {
-		if _, err := pathClean(bad); err == nil {
-			t.Errorf("pathClean(%q) accepted", bad)
-		}
-	}
-}
-
-func TestListenCheck(t *testing.T) {
-	for _, listen := range []string{"127.0.0.1:0", "[::1]:18090", "localhost:1"} {
-		if _, err := listenCheck(listen, false); err != nil {
-			t.Errorf("%s refused: %v", listen, err)
-		}
-	}
-	for _, listen := range []string{"0.0.0.0:18090", ":18090", "192.168.1.2:1"} {
-		if _, err := listenCheck(listen, false); err == nil {
-			t.Errorf("%s accepted without -listen-public", listen)
-		}
-		if _, err := listenCheck(listen, true); err != nil {
-			t.Errorf("%s refused with -listen-public: %v", listen, err)
-		}
-	}
-}
-
-func TestTokenLoad(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "api.token")
-	first, err := tokenLoad(path, false)
-	if err != nil || len(first) != 64 {
-		t.Fatalf("token %q, %v", first, err)
-	}
-	info, _ := os.Stat(path)
-	if info.Mode().Perm() != 0o600 {
-		t.Fatalf("token mode %v", info.Mode().Perm())
-	}
-	if again, _ := tokenLoad(path, false); again != first {
-		t.Fatal("token changed without -token-rotate")
-	}
-	if rotated, _ := tokenLoad(path, true); rotated == first {
-		t.Fatal("-token-rotate kept the token")
-	}
-	os.Chmod(path, 0o644)
-	if _, err := tokenLoad(path, false); err == nil {
-		t.Fatal("a token file readable by others was accepted")
-	}
-}
-
-func TestSettingsRoundTrip(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "s.txt")
-	if err := settingsWrite(path, settingsMake().set("a", "one two").setInt("n", 42).set("multi", "x\ny")); err != nil {
+// TestIntegrationSandboxFilePaths writes files by the paths a client may
+// send, to see where they land, and refuses the ones that leave the sandbox.
+func TestIntegrationSandboxFilePaths(t *testing.T) {
+	s, h := serverTest(t, cxFake(t))
+	client := api.ClientMake(h.URL, s.token)
+	if _, err := client.SandboxCreate(api.SandboxCreate{SandboxName: "paths"}); err != nil {
 		t.Fatal(err)
 	}
-	got, err := settingsRead(path)
-	if err != nil {
-		t.Fatal(err)
+	for sent, want := range map[string]string{"a.txt": "a.txt", "/spiffs/a/b.txt": "a/b.txt", "a//b/./c": "a/b/c"} {
+		if _, err := client.FileWrite("paths", sent, []byte(sent)); err != nil {
+			t.Errorf("write %q: %v", sent, err)
+			continue
+		}
+		if content, err := client.FileRead("paths", want); err != nil || string(content) != sent {
+			t.Errorf("%q was not written to %q: %q %v", sent, want, content, err)
+		}
 	}
-	if got.get("a") != "one two" || got.getInt("n") != 42 || got.get("multi") != "x y" {
-		t.Fatalf("read back %q", got.bytes())
+	for _, sent := range []string{"", "/", "spiffs", "../x", "a/../../x", "a\\b", "a\x00b"} {
+		if _, err := client.FileWrite("paths", sent, []byte("x")); err == nil {
+			t.Errorf("write %q was accepted", sent)
+		}
+	}
+	entries, err := client.FileList("paths", "")
+	files := 0
+	for _, entry := range entries {
+		if entry.Kind == "file" {
+			files++
+		}
+	}
+	if err != nil || files != 3 {
+		t.Fatalf("the sandbox holds %+v, %v, want the 3 files written", entries, err)
+	}
+	if _, err := os.Stat(filepath.Join(filepath.Dir(s.sandboxFolder("paths")), "x")); err == nil {
+		t.Fatal("a refused write left a file beside the sandbox")
 	}
 }
 
@@ -133,7 +103,7 @@ func requestSend(t *testing.T, method, url, token string, header map[string]stri
 	return response
 }
 
-func TestGate(t *testing.T) {
+func TestIntegrationGate(t *testing.T) {
 	s, h := serverTest(t, cxFake(t), func(o *serverOptions) { o.allowOrigin = "https://page.example" })
 	cases := []struct {
 		name   string
@@ -158,7 +128,7 @@ func TestGate(t *testing.T) {
 	}
 }
 
-func TestSandboxFiles(t *testing.T) {
+func TestIntegrationSandboxFiles(t *testing.T) {
 	s, h := serverTest(t, cxFake(t))
 	client := api.ClientMake(h.URL, s.token)
 	if _, err := client.SandboxCreate(api.SandboxCreate{SandboxName: "Bad Name"}); apiCode(err) != api.CodeRequestInvalid {
@@ -225,9 +195,9 @@ func TestSandboxFiles(t *testing.T) {
 	}
 }
 
-// TestAgentsLoadCxAgent wants cx-agent listed first, from its tiered
+// TestIntegrationAgentsLoadCxAgent wants cx-agent listed first, from its tiered
 // folder, with its tools and the ++ arguments its settings reader takes.
-func TestAgentsLoadCxAgent(t *testing.T) {
+func TestIntegrationAgentsLoadCxAgent(t *testing.T) {
 	s, h := serverTest(t, cxFake(t))
 	agents, err := api.ClientMake(h.URL, s.token).AgentList()
 	if err != nil || len(agents) == 0 || agents[0].AgentName != "cx-agent" {

@@ -55,10 +55,10 @@ func memoServerPost(t *testing.T, s *memoServer, body string) (int, []byte) {
 	return resp.StatusCode, reply
 }
 
-// TestServeRecordReplayPerProvider records a request through the stub of
+// TestIntegrationServeRecordReplayPerProvider records a request through the stub of
 // each provider format, checks the port gets an Anthropic reply with the
 // tool call, and replays it from the store with no upstream.
-func TestServeRecordReplayPerProvider(t *testing.T) {
+func TestIntegrationServeRecordReplayPerProvider(t *testing.T) {
 	request := `{"model":"claude-opus-4-5","max_tokens":1024,"system":"s","messages":[{"role":"user","content":"go [[tool read_file {\"path\":\"/spiffs/a.md\"}]]"}],` +
 		`"tools":[{"name":"read_file","description":"Read a file.","input_schema":{"type":"object"}}]}`
 	for _, provider := range []string{modelbackend.ProviderAnthropic, modelbackend.ProviderOpenAI, modelbackend.ProviderOpenRouter} {
@@ -98,7 +98,7 @@ func TestServeRecordReplayPerProvider(t *testing.T) {
 	}
 }
 
-func TestServeMemoOffForwardsEveryRequest(t *testing.T) {
+func TestIntegrationServeMemoOffForwardsEveryRequest(t *testing.T) {
 	var count int64
 	var seen []byte
 	upstream := upstreamCounting(t, modelbackend.ProviderAnthropic, &count, &seen)
@@ -117,7 +117,7 @@ func TestServeMemoOffForwardsEveryRequest(t *testing.T) {
 	}
 }
 
-func TestServeCacheMarksOnlyTheUpstreamCopy(t *testing.T) {
+func TestIntegrationServeCacheMarksOnlyTheUpstreamCopy(t *testing.T) {
 	var count int64
 	var seen []byte
 	upstream := upstreamCounting(t, modelbackend.ProviderAnthropic, &count, &seen)

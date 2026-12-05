@@ -13,12 +13,12 @@ import (
 	api "github.com/skycoin/skycoin-cx-agents/agent-server-api-go"
 )
 
-// TestImagePassThrough is the T59 server path: a message with an image in
+// TestIntegrationImagePassThrough is the T59 server path: a message with an image in
 // the sandbox gets an answer, the tape keeps the reference and a net-image
 // record with the image's SHA-256 but not its bytes, the trace names the
 // image by hash, and a replay passes until the image in the snapshot no
 // longer matches the tape. A path outside /spiffs/ is refused at start.
-func TestImagePassThrough(t *testing.T) {
+func TestIntegrationImagePassThrough(t *testing.T) {
 	cx := cxPath(t)
 	e := e2eStart(t, cx)
 	e.run("sandbox", "create", "pictures")

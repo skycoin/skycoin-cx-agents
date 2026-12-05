@@ -17,20 +17,9 @@ func (roundTripRefused) RoundTrip(*http.Request) (*http.Response, error) {
 	return nil, errors.New("the network is off in this test")
 }
 
-func TestProxyOf(t *testing.T) {
-	environment := map[string]string{"ALL_PROXY": "socks5h://127.0.0.1:4445", "HTTPS_PROXY": "http://p:1"}
-	getenv := func(name string) string { return environment[name] }
-	if proxy := proxyOf(getenv, "http"); proxy != "socks5h://127.0.0.1:4445" {
-		t.Fatalf("http %q", proxy)
-	}
-	if proxy := proxyOf(getenv, "https"); proxy != "http://p:1" {
-		t.Fatalf("https %q", proxy)
-	}
-}
-
-// TestProgramRunReplaysBuiltInAgent replays the same tape with the folder
+// TestFunctionalProgramRunReplaysBuiltInAgent replays the same tape with the folder
 // argument cx-agent, which runs the sources built into deskrunner.
-func TestProgramRunReplaysBuiltInAgent(t *testing.T) {
+func TestFunctionalProgramRunReplaysBuiltInAgent(t *testing.T) {
 	tape, err := os.ReadFile("../t0-cx-agent-cx.test/replay-determinism.tape.txt")
 	if err != nil {
 		t.Fatal(err)

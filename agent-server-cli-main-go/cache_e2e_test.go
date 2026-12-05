@@ -37,8 +37,8 @@ func (e *e2e) tape(id string, n int) []byte {
 	return tape
 }
 
-// TestModelCache is the T58d acceptance.
-func TestModelCache(t *testing.T) {
+// TestIntegrationModelCache is the T58d acceptance.
+func TestIntegrationModelCache(t *testing.T) {
 	cx := cxPath(t)
 	backends := filepath.Join(t.TempDir(), "backends.txt")
 	os.WriteFile(backends, []byte("backend pricey\nprovider stub\nmodel stub-priced\nprice_input_usd_per_million 1000000\nprice_output_usd_per_million 1000000\n"), 0o600)

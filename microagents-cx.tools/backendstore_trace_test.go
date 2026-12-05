@@ -17,7 +17,7 @@ import (
 // The stub with -trace writes an llm event per request and a tool event
 // for the tool call of the first reply, with the result the second
 // request carries.
-func TestStubTraceHasLLMAndToolEvents(t *testing.T) {
+func TestIntegrationStubTraceHasLLMAndToolEvents(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "model-trace.ndjson")
 	trace, err := serveTraceStart(path)
 	if err != nil {

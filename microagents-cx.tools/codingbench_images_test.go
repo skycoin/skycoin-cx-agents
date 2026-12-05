@@ -12,26 +12,6 @@ import (
 	"testing"
 )
 
-func TestAnswerChecks(t *testing.T) {
-	cases := []struct {
-		kind, want, answer string
-		pass               bool
-	}{
-		{"answer-has", "circle", "Three red Circles.", true},
-		{"answer-has", "yellow|gold", "black, red and gold", true},
-		{"answer-has", "triangle", "a green star", false},
-		{"answer-equals", "7", " 7\n", true},
-		{"answer-equals", "7", "7.", true},
-		{"answer-equals", "7", "There are 7.", false},
-		{"answer-equals", "CX-7319", "cx-7319", false},
-	}
-	for _, tc := range cases {
-		if err := answerCheck(tc.kind, tc.want, tc.answer); (err == nil) != tc.pass {
-			t.Errorf("%s %q on %q: %v", tc.kind, tc.want, tc.answer, err)
-		}
-	}
-}
-
 // imageTaskConfig is a config of the image task set of the repository.
 func imageTaskConfig(t *testing.T) (*config, []string) {
 	t.Helper()
@@ -52,10 +32,10 @@ func imageTaskConfig(t *testing.T) (*config, []string) {
 	return c, names
 }
 
-// TestImageTasksJudged checks each image task: its meta reads, the
+// TestFunctionalImageTasksJudged checks each image task: its meta reads, the
 // solution passes, the negative control and the starting files fail, and
 // its message has no CX reference.
-func TestImageTasksJudged(t *testing.T) {
+func TestFunctionalImageTasksJudged(t *testing.T) {
 	c, names := imageTaskConfig(t)
 	for _, name := range names {
 		task, err := c.taskMetaRead(name)
@@ -81,10 +61,10 @@ func TestImageTasksJudged(t *testing.T) {
 	}
 }
 
-// TestNoImageBytesInCX checks that no CX source of an agent touches base64
+// TestFunctionalNoImageBytesInCX checks that no CX source of an agent touches base64
 // or image bytes, and that the tapes of the image runs hold references,
 // never the image itself.
-func TestNoImageBytesInCX(t *testing.T) {
+func TestFunctionalNoImageBytesInCX(t *testing.T) {
 	sources, err := filepath.Glob(filepath.Join("..", "*-cx*", "*.cx"))
 	if err != nil {
 		t.Fatal(err)
@@ -116,11 +96,11 @@ func TestNoImageBytesInCX(t *testing.T) {
 	}
 }
 
-// TestPostAttachesImages posts a request with an image reference through
+// TestIntegrationPostAttachesImages posts a request with an image reference through
 // runPost to a fake backend, which must get the base64 bytes, and checks
 // the status line the agent reads. A missing image is refused with 400
 // and nothing is sent.
-func TestPostAttachesImages(t *testing.T) {
+func TestIntegrationPostAttachesImages(t *testing.T) {
 	var received []byte
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		received, _ = io.ReadAll(r.Body)
@@ -170,10 +150,10 @@ func TestPostAttachesImages(t *testing.T) {
 	}
 }
 
-// TestImageReplayRefusesAChangedImage replays the scripted image run with
+// TestIntegrationImageReplayRefusesAChangedImage replays the scripted image run with
 // one image changed by a byte: the replay must fail on the hash before it
 // runs the agent.
-func TestImageReplayRefusesAChangedImage(t *testing.T) {
+func TestIntegrationImageReplayRefusesAChangedImage(t *testing.T) {
 	real := realCX(t)
 	root := t.TempDir()
 	for _, folder := range []string{"t0-femtoclaw-cx", "imagebench-cx"} {

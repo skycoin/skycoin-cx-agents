@@ -95,11 +95,11 @@ func tapeReplay(t *testing.T, cx, agent, tape, message string, codeTools []strin
 // backend that names it is never used by a run.
 const keyFake = "sk-fake-agent-server-test-3a8f0c1d9e"
 
-// TestRunTurnsAndKeys is the T58b acceptance: femtoclaw against the stub
+// TestIntegrationRunTurnsAndKeys is the T58b acceptance: femtoclaw against the stub
 // writes a file in turn 1 and reads it back in turn 2 from its session,
 // each turn's tape replays under plain cx, and no file of the data folder,
 // no tape and no child environment holds the key bytes.
-func TestRunTurnsAndKeys(t *testing.T) {
+func TestIntegrationRunTurnsAndKeys(t *testing.T) {
 	cx := cxPath(t)
 	keyDir := t.TempDir()
 	keyFile := filepath.Join(keyDir, "fake.key")

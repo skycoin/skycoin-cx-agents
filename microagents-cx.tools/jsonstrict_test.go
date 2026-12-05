@@ -9,7 +9,13 @@ import (
 	agenttrace "github.com/skycoin/skycoin-cx-agents/agenttrace-go"
 )
 
-func TestStrictJSONCheck(t *testing.T) {
+// TestFunctionalTapeJSONIsStrict checks every model request, model reply and session
+// line of every committed agent tape with StrictJSONCheck. A reply may fail
+// only when a [[raw ...]] directive in the inbound messages asked for it. A
+// request may hold bytes that are not UTF-8 only where C copies them in and
+// the port reported it.
+func TestFunctionalTapeJSONIsStrict(t *testing.T) {
+	// The checker must tell a strict text from a loose one, or a passing tape proves nothing.
 	for _, valid := range []string{`{}`, ` [1,-0,0.5,1e5,1E-2,"é😀",true,null] `, `"x"`} {
 		if err := StrictJSONCheck(valid); err != nil {
 			t.Errorf("%s: %v", valid, err)
@@ -20,14 +26,6 @@ func TestStrictJSONCheck(t *testing.T) {
 			t.Errorf("%q passed", invalid)
 		}
 	}
-}
-
-// TestTapeJSONIsStrict checks every model request, model reply and session
-// line of every committed agent tape with StrictJSONCheck. A reply may fail
-// only when a [[raw ...]] directive in the inbound messages asked for it. A
-// request may hold bytes that are not UTF-8 only where C copies them in and
-// the port reported it.
-func TestTapeJSONIsStrict(t *testing.T) {
 	tapes, err := filepath.Glob("../*-cx.test/*.tape.txt")
 	if err != nil || len(tapes) == 0 {
 		t.Fatal("no tapes", err)
@@ -76,7 +74,7 @@ func TestTapeJSONIsStrict(t *testing.T) {
 // t0-text, the text and JSON code, and t0-date.
 var sharedModules = []string{"t0-text", "t0-date"}
 
-func TestModulesAreShared(t *testing.T) {
+func TestFunctionalModulesAreShared(t *testing.T) {
 	folders := []string{"t0-femtoclaw-cx", "t0-mimiclaw-cx", "t0-zclaw-cx"}
 	for _, module := range sharedModules {
 		copies := map[string]map[string]string{}

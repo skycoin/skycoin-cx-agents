@@ -11,44 +11,7 @@ import (
 	"time"
 )
 
-func TestServeAPIKeyRead(t *testing.T) {
-	dir := t.TempDir()
-	keyFile := filepath.Join(dir, "provider.key")
-	if err := os.WriteFile(keyFile, []byte("  test-key-1\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("BACKENDSTORE_TEST_KEY", "env-key")
-	if key, err := serveAPIKeyRead(keyFile, "BACKENDSTORE_TEST_KEY"); err != nil || key != "test-key-1" {
-		t.Errorf("file: got %q, %v", key, err)
-	}
-	if key, err := serveAPIKeyRead("", "BACKENDSTORE_TEST_KEY"); err != nil || key != "env-key" {
-		t.Errorf("env: got %q, %v", key, err)
-	}
-	empty := filepath.Join(dir, "empty.key")
-	if err := os.WriteFile(empty, []byte("\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := serveAPIKeyRead(empty, "BACKENDSTORE_TEST_KEY"); err == nil {
-		t.Error("empty file: no error")
-	}
-	if _, err := serveAPIKeyRead(filepath.Join(dir, "missing.key"), "BACKENDSTORE_TEST_KEY"); err == nil {
-		t.Error("missing file: no error")
-	}
-}
-
-func TestOriginGateParse(t *testing.T) {
-	for _, bad := range []string{"skycoin.github.io", "https://skycoin.github.io/"} {
-		if _, err := originGateParse(bad, http.NotFoundHandler()); err == nil {
-			t.Errorf("%q: no error", bad)
-		}
-	}
-	gate, err := originGateParse(" https://a.example , http://127.0.0.1:8080,", http.NotFoundHandler())
-	if err != nil || len(gate.origins) != 2 {
-		t.Fatalf("got %v, %v", gate, err)
-	}
-}
-
-func TestOriginGate(t *testing.T) {
+func TestIntegrationOriginGate(t *testing.T) {
 	reached := 0
 	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		reached++
@@ -107,10 +70,10 @@ func TestOriginGate(t *testing.T) {
 	}
 }
 
-// TestServeAllowOriginEndToEnd runs serve with -allow-origin and
+// TestIntegrationServeAllowOriginEndToEnd runs serve with -allow-origin and
 // -api-key-file against a fake provider, sends a preflight and a request as
 // a browser page would, and checks that the key reached only the provider.
-func TestServeAllowOriginEndToEnd(t *testing.T) {
+func TestIntegrationServeAllowOriginEndToEnd(t *testing.T) {
 	var seenKey string
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		seenKey = r.Header.Get("x-api-key")

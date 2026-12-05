@@ -7,9 +7,9 @@ import (
 	"testing"
 )
 
-// TestGeneratedFilesCurrent fails when a generated file of t0-cx-agent-cx was
+// TestFunctionalGeneratedFilesCurrent fails when a generated file of t0-cx-agent-cx was
 // edited by hand or the table changed without go run ./t0-cx-tools-cxagent.
-func TestGeneratedFilesCurrent(t *testing.T) {
+func TestFunctionalGeneratedFilesCurrent(t *testing.T) {
 	stale, err := generatedFilesStale("../t0-cx-agent-cx")
 	if err != nil {
 		t.Fatal(err)
@@ -19,10 +19,10 @@ func TestGeneratedFilesCurrent(t *testing.T) {
 	}
 }
 
-// TestGeneratedOperationsCalled fails when the table lists an operation of a
+// TestFunctionalGeneratedOperationsCalled fails when the table lists an operation of a
 // manager that no hand written file of t0-cx-agent-cx or of its TUI build
 // calls, so the generator writes only the operations the agent uses.
-func TestGeneratedOperationsCalled(t *testing.T) {
+func TestFunctionalGeneratedOperationsCalled(t *testing.T) {
 	var sources strings.Builder
 	for _, pattern := range []string{"../t0-cx-agent-cx/*.cx", "../t0-cxtui-cx.cx-agent/*.cx"} {
 		paths, err := filepath.Glob(pattern)

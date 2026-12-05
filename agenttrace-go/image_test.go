@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestImagesRedactedFromTheTrace(t *testing.T) {
+func TestFunctionalImagesRedactedFromTheTrace(t *testing.T) {
 	data := []byte("\x89PNG\r\n\x1a\n not really an image")
 	sum := sha256.Sum256(data)
 	hash := hex.EncodeToString(sum[:])

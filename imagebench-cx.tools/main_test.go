@@ -8,11 +8,11 @@ import (
 	"testing"
 )
 
-// TestImagesAreTheDrawnOnes checks that every committed image holds the
+// TestFunctionalImagesAreTheDrawnOnes checks that every committed image holds the
 // pixels its function draws, so the images of the tapes come from here.
 // It compares pixels rather than bytes, which a change of the PNG
 // compressor in a later Go may move.
-func TestImagesAreTheDrawnOnes(t *testing.T) {
+func TestFunctionalImagesAreTheDrawnOnes(t *testing.T) {
 	for _, use := range imageUses {
 		want := use.draw()
 		for _, task := range use.tasks {
@@ -43,9 +43,9 @@ func TestImagesAreTheDrawnOnes(t *testing.T) {
 	}
 }
 
-// TestEveryTaskImageIsDrawn checks that the images line of every task
+// TestFunctionalEveryTaskImageIsDrawn checks that the images line of every task
 // names images drawn here for that task.
-func TestEveryTaskImageIsDrawn(t *testing.T) {
+func TestFunctionalEveryTaskImageIsDrawn(t *testing.T) {
 	entries, err := os.ReadDir("../imagebench-cx")
 	if err != nil {
 		t.Fatal(err)

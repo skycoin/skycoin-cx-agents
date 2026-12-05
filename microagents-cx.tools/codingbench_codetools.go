@@ -32,7 +32,7 @@ const (
 )
 
 // codeToolDefinition is a code tool as the model sees it. The CX ports and
-// the C references hold the same strings, see TestCodeToolDefinitionsInPorts.
+// the C references hold the same strings, see TestFunctionalCodeToolDefinitionsInPorts.
 type codeToolDefinition struct {
 	ToolName    string          `json:"name"`
 	Description string          `json:"description"`

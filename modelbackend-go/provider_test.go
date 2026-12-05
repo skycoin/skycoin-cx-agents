@@ -17,7 +17,7 @@ const providerTestRequest = `{"model":"claude-opus-4-5","max_tokens":4096,"syste
 	`{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"hello"}]}],` +
 	`"tools":[{"name":"read_file","description":"Read a file.","input_schema":{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}}]}`
 
-func TestOpenAIRequestFromAnthropic(t *testing.T) {
+func TestFunctionalOpenAIRequestFromAnthropic(t *testing.T) {
 	got, err := OpenAIRequestFromAnthropic([]byte(providerTestRequest))
 	if err != nil {
 		t.Fatal(err)
@@ -33,7 +33,7 @@ func TestOpenAIRequestFromAnthropic(t *testing.T) {
 	}
 }
 
-func TestOpenAIRequestFromAnthropicSystemBlocks(t *testing.T) {
+func TestFunctionalOpenAIRequestFromAnthropicSystemBlocks(t *testing.T) {
 	body := `{"model":"m","system":[{"type":"text","text":"You are terse."},{"type":"text","text":"Be brief."}],"messages":[{"role":"user","content":"hi"}]}`
 	got, err := OpenAIRequestFromAnthropic([]byte(body))
 	if err != nil {
@@ -45,7 +45,7 @@ func TestOpenAIRequestFromAnthropicSystemBlocks(t *testing.T) {
 	}
 }
 
-func TestAnthropicRequestThroughOpenAIRoundTrip(t *testing.T) {
+func TestFunctionalAnthropicRequestThroughOpenAIRoundTrip(t *testing.T) {
 	openai, err := OpenAIRequestFromAnthropic([]byte(providerTestRequest))
 	if err != nil {
 		t.Fatal(err)
@@ -63,7 +63,7 @@ func TestAnthropicRequestThroughOpenAIRoundTrip(t *testing.T) {
 	}
 }
 
-func TestAnthropicReplyFromOpenAI(t *testing.T) {
+func TestFunctionalAnthropicReplyFromOpenAI(t *testing.T) {
 	reply := `{"id":"chatcmpl-1","model":"m","choices":[{"message":{"role":"assistant","content":"On it.",` +
 		`"tool_calls":[{"id":"call_1","type":"function","function":{"name":"read_file","arguments":"{\"path\":\"/spiffs/a.md\"}"}}]},` +
 		`"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":10,"completion_tokens":3}}`
@@ -82,7 +82,7 @@ func TestAnthropicReplyFromOpenAI(t *testing.T) {
 	}
 }
 
-func TestStoreKeyNamesProviderAndModel(t *testing.T) {
+func TestFunctionalStoreKeyNamesProviderAndModel(t *testing.T) {
 	body := []byte(providerTestRequest)
 	keys := map[string]bool{
 		StoreKey(ProviderAnthropic, "a", 0, nil, body): true,
@@ -96,7 +96,7 @@ func TestStoreKeyNamesProviderAndModel(t *testing.T) {
 }
 
 // upstreamCounting serves the stub in format and counts the requests.
-func TestRequestCacheMark(t *testing.T) {
+func TestFunctionalRequestCacheMark(t *testing.T) {
 	cases := []struct{ name, request, wantSystem string }{
 		{"string", `{"model":"m","system":"You are terse.","messages":[]}`,
 			`[{"cache_control":{"type":"ephemeral"},"text":"You are terse.","type":"text"}]`},
@@ -127,9 +127,9 @@ func TestRequestCacheMark(t *testing.T) {
 	}
 }
 
-// TestServeCacheMarksOnlyTheUpstreamCopy checks that -cache marks the
+// TestIntegrationServeCacheMarksOnlyTheUpstreamCopy checks that -cache marks the
 // request the provider gets and stores the port's request unchanged.
-func TestRequestLimitsSet(t *testing.T) {
+func TestFunctionalRequestLimitsSet(t *testing.T) {
 	body := []byte(`{"model":"m","max_tokens":4096,"messages":[]}`)
 	reasoning, err := ReasoningJSON("off")
 	if err != nil {
@@ -160,7 +160,7 @@ func TestRequestLimitsSet(t *testing.T) {
 	}
 }
 
-func TestStoreKeyTakesTheLimits(t *testing.T) {
+func TestFunctionalStoreKeyTakesTheLimits(t *testing.T) {
 	body := []byte(`{"model":"a"}`)
 	plain := StoreKey(ProviderAnthropic, "a", 0, nil, body)
 	if StoreKey(ProviderAnthropic, "a", 100, nil, body) == plain || StoreKey(ProviderAnthropic, "a", 0, json.RawMessage(`{"effort":"low"}`), body) == plain {

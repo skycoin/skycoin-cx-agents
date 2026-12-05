@@ -56,12 +56,12 @@ type turnRunnerTurn struct {
 	interruptedTape []byte
 }
 
-// TestTurnRunnerTapeIdentity records the same runs with the process runner
+// TestIntegrationTurnRunnerTapeIdentity records the same runs with the process runner
 // and the in-process runner, against the stub model, and wants the same
 // tape, output, exit code and spiffs/ tree from both. The checkpoint runs
 // end the last turn at a model request, which kills the process or cancels
 // the in-process run, and resume it from the tape it left.
-func TestTurnRunnerTapeIdentity(t *testing.T) {
+func TestIntegrationTurnRunnerTapeIdentity(t *testing.T) {
 	cx, err := filepath.Abs("../build/microagents/cx")
 	if err != nil {
 		t.Fatal(err)
@@ -264,10 +264,10 @@ func turnRunnerCxFind(t *testing.T) string {
 	return cx
 }
 
-// TestTurnRunnerEmbeddedConcurrent runs the first turn of two different runs
+// TestIntegrationTurnRunnerEmbeddedConcurrent runs the first turn of two different runs
 // in the process at the same time and wants each tape to be the tape of the
 // process runner.
-func TestTurnRunnerEmbeddedConcurrent(t *testing.T) {
+func TestIntegrationTurnRunnerEmbeddedConcurrent(t *testing.T) {
 	cx := turnRunnerCxFind(t)
 	cases := make([]turnRunnerCase, len(turnRunnerCases))
 	for i, c := range turnRunnerCases {
@@ -305,9 +305,9 @@ func TestTurnRunnerEmbeddedConcurrent(t *testing.T) {
 	}
 }
 
-// TestTurnRunnerEmbeddedStop stops a turn while it runs in the process and
+// TestIntegrationTurnRunnerEmbeddedStop stops a turn while it runs in the process and
 // wants a stopped run with the cancelled result and no panic.
-func TestTurnRunnerEmbeddedStop(t *testing.T) {
+func TestIntegrationTurnRunnerEmbeddedStop(t *testing.T) {
 	cx := turnRunnerCxFind(t)
 	s, h := serverTest(t, cx, func(o *serverOptions) { o.turnRunnerKind = turnRunnerKindEmbedded })
 	s.clientBinary = filepath.Join(t.TempDir(), "no-such-client")

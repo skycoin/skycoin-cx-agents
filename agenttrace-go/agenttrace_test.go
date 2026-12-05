@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-func TestDeltaUnified(t *testing.T) {
+func TestFunctionalDeltaUnified(t *testing.T) {
 	cases := []struct{ name, before, after, want string }{
 		{"equal", "a\n", "a\n", ""},
 		{"new file", "", "a\nb\n", "@@ -0,0 +1,2 @@\n+a\n+b\n"},
@@ -25,7 +25,7 @@ func TestDeltaUnified(t *testing.T) {
 	}
 }
 
-func TestExchangeEventsPairToolUseWithResult(t *testing.T) {
+func TestFunctionalExchangeEventsPairToolUseWithResult(t *testing.T) {
 	tracer := ExchangeTracerMake(SourceModel)
 	first := tracer.ExchangeEvents(Exchange{
 		URL:       "http://127.0.0.1:18080/v1/messages",
@@ -55,7 +55,7 @@ func TestExchangeEventsPairToolUseWithResult(t *testing.T) {
 	}
 }
 
-func TestTextEventsReadFoldsFileCommands(t *testing.T) {
+func TestFunctionalTextEventsReadFoldsFileCommands(t *testing.T) {
 	file, err := os.Open(filepath.Join("testdata", "cx-trace.txt"))
 	if err != nil {
 		t.Fatal(err)
@@ -86,7 +86,7 @@ func TestTextEventsReadFoldsFileCommands(t *testing.T) {
 
 // The events of a tape have one llm event per net-request and one tool
 // event per tool_use block of the replies.
-func TestTapeEventsReadMatchesTheTape(t *testing.T) {
+func TestFunctionalTapeEventsReadMatchesTheTape(t *testing.T) {
 	path := filepath.Join("..", "codingbench-cx.test", "scripted-stub.femtoclaw.fix-bug-greeting-typo.tape.txt")
 	tape, err := os.ReadFile(path)
 	if err != nil {
@@ -128,14 +128,14 @@ func TestTapeEventsReadMatchesTheTape(t *testing.T) {
 	}
 }
 
-func TestEventsMergeOrdersByTime(t *testing.T) {
+func TestFunctionalEventsMergeOrdersByTime(t *testing.T) {
 	merged := EventsMerge([]Event{{Kind: KindLLM, StartNano: 10}, {Kind: KindLLM, StartNano: 30}}, []Event{{Kind: KindFile, StartNano: 20}})
 	if merged[0].StartNano != 10 || merged[1].Kind != KindFile || merged[2].Sequence != 3 {
 		t.Errorf("merged %+v", merged)
 	}
 }
 
-func TestStreamWriterNumbersLines(t *testing.T) {
+func TestFunctionalStreamWriterNumbersLines(t *testing.T) {
 	var buffer bytes.Buffer
 	writer := StreamWriterMake(&buffer)
 	writer.StreamEventsWrite(Event{Kind: KindRun}, Event{Kind: KindLLM})
@@ -149,7 +149,7 @@ func TestStreamWriterNumbersLines(t *testing.T) {
 // event per net-request and one tool event per tool_use of a reply. A reply
 // that is not RFC 8259 JSON, which some tests send on purpose, gives its
 // llm event but no tool events.
-func TestTapeEventsReadCountsEveryTape(t *testing.T) {
+func TestFunctionalTapeEventsReadCountsEveryTape(t *testing.T) {
 	paths, err := filepath.Glob(filepath.Join("..", "*", "*.tape.txt"))
 	if err != nil || len(paths) < 100 {
 		t.Fatalf("%d tapes, %v", len(paths), err)
@@ -178,7 +178,7 @@ func TestTapeEventsReadCountsEveryTape(t *testing.T) {
 	}
 }
 
-func TestTextEventsReadKeepsWriteContent(t *testing.T) {
+func TestFunctionalTextEventsReadKeepsWriteContent(t *testing.T) {
 	file, err := os.Open(filepath.Join("testdata", "cx-trace.txt"))
 	if err != nil {
 		t.Fatal(err)
@@ -201,7 +201,7 @@ func TestTextEventsReadKeepsWriteContent(t *testing.T) {
 	}
 }
 
-func TestStreamWriterGoesOnFromASequence(t *testing.T) {
+func TestFunctionalStreamWriterGoesOnFromASequence(t *testing.T) {
 	var out bytes.Buffer
 	writer := StreamWriterMake(&out)
 	writer.StreamSequenceSet(7)

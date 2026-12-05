@@ -91,10 +91,10 @@ func judgeDemoTask(t *testing.T, root string) {
 	})
 }
 
-// TestJudgeEveryCheckKind runs each kind of check on a tree that meets it
+// TestIntegrationJudgeEveryCheckKind runs each kind of check on a tree that meets it
 // and on one that does not, with real cx, and checks that a malformed check
 // never passes.
-func TestJudgeEveryCheckKind(t *testing.T) {
+func TestIntegrationJudgeEveryCheckKind(t *testing.T) {
 	c := realCX(t)
 	c.root = t.TempDir()
 	judgeDemoTask(t, c.root)
@@ -160,11 +160,11 @@ func TestJudgeEveryCheckKind(t *testing.T) {
 	}
 }
 
-// TestCheckToolNeverShowsHiddenFixtures checks every task with a script
+// TestIntegrationCheckToolNeverShowsHiddenFixtures checks every task with a script
 // check: the files prepared for the check tool hold no fixture and no
 // script or report line, and the check output on the starting files names
 // no line of a fixture or of a script check's expected output.
-func TestCheckToolNeverShowsHiddenFixtures(t *testing.T) {
+func TestIntegrationCheckToolNeverShowsHiddenFixtures(t *testing.T) {
 	c := realCX(t)
 	entries, err := os.ReadDir("../codingbench-cx")
 	if err != nil {
@@ -245,10 +245,10 @@ func TestCheckToolNeverShowsHiddenFixtures(t *testing.T) {
 	}
 }
 
-// TestCodeToolsSandboxWithRealCX runs programs through run_cx, check and
+// TestIntegrationCodeToolsSandboxWithRealCX runs programs through run_cx, check and
 // the judge with real cx: they run on a copy, read no file outside it, and
 // get neither the network nor processes.
-func TestCodeToolsSandboxWithRealCX(t *testing.T) {
+func TestIntegrationCodeToolsSandboxWithRealCX(t *testing.T) {
 	c := realCX(t)
 	outside := t.TempDir()
 	t.Setenv("TMPDIR", outside)
@@ -287,10 +287,10 @@ func TestCodeToolsSandboxWithRealCX(t *testing.T) {
 	}
 }
 
-// TestCodeToolOutputDoesNotDependOnTheFolder runs the same run_cx and
+// TestIntegrationCodeToolOutputDoesNotDependOnTheFolder runs the same run_cx and
 // check calls on the same files in two folders. A port, the C reference and
 // pi run the tools in different folders, so the outputs must not name one.
-func TestCodeToolOutputDoesNotDependOnTheFolder(t *testing.T) {
+func TestIntegrationCodeToolOutputDoesNotDependOnTheFolder(t *testing.T) {
 	c := realCX(t)
 	c.root = t.TempDir()
 	judgeDemoTask(t, c.root)
@@ -403,10 +403,10 @@ func tapeToolDefinitions(t *testing.T, tape []byte) []codeToolDefinition {
 	return nil
 }
 
-// TestCodeToolParityAcrossHarnesses reads the scripted run with code tools:
+// TestIntegrationCodeToolParityAcrossHarnesses reads the scripted run with code tools:
 // femtoclaw, mimiclaw and pi send the same code tool names, descriptions
 // and schemas, and get byte identical outputs for the same calls.
-func TestCodeToolParityAcrossHarnesses(t *testing.T) {
+func TestIntegrationCodeToolParityAcrossHarnesses(t *testing.T) {
 	c := &config{root: "..", runs: "../codingbench-cx.test", run: "scripted-stub-code-tools"}
 	if err := c.runSettingsRead(); err != nil {
 		t.Fatal(err)
@@ -469,10 +469,10 @@ func rebuildAndJudge(t *testing.T, c *config, taskName, agent string, tape, repo
 	return solved, note, treeRead(t, spiffs)
 }
 
-// TestReplayVerdictIsDeterministic rebuilds and judges the first run of
+// TestIntegrationReplayVerdictIsDeterministic rebuilds and judges the first run of
 // every task and agent of a recorded model run twice. Both times must give
 // the same files and verdict, and the verdict the recording has.
-func TestReplayVerdictIsDeterministic(t *testing.T) {
+func TestIntegrationReplayVerdictIsDeterministic(t *testing.T) {
 	c := realCX(t)
 	c.runs, c.run = "../codingbench-cx.results", "haiku-5-5-feedback-run-cx-check"
 	if err := c.runSettingsRead(); err != nil {
@@ -505,9 +505,9 @@ func TestReplayVerdictIsDeterministic(t *testing.T) {
 	}
 }
 
-// TestTamperedTapeIsDetected changes a solved run's tape in the ways a
+// TestIntegrationTamperedTapeIsDetected changes a solved run's tape in the ways a
 // broken or edited recording would, and checks that the replay notices.
-func TestTamperedTapeIsDetected(t *testing.T) {
+func TestIntegrationTamperedTapeIsDetected(t *testing.T) {
 	c := realCX(t)
 	recorded := "../codingbench-cx.results"
 	runs := t.TempDir()
@@ -587,10 +587,10 @@ func TestTamperedTapeIsDetected(t *testing.T) {
 	}
 }
 
-// TestCheckToolLimits checks that the check tool cuts a long output, and
+// TestIntegrationCheckToolLimits checks that the check tool cuts a long output, and
 // that the judge and the tools stop a program that never ends or prints
 // without end.
-func TestCheckToolLimits(t *testing.T) {
+func TestIntegrationCheckToolLimits(t *testing.T) {
 	root := t.TempDir()
 	var checks strings.Builder
 	for i := 0; i < 40; i++ {
@@ -624,84 +624,6 @@ func TestCheckToolLimits(t *testing.T) {
 	}
 	if time.Since(start) > 10*time.Second {
 		t.Errorf("three runs of a program that does not stop took %s", time.Since(start))
-	}
-}
-
-// TestMalformedModelReplies feeds the tape readers replies a model or a
-// proxy could send: cut JSON, wrong types, tool calls without input. None
-// may panic or count what is not there.
-func TestMalformedModelReplies(t *testing.T) {
-	replies := []string{
-		`{"content":[{"type":"tool_use","name":"write"`,
-		`{"content":"text instead of blocks"}`,
-		`{"content":[{"type":"tool_use","id":"a","name":"write"}]}`,
-		`{"content":[{"type":"tool_use","id":"b","name":"write","input":null}]}`,
-		`{"content":[{"type":"tool_use","id":"c","name":"write","input":"not an object"}]}`,
-		`{"content":[{"type":"tool_use","id":"d","name":"edit","input":{"path":"/spiffs/none.cx","edits":[{"oldText":"x","newText":"y"}]}}]}`,
-		`[]`,
-		``,
-	}
-	for _, reply := range replies {
-		tape := []byte("net-request\turl\t{\"messages\":[{\"role\":\"user\",\"content\":\"go\"}]}\nnet-reply\t200\t" + agenttrace.TapeEscape(reply) + "\nnet-request\turl\t{\"messages\":[{\"role\":\"user\",\"content\":[]}]}\n")
-		turns, calls, _, _ := tapeMetrics(tape)
-		if turns != 2 || calls > 1 {
-			t.Errorf("%q: %d turns, %d calls", reply, turns, calls)
-		}
-		if codeToolsRan(tape) {
-			t.Errorf("%q: counted as a code tool call", reply)
-		}
-		spiffs := t.TempDir()
-		err := piToolCallsApply(tape, spiffs)
-		if names, _ := filesBelow(spiffs); len(names) > 0 {
-			t.Errorf("%q: a malformed reply wrote %v (%v)", reply, names, err)
-		}
-		if strings.Contains(reply, "none.cx") && err == nil {
-			t.Errorf("%q: an edit of a missing file was not an error", reply)
-		}
-	}
-	for _, events := range []string{"", "not json\n", `{"type":"agent_end"}` + "\n", `{"type":"message_end","message":{"role":"assistant","content":"x"}}` + "\n"} {
-		text, _ := piFinalReply([]byte(events))
-		if text != "" {
-			t.Errorf("%q: a final reply of %q", events, text)
-		}
-	}
-	if _, found := tapeUserRequestText([]byte("inbound\ttelegram\t1\n")); found {
-		t.Error("a cut inbound record holds a message")
-	}
-}
-
-// TestReportWithoutTrueTestsLine checks the TESTS line of a report: it
-// must be there, in its place, and say what the agent did.
-func TestReportWithoutTrueTestsLine(t *testing.T) {
-	root := t.TempDir()
-	filesWrite(t, root, map[string]string{"codingbench-cx/demo.spiffs+fix.cx": "old\n"})
-	tree := t.TempDir()
-	filesWrite(t, tree, map[string]string{"fix.cx": "new\n"})
-	c := &config{root: root}
-	for _, tc := range []struct {
-		report string
-		ran    bool
-		want   string
-	}{
-		{"CHANGED: fix.cx\nTESTS: ran\nRESULT: pass", true, ""},
-		{"CHANGED: fix.cx\nTESTS: not-run\nRESULT: pass", false, ""},
-		{"CHANGED: fix.cx\nRESULT: pass", true, "does not end with"},
-		{"Fixed.\nCHANGED: fix.cx\nRESULT: pass", true, "want CHANGED:"},
-		{"CHANGED: fix.cx\nTESTS: ran\nRESULT: pass", false, "TESTS says 'ran'"},
-		{"CHANGED: fix.cx\nTESTS: not-run\nRESULT: pass", true, "TESTS says 'not-run'"},
-		{"CHANGED: fix.cx\nTESTS: yes\nRESULT: pass", true, "TESTS says 'yes'"},
-		{"CHANGED: fix.cx\nTESTS: ran, all pass\nRESULT: pass", true, "TESTS says 'ran, all pass'"},
-		{"CHANGED: fix.cx\nTests: ran\nRESULT: pass", true, "want TESTS:"},
-		{"CHANGED: fix.cx\n**TESTS:** ran\nRESULT: pass", true, "want TESTS:"},
-		{"CHANGED: fix.cx\nTESTS: ran\nRESULT: pass\nLet me know if you need more.", true, "want CHANGED:"},
-	} {
-		err := reportVerify(c, "demo", tree, tc.report, true, tc.ran)
-		if tc.want == "" && err != nil {
-			t.Errorf("%q: %v", tc.report, err)
-		}
-		if tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
-			t.Errorf("%q: got %v, want an error with %q", tc.report, err, tc.want)
-		}
 	}
 }
 

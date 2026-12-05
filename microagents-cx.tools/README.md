@@ -83,7 +83,7 @@ inbound-end
 
 The three ports hold one JSON layer, in the `t0-text` module folder that
 each `AGENT-cx/` folder holds as an identical copy, beside the `t0-date`
-module. The go test `TestModulesAreShared` fails when the copies
+module. The go test `TestFunctionalModulesAreShared` fails when the copies
 differ. As in C, a port parses each JSON text once into a tree of nodes,
 the kind, member name, string, number and the first child and next sibling
 of a cJSON item, and reads its fields from the tree.
@@ -127,7 +127,7 @@ cJSON or C goes past RFC 8259:
 The last row is output: femtoclaw and mimiclaw copy a file that is not
 UTF-8 into the next request, and zclaw cuts a reply text to its 1023 byte
 buffer inside a character. The port writes the same bytes and reports it.
-`TestTapeJSONIsStrict` checks every model request, reply and session line
+`TestFunctionalTapeJSONIsStrict` checks every model request, reply and session line
 of every committed tape with a strict RFC 8259 checker written apart from
 cJSON. It lets a reply fail only where a `[[raw ...]]` directive sent it,
 and a request hold bytes that are not UTF-8 only where the port reported
@@ -567,7 +567,7 @@ control.
 | multi-file-global-not-declared | medium | global-not-declared | use globals of another file | no `global` lines |
 | multi-file-struct-in-another-file | hard | struct-in-another-file | structs with a slice of structs, from another file | counts items, not quantities |
 
-`TestTaskReferencesAndNegativeControls` judges every task three ways:
+`TestIntegrationTaskReferencesAndNegativeControls` judges every task three ways:
 the starting files and the negative control must fail and the reference
 solution must pass. It ran on the old loop and on cx.wasm
 (`CODINGBENCH_CX=microagents-cx.tools/cx-wasm.sh`). The replay of a run
@@ -896,7 +896,7 @@ which reads the definitions from `backendstore tool -describe` and runs
 the same command inside pi's sandbox. The backend, cx, the visible
 checks and the extension are bound read only below `/code-tools`. The
 names, descriptions, schemas and outputs are the same for all three
-agents, which `TestCodeToolDefinitionsInPorts` checks.
+agents, which `TestFunctionalCodeToolDefinitionsInPorts` checks.
 
 On the phone the app cannot start the backend, so `AGENT-cx.app`
 replaces `liveToolRun` (`agentHostCallLiveCodeToolRun` in femtoclaw and mimiclaw): run_cx compiles the files with the compiler

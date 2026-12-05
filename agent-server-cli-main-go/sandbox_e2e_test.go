@@ -10,10 +10,10 @@ import (
 	api "github.com/skycoin/skycoin-cx-agents/agent-server-api-go"
 )
 
-// TestSandboxRoundTrip is the T58a acceptance: sandbox create, file put,
+// TestIntegrationSandboxRoundTrip is the T58a acceptance: sandbox create, file put,
 // file ls, show and delete through the CLI, a request with no token gets
 // 401, and a public listen address without -listen-public is refused.
-func TestSandboxRoundTrip(t *testing.T) {
+func TestIntegrationSandboxRoundTrip(t *testing.T) {
 	e := e2eStart(t, cxFake(t))
 
 	var server api.Server
@@ -89,7 +89,7 @@ func TestSandboxRoundTrip(t *testing.T) {
 	}
 }
 
-func TestListenPublicRefused(t *testing.T) {
+func TestIntegrationListenPublicRefused(t *testing.T) {
 	serverBinary, _ := binariesBuild(t)
 	command := exec.Command(serverBinary, "-data", filepath.Join(t.TempDir(), "data"), "-listen", "0.0.0.0:0", "-agents", "..", "-cx", cxFake(t))
 	out, err := command.CombinedOutput()

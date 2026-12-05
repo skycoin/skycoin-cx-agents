@@ -41,10 +41,10 @@ func tarRewrite(t *testing.T, archive []byte, change func(name string, body []by
 	return out.Bytes()
 }
 
-// TestExportImport is the T58h acceptance: a run exported from one data
+// TestIntegrationExportImport is the T58h acceptance: a run exported from one data
 // folder and imported into an empty one replays and passes its check with
 // no backend configured; a changed or extra member is refused.
-func TestExportImport(t *testing.T) {
+func TestIntegrationExportImport(t *testing.T) {
 	cx := cxPath(t)
 	from := e2eStart(t, cx)
 	from.run("sandbox", "create", "src")

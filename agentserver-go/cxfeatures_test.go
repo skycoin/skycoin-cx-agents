@@ -10,10 +10,10 @@ import (
 	api "github.com/skycoin/skycoin-cx-agents/agent-server-api-go"
 )
 
-// TestCXFeatureSeams checks the T55 seams: a cx whose --help shows
+// TestIntegrationCXFeatureSeams checks the T55 seams: a cx whose --help shows
 // -record, -policy and -profile gets them per turn, one without gets the
 // --enable of today and no record.
-func TestCXFeatureSeams(t *testing.T) {
+func TestIntegrationCXFeatureSeams(t *testing.T) {
 	dir := t.TempDir()
 	withT55 := filepath.Join(dir, "cx-t55")
 	os.WriteFile(withT55, []byte("#!/bin/sh\necho 'Usage of cx:'\necho '  -policy string'\necho '  -profile string'\necho '  -record string'\necho '  -trace string'\necho cx t55\n"), 0o755)

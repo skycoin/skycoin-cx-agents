@@ -39,8 +39,8 @@ func (e *e2e) runPauseAfterStart(id string) api.Run {
 	return e.runWaitState(id, api.RunStatePaused)
 }
 
-// TestPauseResume is the T58e acceptance.
-func TestPauseResume(t *testing.T) {
+// TestIntegrationPauseResume is the T58e acceptance.
+func TestIntegrationPauseResume(t *testing.T) {
 	cx := cxPath(t)
 	e := e2eStart(t, cx, "-hold-seconds", "3")
 	for _, name := range []string{"plain", "paused", "held", "killed"} {

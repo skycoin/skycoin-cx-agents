@@ -60,11 +60,11 @@ func screenshotsDir(t *testing.T) string {
 	return t.TempDir()
 }
 
-// TestWebGUI is the T58i acceptance: a headless browser makes a sandbox
+// TestIntegrationWebGUI is the T58i acceptance: a headless browser makes a sandbox
 // and runs cx-agent on the stub from the chat page, pauses and resumes
 // it, opens a file diff of the run and reverts to before it. Screenshots
 // at phone and desktop width go to AGENT_SERVER_SCREENSHOTS.
-func TestWebGUI(t *testing.T) {
+func TestIntegrationWebGUI(t *testing.T) {
 	cx := cxPath(t)
 	browserPath(t)
 	e := e2eStart(t, cx, "-webgui", webguiBuild(t))
@@ -154,10 +154,10 @@ func TestWebGUI(t *testing.T) {
 	t.Logf("screenshots in %s", shots)
 }
 
-// TestWebGUIRunCxAgent sends one message from the chat page with the agent
+// TestIntegrationWebGUIRunCxAgent sends one message from the chat page with the agent
 // the GUI preselects, through the GUI's own run start, on the stub backend,
 // and wants a cx-agent run that wrote its file.
-func TestWebGUIRunCxAgent(t *testing.T) {
+func TestIntegrationWebGUIRunCxAgent(t *testing.T) {
 	cx := cxPath(t)
 	browserPath(t)
 	e := e2eStart(t, cx, "-webgui", webguiBuild(t))

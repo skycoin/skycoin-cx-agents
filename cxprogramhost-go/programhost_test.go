@@ -20,9 +20,9 @@ func (roundTripRefused) RoundTrip(*http.Request) (*http.Response, error) {
 	return nil, errors.New("the network is off in this test")
 }
 
-// TestRunReplaysCxAgentTape replays the replay-determinism tape of
+// TestFunctionalRunReplaysCxAgentTape replays the replay-determinism tape of
 // cx-agent with the network off and gets the expected output.
-func TestRunReplaysCxAgentTape(t *testing.T) {
+func TestFunctionalRunReplaysCxAgentTape(t *testing.T) {
 	agentFolder, err := filepath.Abs("../t0-cx-agent-cx")
 	if err != nil {
 		t.Fatal(err)
@@ -51,9 +51,9 @@ func TestRunReplaysCxAgentTape(t *testing.T) {
 	}
 }
 
-// TestOsprocAnswerPost answers a run client post with the status line and
+// TestIntegrationOsprocAnswerPost answers a run client post with the status line and
 // the reply, and refuses a command that is not the run client.
-func TestOsprocAnswerPost(t *testing.T) {
+func TestIntegrationOsprocAnswerPost(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		if r.URL.Path != "/v1/messages" || string(body) != `{"model":"m"}` {
@@ -83,27 +83,41 @@ func TestOsprocAnswerPost(t *testing.T) {
 	}
 }
 
-func TestHostClientCommandOf(t *testing.T) {
-	if command := hostClientCommandOf([]string{"."}); command != hostClientCommandDefault {
-		t.Fatalf("default %q", command)
+// TestFunctionalRunNamesClientAndSandbox runs a CX program that calls a run client
+// the arguments name, with the sandbox they name, and checks that it lists
+// the sandbox and that the default client is not the one it called.
+func TestFunctionalRunNamesClientAndSandbox(t *testing.T) {
+	program := t.TempDir()
+	source := "package main\n\nimport \"sys/osproc\"\nimport \"sys/string\"\n\nfunc main() {\n\tvar runError i32\n\tvar exitCode i32\n\tvar printed str\n\trunError, exitCode, printed = osproc.Run(\"'/a b/client' run listdir -root files\", 0, 5000, \".\")\n\tstring.PrintLine(printed)\n\tstring.PrintLine(i32.str(runError))\n\tstring.PrintLine(i32.str(exitCode))\n\trunError, exitCode, printed = osproc.Run(\"backendstore listdir -root files\", 0, 5000, \".\")\n\tstring.PrintLine(i32.str(runError))\n}\n"
+	if err := os.WriteFile(filepath.Join(program, "main.cx"), []byte(source), 0o644); err != nil {
+		t.Fatal(err)
 	}
-	if command := hostClientCommandOf([]string{".", "++host-client-command='/a b/client' run"}); command != "'/a b/client' run" {
-		t.Fatalf("named %q", command)
+	sandbox := t.TempDir()
+	for _, name := range []string{"files/b.txt", "files/a.txt"} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(sandbox, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(sandbox, name), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var stdout, stderr bytes.Buffer
+	client := &http.Client{Transport: roundTripRefused{}}
+	code := Run([]string{"--enable=file,osproc", "--sandbox=/not-this", "--sandbox=" + sandbox, program, "++host-client-command='/a b/client' run"}, RunOptions{RunOptionsStdoutWriter: &stdout, RunOptionsStderrWriter: &stderr, RunOptionsHTTPClient: client})
+	if code != 0 {
+		t.Fatalf("exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout.String(), stderr.String())
+	}
+	if want := "a.txt\nb.txt\n\n0\n0\n"; !strings.HasPrefix(stdout.String(), want) {
+		t.Fatalf("output %q, want it to start with %q", stdout.String(), want)
+	}
+	if lines := strings.Split(strings.TrimSpace(stdout.String()), "\n"); lines[len(lines)-1] == "0" {
+		t.Fatalf("the default client started although the arguments name another: %q", stdout.String())
 	}
 }
 
-func TestSandboxOf(t *testing.T) {
-	if folder := sandboxOf([]string{"--enable=file", "."}); folder != "" {
-		t.Fatalf("default %q", folder)
-	}
-	if folder := sandboxOf([]string{"-sandbox=/a", "--sandbox=/b", ".", "++sandbox=/c"}); folder != "/b" {
-		t.Fatalf("named %q", folder)
-	}
-}
-
-// TestRunReplaysBuiltInAgent replays the same tape with the folder argument
+// TestFunctionalRunReplaysBuiltInAgent replays the same tape with the folder argument
 // cx-agent and removes the sources it wrote once the run ends.
-func TestRunReplaysBuiltInAgent(t *testing.T) {
+func TestFunctionalRunReplaysBuiltInAgent(t *testing.T) {
 	tape, err := os.ReadFile("../t0-cx-agent-cx.test/replay-determinism.tape.txt")
 	if err != nil {
 		t.Fatal(err)

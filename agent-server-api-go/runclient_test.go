@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestRunClientCommandWords(t *testing.T) {
+func TestFunctionalRunClientCommandWords(t *testing.T) {
 	words, closed := RunClientCommandWords("'/a b/agent-server' client -run r1 \"x\"y\tpost\n")
 	want := []string{"/a b/agent-server", "client", "-run", "r1", "xy", "post"}
 	if !closed || strings.Join(words, "|") != strings.Join(want, "|") {
@@ -18,7 +18,7 @@ func TestRunClientCommandWords(t *testing.T) {
 	}
 }
 
-func TestRunClientListDirText(t *testing.T) {
+func TestFunctionalRunClientListDirText(t *testing.T) {
 	root := t.TempDir()
 	for _, name := range []string{"b.txt", "notes/a.txt", "a.cx"} {
 		path := filepath.Join(root, name)

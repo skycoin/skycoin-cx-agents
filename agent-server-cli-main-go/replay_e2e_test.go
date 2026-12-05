@@ -27,11 +27,11 @@ func (e *e2e) checkWait(id string) api.Check {
 	}
 }
 
-// TestReplayAndCheck is the T58g acceptance: a run of two turns that
+// TestIntegrationReplayAndCheck is the T58g acceptance: a run of two turns that
 // writes, edits and runs code replays the same on old and vm, a check on
 // old, vm and cx.wasm (when built) twice passes, and one changed byte in a
 // tape is reported with the turn and the agent's own message.
-func TestReplayAndCheck(t *testing.T) {
+func TestIntegrationReplayAndCheck(t *testing.T) {
 	cx := cxPath(t)
 	e := e2eStart(t, cx)
 	var server api.Server

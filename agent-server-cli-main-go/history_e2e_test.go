@@ -42,8 +42,8 @@ func filesCount(t *testing.T, dir string) int {
 	return count
 }
 
-// TestFileHistory is the T58f acceptance.
-func TestFileHistory(t *testing.T) {
+// TestIntegrationFileHistory is the T58f acceptance.
+func TestIntegrationFileHistory(t *testing.T) {
 	cx := cxPath(t)
 	e := e2eStart(t, cx)
 	e.run("sandbox", "create", "hist")

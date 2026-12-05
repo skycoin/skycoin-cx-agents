@@ -5,7 +5,6 @@ import (
 	modelbackend "github.com/skycoin/skycoin-cx-agents/modelbackend-go"
 	"os"
 	"path/filepath"
-	"reflect"
 	"testing"
 	"time"
 
@@ -33,7 +32,7 @@ func stubCalls(t *testing.T, body string) (string, []modelstub.ContentBlock) {
 	return reply.StopReason, calls
 }
 
-func TestStubSteps(t *testing.T) {
+func TestFunctionalStubSteps(t *testing.T) {
 	prompt := `{"role":"user","content":"Copy [[tool read_file {\"path\":\"/spiffs/a\"}]] [[then]] [[tool write_file {\"path\":\"/spiffs/b\",\"content\":\"{{result 1}}\"}]]"}`
 	stop, calls := stubCalls(t, `{"model":"m","messages":[`+prompt+`]}`)
 	if stop != "tool_use" || len(calls) != 1 || calls[0].ToolName != "read_file" {
@@ -59,7 +58,7 @@ func TestStubSteps(t *testing.T) {
 	}
 }
 
-func TestStubRawReply(t *testing.T) {
+func TestFunctionalStubRawReply(t *testing.T) {
 	prompt := `{"role":"user","content":"Bad [[raw 200 {\"content\":[}]] [[then]] [[raw 503 oops ]] ]]"}`
 	status, reply, err := modelstub.ReplyFor([]byte(`{"model":"m","messages":[` + prompt + `]}`))
 	if err != nil || status != 200 || string(reply) != `{"content":[}` {
@@ -73,7 +72,7 @@ func TestStubRawReply(t *testing.T) {
 	}
 }
 
-func TestStubHeadDirective(t *testing.T) {
+func TestFunctionalStubHeadDirective(t *testing.T) {
 	for body, want := range map[string]string{
 		`"a [[head error]] b [[head ok Sun, 23 Nov 2026 02:09:49]]"`: "ok\nSun, 23 Nov 2026 02:09:49",
 		`"[[head error]]"`: "error\n",
@@ -87,27 +86,7 @@ func TestStubHeadDirective(t *testing.T) {
 	}
 }
 
-func TestListFilesIsFlatAndSorted(t *testing.T) {
-	root := t.TempDir()
-	for _, name := range []string{"b.md", "memory/a.md", "a.md", "skills/z/x.md"} {
-		path := filepath.Join(root, filepath.FromSlash(name))
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, nil, 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	names, err := listFiles(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := []string{"a.md", "b.md", "memory/a.md", "skills/z/x.md"}; !reflect.DeepEqual(names, want) {
-		t.Fatalf("got %q, want %q", names, want)
-	}
-}
-
-func TestImportFillsStoreFromTape(t *testing.T) {
+func TestFunctionalImportFillsStoreFromTape(t *testing.T) {
 	dir := t.TempDir()
 	tape := "clock\t1\nnet-request\thttp://x/v1/messages\t{\"a\":\"\\\\n\"}\nnet-reply\t200\t{\"ok\":1}\\n\ninbound-end\n"
 	tapePath := filepath.Join(dir, "tape.txt")

@@ -5,9 +5,9 @@ import (
 	"testing"
 )
 
-// TestAgentsLoadToolNamesWithDigits checks that the tool scan lists tool
+// TestIntegrationAgentsLoadToolNamesWithDigits checks that the tool scan lists tool
 // names that hold digits, such as the I2C tools of zclaw.
-func TestAgentsLoadToolNamesWithDigits(t *testing.T) {
+func TestIntegrationAgentsLoadToolNamesWithDigits(t *testing.T) {
 	s, _ := serverTest(t, cxFake(t))
 	tools := s.agents["zclaw"].Tools
 	for _, tool := range []string{"i2c_scan", "i2c_write", "i2c_read", "i2c_write_read"} {

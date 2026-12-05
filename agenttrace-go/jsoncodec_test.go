@@ -7,7 +7,7 @@ import (
 )
 
 // The generated JSON methods read and write what encoding/json does.
-func TestJSONCodecMatchesEncodingJSON(t *testing.T) {
+func TestFunctionalJSONCodecMatchesEncodingJSON(t *testing.T) {
 	jsoncodecequal.Check(t,
 		new(Event),
 		new(Image),
