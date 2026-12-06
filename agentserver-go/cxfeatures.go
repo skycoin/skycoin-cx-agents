@@ -57,7 +57,7 @@ func (s *server) cxProfileArguments(runRecord api.Run, liveDir string, n int) []
 	}
 	var args []string
 	if s.cxFeatures[cxFeatureProfile] {
-		args = append(args, "--profile="+settings.get("profile"))
+		args = append(args, "--profile="+settings.getText("profile"))
 	}
 	policy := filepath.Join(s.sandboxDir(runRecord.Sandbox), "policy.cxpolicy")
 	if _, err := os.Stat(policy); err == nil && s.cxFeatures[cxFeaturePolicy] {

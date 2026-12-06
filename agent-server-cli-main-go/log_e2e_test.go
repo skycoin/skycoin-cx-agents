@@ -58,11 +58,11 @@ func TestIntegrationLogAndOperations(t *testing.T) {
 	followed := e.run("-json", "run", "start", "-sandbox", "log", "-agent", "femtoclaw", "-backend", "pricey", "-code-tools", "run_cx", "-message", message, "-follow")
 	var runs []api.RunSummary
 	e.json(&runs, "run", "list")
-	r := e.runWait(runs[0].ID)
+	r := e.runWait(runs[0].Identifier)
 	if r.State != api.RunStateIdle {
 		t.Fatalf("run %s", r.State)
 	}
-	all := e.run("-json", "log", r.ID)
+	all := e.run("-json", "log", r.Identifier)
 	if followed != all {
 		t.Fatalf("the follow stream got %d bytes, the log has %d", len(followed), len(all))
 	}
@@ -73,7 +73,7 @@ func TestIntegrationLogAndOperations(t *testing.T) {
 	}
 
 	var rows []api.Operation
-	e.json(&rows, "ops", r.ID)
+	e.json(&rows, "ops", r.Identifier)
 	var order []string
 	for _, op := range rows {
 		switch {
@@ -96,13 +96,13 @@ func TestIntegrationLogAndOperations(t *testing.T) {
 		}
 	}
 	var full agenttrace.Event
-	e.json(&full, "ops", r.ID, strconv.Itoa(edit.Sequence))
+	e.json(&full, "ops", r.Identifier, strconv.Itoa(edit.Sequence))
 	if !strings.Contains(full.Delta, "-\tfor i := 0; i < 20000000; i++ {") || !strings.Contains(full.Delta, "+\tfor i := 0; i < 2000; i++ {") {
 		t.Fatalf("edit delta %q", full.Delta)
 	}
 
 	price := modelbackend.Price{Input: 3, Output: 15}
-	wantCost := tapeCost(t, e.tape(r.ID, 1), price)
+	wantCost := tapeCost(t, e.tape(r.Identifier, 1), price)
 	eventCost := 0.0
 	for _, event := range events {
 		eventCost += event.CostUSD
@@ -111,12 +111,12 @@ func TestIntegrationLogAndOperations(t *testing.T) {
 		t.Fatalf("cost: run %v, turn %v, events %v, tape %v", r.Totals.CostUSD, r.Turns[0].Totals.CostUSD, eventCost, wantCost)
 	}
 
-	text := e.run("log", r.ID, "-kind", "file", "-turn", "1")
+	text := e.run("log", r.Identifier, "-kind", "file", "-turn", "1")
 	if !strings.Contains(text, "write spiffs/loop.cx") || strings.Contains(text, " llm ") {
 		t.Fatalf("log -kind file:\n%s", text)
 	}
 	var one []json.RawMessage
-	for _, line := range strings.Split(strings.TrimSpace(e.run("-json", "log", r.ID, "-after", "3")), "\n") {
+	for _, line := range strings.Split(strings.TrimSpace(e.run("-json", "log", r.Identifier, "-after", "3")), "\n") {
 		one = append(one, json.RawMessage(line))
 	}
 	if len(one) != len(events)-3 {

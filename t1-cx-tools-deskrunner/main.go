@@ -24,8 +24,8 @@ import (
 	"github.com/skycoin/skycoin-cx-agents/cxprogramhost-go"
 )
 
-// proxyDialTimeout bounds a dial to the proxy.
-const proxyDialTimeout = 20 * time.Second
+// proxyDialTimeoutSeconds bounds a dial to the proxy.
+const proxyDialTimeoutSeconds = 20
 
 func main() {
 	if len(os.Args) < 2 {
@@ -62,7 +62,7 @@ func httpClientMake(getenv func(string) string) *http.Client {
 	}
 	if proxyOf(getenv, "http") != "" || proxyOf(getenv, "https") != "" {
 		transport.DialContext = func(_ context.Context, network, address string) (net.Conn, error) {
-			return vnet.DialTimeout(network, address, proxyDialTimeout)
+			return vnet.DialTimeout(network, address, proxyDialTimeoutSeconds*time.Second)
 		}
 	}
 	return &http.Client{Transport: transport}

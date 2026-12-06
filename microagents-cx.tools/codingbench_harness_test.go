@@ -606,9 +606,9 @@ func TestIntegrationCheckToolLimits(t *testing.T) {
 		t.Errorf("the check output is %d bytes", len(got))
 	}
 
-	saved := cxProgramTimeout
-	defer func() { cxProgramTimeout = saved }()
-	cxProgramTimeout = 300 * time.Millisecond
+	saved := cxProgramTimeoutMilliseconds
+	defer func() { cxProgramTimeoutMilliseconds = saved }()
+	cxProgramTimeoutMilliseconds = 300
 	c = fakeCX(t, "exec sleep 30")
 	c.root = root
 	filesWrite(t, root, map[string]string{"codingbench-cx/demo.check.txt": "output\tmain.cx\thi\n"})

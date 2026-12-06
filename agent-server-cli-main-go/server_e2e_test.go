@@ -82,12 +82,12 @@ func TestIntegrationRunIDOrder(t *testing.T) {
 	e.json(&created, "sandbox", "create", "ids", "-history", "snapshots")
 	var ids []string
 	for count := 0; count < 6; count++ {
-		ids = append(ids, e.runStartWait("-sandbox", "ids", "-agent", "femtoclaw", "-message", "one two\nthree").ID)
+		ids = append(ids, e.runStartWait("-sandbox", "ids", "-agent", "femtoclaw", "-message", "one two\nthree").Identifier)
 	}
 	var before api.Run
 	e.json(&before, "run", "show", ids[0])
 	e.restart()
-	ids = append(ids, e.runStartWait("-sandbox", "ids", "-agent", "femtoclaw", "-message", "four").ID)
+	ids = append(ids, e.runStartWait("-sandbox", "ids", "-agent", "femtoclaw", "-message", "four").Identifier)
 	var sandbox api.Sandbox
 	e.json(&sandbox, "sandbox", "show", "ids")
 	if sandbox.SandboxName != "ids" || sandbox.History != api.HistorySnapshots || !sandbox.Created.Equal(created.Created) {
@@ -118,7 +118,7 @@ func TestIntegrationRunIDOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	fresh.run("sandbox", "create", "ids")
-	next := fresh.runStartWait("-sandbox", "ids", "-agent", "femtoclaw", "-message", "hi").ID
+	next := fresh.runStartWait("-sandbox", "ids", "-agent", "femtoclaw", "-message", "hi").Identifier
 	if want := "r-" + secondLast.Add(time.Second).Format("20060102T150405") + "-0000"; next != want {
 		t.Fatalf("the run id after %s is %s, want %s", last, next, want)
 	}

@@ -42,7 +42,7 @@ func (c *cli) logStream(run string, filter api.EventsFilter, follow bool) error 
 		return err
 	}
 	defer body.Close()
-	if c.json {
+	if c.jsonChosen {
 		_, err := io.Copy(c.out, body)
 		return err
 	}
@@ -121,7 +121,7 @@ func operationsShow(c *cli, args []string) error {
 		if err != nil {
 			return err
 		}
-		if c.json {
+		if c.jsonChosen {
 			_, err = fmt.Fprintln(c.out, string(event))
 			return err
 		}

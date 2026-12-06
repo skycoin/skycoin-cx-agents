@@ -109,8 +109,8 @@ func sandboxPage(p *page, sandboxName string) {
 			elementCreate("div", nil, elementCreate("b", nil, shown.History), fmt.Sprintf("history, %s of %s", bytesText(shown.HistoryBytesUsed), bytesText(shown.HistoryBytes))),
 			elementCreate("div", nil, elementCreate("b", attrs{"class": "mono"}, shown.TreeHash[:12]), "tree hash"))
 		clear(runs)
-		for _, id := range shown.Runs {
-			target := id
+		for _, runIdentifier := range shown.Runs {
+			target := runIdentifier
 			link := elementCreate("a", attrs{"href": "#/runs/" + target, "class": "mono small"}, target)
 			childrenAdd(runs, link)
 		}

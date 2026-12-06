@@ -38,7 +38,7 @@ func (e *e2e) runStartWait(args ...string) api.Run {
 	e.t.Helper()
 	var started api.Run
 	e.json(&started, append([]string{"run", "start"}, args...)...)
-	return e.runWait(started.ID)
+	return e.runWait(started.Identifier)
 }
 
 // sendWait sends a message and waits for the turn.
@@ -124,7 +124,7 @@ func TestIntegrationRunTurnsAndKeys(t *testing.T) {
 	var started api.Run
 	e.json(&started, "run", "start", "-sandbox", "chat", "-agent", "femtoclaw", "-message", turn1, "-code-tools", "run_cx")
 	environments := childEnvironmentsWatch(t, e)
-	r := e.runWait(started.ID)
+	r := e.runWait(started.Identifier)
 	seen := <-environments
 	if r.State != api.RunStateIdle || len(r.Turns) != 1 || r.Turns[0].ExitCode != 0 {
 		t.Fatalf("turn 1: %+v", r)
@@ -140,11 +140,11 @@ func TestIntegrationRunTurnsAndKeys(t *testing.T) {
 	}
 
 	turn2 := toolDirective("read_file", map[string]any{"path": "/spiffs/notes.txt"})
-	r = e.sendWait(r.ID, turn2)
+	r = e.sendWait(r.Identifier, turn2)
 	if r.State != api.RunStateIdle || len(r.Turns) != 2 || !strings.Contains(r.Turns[1].Answer, "remember the blue door") {
 		t.Fatalf("turn 2: %+v", r.Turns)
 	}
-	tape2, err := os.ReadFile(filepath.Join(e.data, "runs", r.ID, "turn-2.tape"))
+	tape2, err := os.ReadFile(filepath.Join(e.data, "runs", r.Identifier, "turn-2.tape"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +153,7 @@ func TestIntegrationRunTurnsAndKeys(t *testing.T) {
 	}
 
 	for _, turn := range r.Turns {
-		tape := filepath.Join(e.data, "runs", r.ID, fmt.Sprintf("turn-%d.tape", turn.TurnIndex))
+		tape := filepath.Join(e.data, "runs", r.Identifier, fmt.Sprintf("turn-%d.tape", turn.TurnIndex))
 		exit, output := tapeReplay(t, cx, "femtoclaw", tape, turn.UserRequestText, r.CodeTools)
 		if exit != turn.ExitCode || strings.TrimSuffix(output, "\n") != turn.Answer {
 			t.Fatalf("turn %d replay: exit %d, output %q, want exit %d, %q", turn.TurnIndex, exit, output, turn.ExitCode, turn.Answer)
@@ -166,7 +166,7 @@ func TestIntegrationRunTurnsAndKeys(t *testing.T) {
 		t.Fatalf("run list %+v", runs)
 	}
 	var stopped api.Run
-	e.json(&stopped, "run", "stop", r.ID)
+	e.json(&stopped, "run", "stop", r.Identifier)
 	if stopped.State != api.RunStateStopped {
 		t.Fatalf("stop of an idle run: %s", stopped.State)
 	}

@@ -285,10 +285,10 @@ func replayPi(c *config, r taskRunResult, work string, tape, summary []byte) (ta
 // the next request is an error.
 func piToolCallsApply(tape []byte, spiffs string) error {
 	type call struct {
-		ID       string          `json:"id"`
-		Type     string          `json:"type"`
-		ToolName string          `json:"name"`
-		Input    json.RawMessage `json:"input"`
+		Identifier string          `json:"id"`
+		Type       string          `json:"type"`
+		ToolName   string          `json:"name"`
+		Input      json.RawMessage `json:"input"`
 	}
 	var requests [][]byte
 	var replies [][]call
@@ -315,11 +315,11 @@ func piToolCallsApply(tape []byte, spiffs string) error {
 		}
 		failed := piToolResultErrors(requests[i+1])
 		for _, call := range calls {
-			if call.Type != "tool_use" || failed[call.ID] || (call.ToolName != "write" && call.ToolName != "edit") {
+			if call.Type != "tool_use" || failed[call.Identifier] || (call.ToolName != "write" && call.ToolName != "edit") {
 				continue
 			}
 			if err := piToolCallApply(spiffs, call.ToolName, call.Input); err != nil {
-				return fmt.Errorf("%s %s: %v", call.ToolName, call.ID, err)
+				return fmt.Errorf("%s %s: %v", call.ToolName, call.Identifier, err)
 			}
 		}
 	}
@@ -412,12 +412,12 @@ func piToolCallApply(spiffs, toolName string, input json.RawMessage) error {
 // process, since it runs on the host.
 const cxProgramEnable = "--enable=file"
 
-// cxProgramTimeout ends a program an agent wrote that does not stop.
-var cxProgramTimeout = 20 * time.Second
+// cxProgramTimeoutMilliseconds ends a program an agent wrote that does not stop.
+var cxProgramTimeoutMilliseconds = 20000
 
 // cxProgramOutputLimit is the most a program may print on each of its
 // standard output and error. A program printing in a loop for the whole
-// cxProgramTimeout writes gigabytes, which the judge would hold in memory.
+// cxProgramTimeoutMilliseconds writes gigabytes, which the judge would hold in memory.
 var cxProgramOutputLimit = 1 << 20
 
 // outputCapture keeps what a program prints up to limit and stops the
@@ -442,10 +442,10 @@ func (o *outputCapture) Write(p []byte) (int, error) {
 }
 
 // cxProgramRun runs cx on files in dir with cxProgramEnable,
-// cxProgramTimeout and cxProgramOutputLimit. err is set when cx failed, ran
+// cxProgramTimeoutMilliseconds and cxProgramOutputLimit. err is set when cx failed, ran
 // out of time or printed too much.
 func cxProgramRun(c *config, dir string, files, args []string) (stdout, stderr string, exit int, err error) {
-	ctx, cancel := context.WithTimeout(context.Background(), cxProgramTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(cxProgramTimeoutMilliseconds)*time.Millisecond)
 	defer cancel()
 	command := append([]string{cxProgramEnable}, files...)
 	for _, arg := range args {
@@ -464,7 +464,7 @@ func cxProgramRun(c *config, dir string, files, args []string) (stdout, stderr s
 	case out.over || errOut.over:
 		err = fmt.Errorf("cx printed more than %d bytes and was stopped", cxProgramOutputLimit)
 	case ctx.Err() != nil:
-		err = fmt.Errorf("cx ran longer than %s and was stopped", cxProgramTimeout)
+		err = fmt.Errorf("cx ran longer than %s and was stopped", time.Duration(cxProgramTimeoutMilliseconds)*time.Millisecond)
 	}
 	if exitErr := (*exec.ExitError)(nil); errors.As(err, &exitErr) {
 		exit = exitErr.ExitCode()

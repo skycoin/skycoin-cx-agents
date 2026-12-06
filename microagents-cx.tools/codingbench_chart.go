@@ -26,8 +26,8 @@ const (
 
 // chartSection is one section of the page and the height it needs.
 type chartSection struct {
-	id, title, note, body string
-	height                int
+	anchorIdentifier, title, note, body string
+	height                              int
 	// png names the PNG of a figure, a body that holds its own title and note.
 	png string
 }
@@ -171,7 +171,7 @@ func chartPassRate(totals []metricsRow, passes int) chartSection {
 	}
 	note := fmt.Sprintf("Each bar is the M tasks of its group, one cell per task, on one scale for the whole chart: dark the N tasks solved, light the rest. A task counts as solved when %d of its runs solved it.", max(passes, 1))
 	svg, height := passChartSVG(title, note, groups)
-	return chartSection{id: "pass-rate", title: title, body: svg, height: height, png: "pass-rate"}
+	return chartSection{anchorIdentifier: "pass-rate", title: title, body: svg, height: height, png: "pass-rate"}
 }
 
 // chartHarness compares the harnesses of one agent per task: the rounds and
@@ -237,7 +237,7 @@ func chartHarness(rows, totals []metricsRow, agent string) chartSection {
 		}
 	}
 	height := int(y) + 20
-	return chartSection{id: "harness-" + agent, title: agent + ": rounds and time per task and harness",
+	return chartSection{anchorIdentifier: "harness-" + agent, title: agent + ": rounds and time per task and harness",
 		note:   "One bar per harness: encode, decode, network and other time stacked, on one scale for the whole chart. The C reference and the recording send each request over HTTP to a local server. The CX ports replay, so their network time is reading the reply from the tape. cx-wasm times have a resolution of 1 ms.",
 		body:   chartSVG(height, b.String()),
 		height: height}
@@ -312,7 +312,7 @@ func chartAgent(rows, totals []metricsRow, agent string) chartSection {
 		y += rowHeight
 	}
 	height := int(y) + 20
-	return chartSection{id: "agent-" + agent, title: agent + ": metrics per task",
+	return chartSection{anchorIdentifier: "agent-" + agent, title: agent + ": metrics per task",
 		note:   "Turns, tokens, tool calls and bytes come from the tape and are the same on every harness. The time columns have one bar per harness, each column on its own scale.",
 		body:   chartSVG(height, b.String()),
 		height: height}
@@ -370,7 +370,7 @@ func chartAgentVersus(rows, totals []metricsRow, harness string) chartSection {
 	}
 	rowsOfPanels := (len(metrics) + columns - 1) / columns
 	height := int(y0+float64(rowsOfPanels)*(panelHeight+20)) + 10
-	return chartSection{id: "agent-versus-agent", title: "femtoclaw against mimiclaw",
+	return chartSection{anchorIdentifier: "agent-versus-agent", title: "femtoclaw against mimiclaw",
 		note:   "The same tasks and metrics for both agents, one small chart per metric, each on its own scale. Times are those of the " + harness + " harness.",
 		body:   chartSVG(height, b.String()),
 		height: height}
@@ -427,7 +427,7 @@ func chartTokens(rows, totals []metricsRow) chartSection {
 		}
 	}
 	height := int(y) + 20
-	return chartSection{id: "tokens", title: "Tokens per task",
+	return chartSection{anchorIdentifier: "tokens", title: "Tokens per task",
 		note:   tokenNote(rows),
 		body:   chartSVG(height, b.String()),
 		height: height}
@@ -462,16 +462,16 @@ func chartPage(run string, rows []metricsRow, passes int) (string, []chartSectio
 	fmt.Fprintf(&b, chartPageHead, html.EscapeString(run))
 	fmt.Fprintf(&b, "<h1>Coding benchmark %s</h1>\n<p class=\"lead\">Per task, agent and harness, from %s.metrics.tsv. Hover a bar for its value.</p>\n<nav>", html.EscapeString(run), html.EscapeString(run))
 	for _, s := range sections {
-		fmt.Fprintf(&b, `<a href="#%s">%s</a> `, s.id, html.EscapeString(s.title))
+		fmt.Fprintf(&b, `<a href="#%s">%s</a> `, s.anchorIdentifier, html.EscapeString(s.title))
 	}
 	b.WriteString("</nav>\n")
 	for i, s := range sections {
 		if s.png != "" {
-			fmt.Fprintf(&b, "<section id=\"%s\">%s</section>\n", s.id, s.body)
+			fmt.Fprintf(&b, "<section id=\"%s\">%s</section>\n", s.anchorIdentifier, s.body)
 			sections[i].height = s.height + 32
 			continue
 		}
-		fmt.Fprintf(&b, "<section id=\"%s\"><h2>%s</h2><p>%s</p>%s</section>\n", s.id, html.EscapeString(s.title), html.EscapeString(s.note), s.body)
+		fmt.Fprintf(&b, "<section id=\"%s\"><h2>%s</h2><p>%s</p>%s</section>\n", s.anchorIdentifier, html.EscapeString(s.title), html.EscapeString(s.note), s.body)
 		sections[i].height = s.height + 110
 	}
 	b.WriteString(chartPageTail)
@@ -556,8 +556,8 @@ func figureSVG(height int, body string) string {
 		figureWidth, height, figureWidth, height, figureWidth, height, figureSurface, body)
 }
 
-func figureText(b *strings.Builder, x, y float64, size int, color, weight, text string) {
-	fmt.Fprintf(b, `<text x="%.1f" y="%.1f" fill="%s" style="font: %s %dpx DejaVu Sans, sans-serif" text-anchor="start">%s</text>`, x, y, color, weight, size, html.EscapeString(text))
+func figureText(b *strings.Builder, x, y float64, fontSizePixelCount int, color, weight, text string) {
+	fmt.Fprintf(b, `<text x="%.1f" y="%.1f" fill="%s" style="font: %s %dpx DejaVu Sans, sans-serif" text-anchor="start">%s</text>`, x, y, color, weight, fontSizePixelCount, html.EscapeString(text))
 }
 
 // figureWrap breaks text into lines of at most limit characters.

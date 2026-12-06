@@ -18,21 +18,21 @@ import (
 // The run_cx code tool, run by the server (question 13). Its output has the
 // form and limits of backendstore tool, so an agent sees the same text.
 const (
-	toolOutputMost       = 7000
-	toolProgramTimeout   = 20 * time.Second
-	toolProgramPrintMost = 1 << 20
+	toolOutputMost            = 7000
+	toolProgramTimeoutSeconds = 20
+	toolProgramPrintMost      = 1 << 20
 )
 
 // toolResult is one tool run, for the proc event of the log.
 type toolResult struct {
-	toolName string
-	command  []string
-	exitCode int
-	stdout   string
-	stderr   string
-	runError string
-	start    time.Time
-	duration time.Duration
+	toolName           string
+	command            []string
+	exitCode           int
+	stdout             string
+	stderr             string
+	runError           string
+	start              time.Time
+	elapsedNanoseconds int64
 }
 
 // toolRun runs code tool name of the run on a copy of its spiffs/ and
@@ -42,7 +42,7 @@ func (s *server) toolRun(r *run, toolName string, input []byte) (string, error) 
 	runRecord := runCopy(r)
 	s.mu.Unlock()
 	if !containsString(runRecord.CodeTools, toolName) {
-		return "", api.ErrorMake(api.CodePolicyRefused, "run %s has no code tool %q", runRecord.ID, toolName)
+		return "", api.ErrorMake(api.CodePolicyRefused, "run %s has no code tool %q", runRecord.Identifier, toolName)
 	}
 	toolRunResult := s.toolRunCx(runRecord, input)
 	s.toolEvent(r, toolRunResult)
@@ -62,7 +62,7 @@ func (t toolResult) output() string {
 
 func (s *server) toolRunCx(runRecord api.Run, input []byte) toolResult {
 	toolRunResult := toolResult{toolName: "run_cx", start: time.Now()}
-	defer func() { toolRunResult.duration = time.Since(toolRunResult.start) }()
+	defer func() { toolRunResult.elapsedNanoseconds = time.Since(toolRunResult.start).Nanoseconds() }()
 	if s.cxPath == "" {
 		// The turn that calls the tool holds the cx built in until it ends.
 		toolRunResult.runError = "run_cx needs a cx binary, and this server has none (give -cx)"
@@ -106,7 +106,7 @@ func (s *server) toolRunCx(runRecord api.Run, input []byte) toolResult {
 			return toolRunResult
 		}
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), toolProgramTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), toolProgramTimeoutSeconds*time.Second)
 	defer cancel()
 	command := append([]string{"--enable=file"}, files...)
 	for _, arg := range args.Args {
@@ -128,7 +128,7 @@ func (s *server) toolRunCx(runRecord api.Run, input []byte) toolResult {
 	case stdout.text.Len() >= toolProgramPrintMost || stderr.text.Len() >= toolProgramPrintMost:
 		err = fmt.Errorf("cx printed more than %d bytes and was stopped", toolProgramPrintMost)
 	case ctx.Err() != nil:
-		err = fmt.Errorf("cx ran longer than %s and was stopped", toolProgramTimeout)
+		err = fmt.Errorf("cx ran longer than %s and was stopped", toolProgramTimeoutSeconds*time.Second)
 	}
 	var exitErr *exec.ExitError
 	if errors.As(err, &exitErr) {

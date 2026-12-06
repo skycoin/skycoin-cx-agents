@@ -52,7 +52,7 @@ func TestIntegrationPauseResume(t *testing.T) {
 	if plain.State != api.RunStateIdle || plain.Turns[0].Totals.Rounds != 4 {
 		t.Fatalf("unpaused run: %s %+v", plain.State, plain.Turns[0].Totals)
 	}
-	plainTape := e.tape(plain.ID, 1)
+	plainTape := e.tape(plain.Identifier, 1)
 	plainTree := e.sandboxTree("plain")
 
 	// A pause right after start holds the first host boundary; nothing of
@@ -60,21 +60,21 @@ func TestIntegrationPauseResume(t *testing.T) {
 	// tape of the unpaused run.
 	var started api.Run
 	e.json(&started, append([]string{"run", "start", "-sandbox", "paused", "-cache", "off"}, common...)...)
-	paused := e.runPauseAfterStart(started.ID)
+	paused := e.runPauseAfterStart(started.Identifier)
 	if paused.Boundary != api.BoundaryModel || paused.Reason != api.ReasonUser {
 		t.Fatalf("paused at %q for %q", paused.Boundary, paused.Reason)
 	}
 	time.Sleep(time.Second)
-	if again := e.runWaitState(started.ID, api.RunStatePaused); again.Boundary != api.BoundaryModel {
+	if again := e.runWaitState(started.Identifier, api.RunStatePaused); again.Boundary != api.BoundaryModel {
 		t.Fatalf("hold moved to %s", again.Boundary)
 	}
-	if out, err := e.runErr("run", "send", started.ID, "more"); err == nil || !strings.Contains(out, api.CodeRunStateInvalid) || !strings.Contains(out, "resume it first") || !strings.Contains(out, "run resume "+started.ID) {
+	if out, err := e.runErr("run", "send", started.Identifier, "more"); err == nil || !strings.Contains(out, api.CodeRunStateInvalid) || !strings.Contains(out, "resume it first") || !strings.Contains(out, "run resume "+started.Identifier) {
 		t.Fatalf("send to a paused run: %v %s", err, out)
 	}
-	e.run("run", "resume", started.ID)
-	resumed := e.runWait(started.ID)
-	if resumed.State != api.RunStateIdle || !bytes.Equal(e.tape(resumed.ID, 1), plainTape) {
-		t.Fatalf("resumed run: %s, tape same %v", resumed.State, bytes.Equal(e.tape(resumed.ID, 1), plainTape))
+	e.run("run", "resume", started.Identifier)
+	resumed := e.runWait(started.Identifier)
+	if resumed.State != api.RunStateIdle || !bytes.Equal(e.tape(resumed.Identifier, 1), plainTape) {
+		t.Fatalf("resumed run: %s, tape same %v", resumed.State, bytes.Equal(e.tape(resumed.Identifier, 1), plainTape))
 	}
 	if e.sandboxTree("paused") != plainTree {
 		t.Fatal("the paused run left other files than the unpaused one")
@@ -85,23 +85,23 @@ func TestIntegrationPauseResume(t *testing.T) {
 	// turn from the tape it left (T58j), and the end tree is the unpaused one.
 	startTree := e.sandboxTree("held")
 	e.json(&started, append([]string{"run", "start", "-sandbox", "held"}, common...)...)
-	held := e.runWaitAfterRound(started.ID)
+	held := e.runWaitAfterRound(started.Identifier)
 	if held.Boundary != api.BoundaryModel && held.Boundary != api.BoundaryTool {
 		t.Fatalf("held at %q", held.Boundary)
 	}
-	checkpointed := e.runWaitState(started.ID, api.RunStateCheckpointed)
+	checkpointed := e.runWaitState(started.Identifier, api.RunStateCheckpointed)
 	if checkpointed.Reason != api.ReasonHoldLimit || !checkpointed.Turns[0].Interrupted {
 		t.Fatalf("checkpoint: %s %+v", checkpointed.Reason, checkpointed.Turns[0])
 	}
 	if tree := e.sandboxTree("held"); tree != startTree {
 		t.Fatal("the checkpoint did not put the folder back at the turn start")
 	}
-	e.run("run", "resume", started.ID)
-	rerun := e.runWait(started.ID)
+	e.run("run", "resume", started.Identifier)
+	rerun := e.runWait(started.Identifier)
 	if rerun.State != api.RunStateIdle || len(rerun.Turns) != 1 || rerun.Turns[0].Interrupted {
 		t.Fatalf("rerun: %s %+v", rerun.State, rerun.Turns)
 	}
-	if e.sandboxTree("held") != plainTree || !bytes.Equal(e.tape(rerun.ID, 1), plainTape) {
+	if e.sandboxTree("held") != plainTree || !bytes.Equal(e.tape(rerun.Identifier, 1), plainTape) {
 		t.Fatal("the rerun of the checkpoint ended with other files or another tape than the unpaused run")
 	}
 
@@ -110,20 +110,20 @@ func TestIntegrationPauseResume(t *testing.T) {
 	for _, signal := range []syscall.Signal{syscall.SIGTERM, syscall.SIGKILL} {
 		startTree = e.sandboxTree("killed")
 		e.json(&started, append([]string{"run", "start", "-sandbox", "killed"}, common...)...)
-		e.runWaitAfterRound(started.ID)
+		e.runWaitAfterRound(started.Identifier)
 		e.server.Process.Signal(signal)
 		<-e.done
 		e.server = nil
 		e.restart()
-		recovered := e.runWaitState(started.ID, api.RunStateCheckpointed)
+		recovered := e.runWaitState(started.Identifier, api.RunStateCheckpointed)
 		if recovered.Reason != api.ReasonServerStop {
 			t.Fatalf("%v: reason %s", signal, recovered.Reason)
 		}
 		if e.sandboxTree("killed") != startTree {
 			t.Fatalf("%v: the folder is not at the turn start", signal)
 		}
-		e.run("run", "resume", started.ID)
-		if done := e.runWait(started.ID); done.State != api.RunStateIdle {
+		e.run("run", "resume", started.Identifier)
+		if done := e.runWait(started.Identifier); done.State != api.RunStateIdle {
 			t.Fatalf("%v: resume after restart: %s", signal, done.State)
 		}
 	}
@@ -132,12 +132,12 @@ func TestIntegrationPauseResume(t *testing.T) {
 	// whole turns.
 	e.json(&started, append([]string{"run", "start", "-sandbox", "plain"}, common...)...)
 	var stopped api.Run
-	e.json(&stopped, "run", "stop", started.ID)
-	stopped = e.runWait(started.ID)
+	e.json(&stopped, "run", "stop", started.Identifier)
+	stopped = e.runWait(started.Identifier)
 	if stopped.State != api.RunStateStopped {
 		t.Fatalf("stop: %s", stopped.State)
 	}
-	if out, err := e.runErr("run", "pause", stopped.ID); err == nil {
+	if out, err := e.runErr("run", "pause", stopped.Identifier); err == nil {
 		t.Fatalf("pause of a stopped run: %s", out)
 	}
 }

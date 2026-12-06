@@ -129,12 +129,12 @@ func (s *server) sandboxAnswer(sandboxName string, detail bool) (api.Sandbox, er
 	}
 	answer := api.Sandbox{
 		SandboxName:  sandboxName,
-		Backing:      found.get("backing"),
-		Profile:      found.get("profile"),
-		PolicyHash:   found.get("policy_hash"),
-		History:      found.get("history"),
+		Backing:      found.getText("backing"),
+		Profile:      found.getText("profile"),
+		PolicyHash:   found.getText("policy_hash"),
+		History:      found.getText("history"),
 		HistoryBytes: found.getInt("history_bytes"),
-		CacheScope:   found.get("cache_scope"),
+		CacheScope:   found.getText("cache_scope"),
 		State:        api.SandboxStateIdle,
 		Runs:         s.sandboxRunIDs(sandboxName),
 		Created:      found.getTime("created"),
@@ -512,7 +512,7 @@ func (s *server) sandboxRunIDs(sandboxName string) []string {
 	}
 	for _, e := range entries {
 		found, err := settingsRead(filepath.Join(s.stateFolder, "runs", e.Name(), "run.txt"))
-		if err == nil && found.get("sandbox") == sandboxName {
+		if err == nil && found.getText("sandbox") == sandboxName {
 			runs = append(runs, e.Name())
 		}
 	}

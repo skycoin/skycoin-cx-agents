@@ -233,16 +233,16 @@ func (s *server) backendList(w http.ResponseWriter, r *http.Request) error {
 
 // exchange is one model request of a run and its answer.
 type exchange struct {
-	request  []byte
-	status   int
-	reply    []byte
-	model    string
-	cache    string
-	usage    modelbackend.Usage
-	usageSet bool
-	costUSD  float64
-	start    time.Time
-	duration time.Duration
+	request            []byte
+	status             int
+	reply              []byte
+	model              string
+	cache              string
+	usage              modelbackend.Usage
+	usageSet           bool
+	costUSD            float64
+	start              time.Time
+	elapsedNanoseconds int64
 }
 
 // replyToolCallCount is the number of tool_use blocks of a model reply,
@@ -278,7 +278,7 @@ func (s *server) modelExchange(r *run, body []byte) (int, []byte, error) {
 	e := exchange{request: body, start: time.Now(), model: runRecord.Model}
 	var err error
 	e.status, e.reply, e.cache, err = s.modelAnswer(r, backend, runRecord, body)
-	e.duration = time.Since(e.start)
+	e.elapsedNanoseconds = time.Since(e.start).Nanoseconds()
 	if err != nil {
 		return 0, nil, err
 	}
@@ -298,7 +298,7 @@ func (s *server) modelExchange(r *run, body []byte) (int, []byte, error) {
 		if e.status == http.StatusOK {
 			t.ToolRuns += replyToolCallCount(e.reply)
 		}
-		t.ModelSeconds += e.duration.Seconds()
+		t.ModelSeconds += time.Duration(e.elapsedNanoseconds).Seconds()
 		t.TokensIn += e.usage.TokensIn
 		t.TokensOut += e.usage.TokensOut
 		t.CacheRead += e.usage.TokensCacheRead

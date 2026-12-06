@@ -35,9 +35,9 @@ func TestIntegrationCxProgramRunLimits(t *testing.T) {
 	if err == nil || exit != 1 || !strings.Contains(stderr, "no package clause") {
 		t.Fatalf("exit %d, stderr %q: %v", exit, stderr, err)
 	}
-	saved := cxProgramTimeout
-	defer func() { cxProgramTimeout = saved }()
-	cxProgramTimeout = 200 * time.Millisecond
+	saved := cxProgramTimeoutMilliseconds
+	defer func() { cxProgramTimeoutMilliseconds = saved }()
+	cxProgramTimeoutMilliseconds = 200
 	c = fakeCX(t, "exec sleep 30")
 	start := time.Now()
 	_, _, _, err = cxProgramRun(c, t.TempDir(), []string{"main.cx"}, nil)
@@ -47,7 +47,7 @@ func TestIntegrationCxProgramRunLimits(t *testing.T) {
 }
 
 // TestIntegrationCxProgramOutputIsCapped checks that a program that prints without
-// end is stopped at cxProgramOutputLimit, long before cxProgramTimeout,
+// end is stopped at cxProgramOutputLimit, long before cxProgramTimeoutMilliseconds,
 // and fails its check, instead of the judge holding gigabytes.
 func TestIntegrationCxProgramOutputIsCapped(t *testing.T) {
 	c := fakeCX(t, "exec yes printed")

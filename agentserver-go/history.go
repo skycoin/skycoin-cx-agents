@@ -39,12 +39,12 @@ func (op fileOp) line() string {
 	return fmt.Sprintf("%d\t%d\t%s\t%s\t%s\t%s\n", op.seq, op.turn, op.op, op.path, op.before, op.after)
 }
 
-func (s *server) fileOpsPath(id string) string {
-	return filepath.Join(s.runDir(id), "fileops.txt")
+func (s *server) fileOpsPath(runIdentifier string) string {
+	return filepath.Join(s.runDir(runIdentifier), "fileops.txt")
 }
 
-func (s *server) fileOpsRead(id string) ([]fileOp, error) {
-	content, err := os.ReadFile(s.fileOpsPath(id))
+func (s *server) fileOpsRead(runIdentifier string) ([]fileOp, error) {
+	content, err := os.ReadFile(s.fileOpsPath(runIdentifier))
 	if os.IsNotExist(err) {
 		return nil, nil
 	}
@@ -66,11 +66,11 @@ func (s *server) fileOpsRead(id string) ([]fileOp, error) {
 	return ops, scanner.Err()
 }
 
-func (s *server) fileOpsAppend(id string, ops []fileOp) error {
+func (s *server) fileOpsAppend(runIdentifier string, ops []fileOp) error {
 	if len(ops) == 0 {
 		return nil
 	}
-	file, err := os.OpenFile(s.fileOpsPath(id), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	file, err := os.OpenFile(s.fileOpsPath(runIdentifier), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		return err
 	}
@@ -106,7 +106,7 @@ func (s *server) fileOpsRecord(r *run, events []agenttrace.Event) {
 			ops = append(ops, fileOp{seq: e.Sequence, turn: e.Turn, op: "delete", path: path, before: "", after: objectAbsent})
 		}
 	}
-	s.fileOpsAppend(r.record.ID, ops)
+	s.fileOpsAppend(r.record.Identifier, ops)
 }
 
 // historyLevel is the history setting of a sandbox.
@@ -115,7 +115,7 @@ func (s *server) historyLevel(sandbox string) string {
 	if err != nil {
 		return api.HistoryOff
 	}
-	return found.get("history")
+	return found.getText("history")
 }
 
 // historyAppend writes one line of the sandbox history: time, source and
@@ -152,21 +152,21 @@ func (s *server) historyTurnEnd(runRecord api.Run, n int, startSnapshot string) 
 	if err != nil {
 		return "", err
 	}
-	s.historyAppend(runRecord.Sandbox, fmt.Sprintf("run %s turn %d", runRecord.ID, n), startSnapshot, end)
+	s.historyAppend(runRecord.Sandbox, fmt.Sprintf("run %s turn %d", runRecord.Identifier, n), startSnapshot, end)
 	if level == api.HistoryOperations && startSnapshot != "" {
-		predicted, err := s.treeAtOp(runRecord.ID, n, startSnapshot, -1)
+		predicted, err := s.treeAtOp(runRecord.Identifier, n, startSnapshot, -1)
 		if err == nil {
 			ended, err := s.snapshotRead(end)
 			if err == nil {
 				seq := 0
-				if events, err := s.eventsRead(runRecord.ID, eventsFilter{}); err == nil && len(events) > 0 {
+				if events, err := s.eventsRead(runRecord.Identifier, eventsFilter{}); err == nil && len(events) > 0 {
 					seq = events[len(events)-1].Sequence
 				}
 				var untraced []fileOp
 				for _, change := range treeChanges(predicted, ended) {
 					untraced = append(untraced, fileOp{seq: seq, turn: n, op: "untraced", path: change.path, before: change.before, after: change.after})
 				}
-				s.fileOpsAppend(runRecord.ID, untraced)
+				s.fileOpsAppend(runRecord.Identifier, untraced)
 			}
 		}
 	}
@@ -210,12 +210,12 @@ func treeChanges(from, to []treeEntry) []treeChange {
 
 // treeAtOp is the tree of turn n before op seq: its start snapshot with the
 // state after each op of the turn before seq. seq -1 applies every op.
-func (s *server) treeAtOp(id string, n int, startSnapshot string, seq int) ([]treeEntry, error) {
+func (s *server) treeAtOp(runIdentifier string, n int, startSnapshot string, seq int) ([]treeEntry, error) {
 	entries, err := s.snapshotRead(startSnapshot)
 	if err != nil {
 		return nil, err
 	}
-	ops, err := s.fileOpsRead(id)
+	ops, err := s.fileOpsRead(runIdentifier)
 	if err != nil {
 		return nil, err
 	}
@@ -276,11 +276,11 @@ func (s *server) sandboxUserChange(sandboxName string, change func() error) erro
 // historyNeeded refuses a diff or revert of a run whose history is not kept.
 func (s *server) historyNeeded(runRecord api.Run, ops bool) error {
 	if runRecord.HistoryPruned == "operations" && ops || runRecord.HistoryPruned == "snapshots" {
-		return api.ErrorMake(api.CodeHistoryOff, "the history of run %s was pruned (%s) to keep the sandbox under its cap", runRecord.ID, runRecord.HistoryPruned)
+		return api.ErrorMake(api.CodeHistoryOff, "the history of run %s was pruned (%s) to keep the sandbox under its cap", runRecord.Identifier, runRecord.HistoryPruned)
 	}
 	for _, t := range runRecord.Turns {
 		if t.StartSnapshot == "" {
-			return api.ErrorMake(api.CodeHistoryOff, "run %s keeps no file history (its sandbox history is off)", runRecord.ID)
+			return api.ErrorMake(api.CodeHistoryOff, "run %s keeps no file history (its sandbox history is off)", runRecord.Identifier)
 		}
 	}
 	return nil
@@ -329,7 +329,7 @@ func (s *server) runOperationDiff(w http.ResponseWriter, r *http.Request) error 
 	s.mu.Lock()
 	runRecord := runCopy(found)
 	s.mu.Unlock()
-	event, err := s.eventFind(runRecord.ID, r.PathValue("seq"))
+	event, err := s.eventFind(runRecord.Identifier, r.PathValue("seq"))
 	if err != nil {
 		return err
 	}
@@ -361,12 +361,12 @@ func (s *server) runOperationDiff(w http.ResponseWriter, r *http.Request) error 
 // or turn n, and its end, or "" for the folder now.
 func (s *server) runSnapshots(runRecord api.Run, n int) (string, string, error) {
 	if len(runRecord.Turns) == 0 {
-		return "", "", api.ErrorMake(api.CodeRunStateInvalid, "run %s has no turn", runRecord.ID)
+		return "", "", api.ErrorMake(api.CodeRunStateInvalid, "run %s has no turn", runRecord.Identifier)
 	}
 	first, last := runRecord.Turns[0], runRecord.Turns[len(runRecord.Turns)-1]
 	if n > 0 {
 		if n > len(runRecord.Turns) {
-			return "", "", api.ErrorMake(api.CodeRequestInvalid, "run %s has %d turns", runRecord.ID, len(runRecord.Turns))
+			return "", "", api.ErrorMake(api.CodeRequestInvalid, "run %s has %d turns", runRecord.Identifier, len(runRecord.Turns))
 		}
 		first, last = runRecord.Turns[n-1], runRecord.Turns[n-1]
 	}
@@ -449,7 +449,7 @@ func (s *server) revertTarget(runRecord api.Run, before string) ([]treeEntry, st
 			return nil, "", err
 		}
 		tree, err := s.snapshotRead(runRecord.Turns[0].StartSnapshot)
-		return tree, "run " + runRecord.ID, err
+		return tree, "run " + runRecord.Identifier, err
 	case strings.HasPrefix(before, "turn:"):
 		if err := s.historyNeeded(runRecord, false); err != nil {
 			return nil, "", err
@@ -459,7 +459,7 @@ func (s *server) revertTarget(runRecord api.Run, before string) ([]treeEntry, st
 			return nil, "", api.ErrorMake(api.CodeRequestInvalid, "before %q names no turn of the run", before)
 		}
 		tree, err := s.snapshotRead(runRecord.Turns[n-1].StartSnapshot)
-		return tree, fmt.Sprintf("run %s turn %d", runRecord.ID, n), err
+		return tree, fmt.Sprintf("run %s turn %d", runRecord.Identifier, n), err
 	case strings.HasPrefix(before, "op:"):
 		if err := s.historyNeeded(runRecord, true); err != nil {
 			return nil, "", err
@@ -468,7 +468,7 @@ func (s *server) revertTarget(runRecord api.Run, before string) ([]treeEntry, st
 		if err != nil {
 			return nil, "", api.ErrorMake(api.CodeRequestInvalid, "before %q names no op", before)
 		}
-		event, err := s.eventFind(runRecord.ID, strconv.Itoa(seq))
+		event, err := s.eventFind(runRecord.Identifier, strconv.Itoa(seq))
 		if err != nil {
 			return nil, "", err
 		}
@@ -476,22 +476,22 @@ func (s *server) revertTarget(runRecord api.Run, before string) ([]treeEntry, st
 			return nil, "", api.ErrorMake(api.CodeRequestInvalid, "operation %d is not a file op of a turn", seq)
 		}
 		if s.historyLevel(runRecord.Sandbox) != api.HistoryOperations {
-			if _, err := os.Stat(s.fileOpsPath(runRecord.ID)); err != nil {
-				return nil, "", api.ErrorMake(api.CodeHistoryOff, "run %s kept snapshots only, revert to before a run or a turn", runRecord.ID)
+			if _, err := os.Stat(s.fileOpsPath(runRecord.Identifier)); err != nil {
+				return nil, "", api.ErrorMake(api.CodeHistoryOff, "run %s kept snapshots only, revert to before a run or a turn", runRecord.Identifier)
 			}
 		}
-		tree, err := s.treeAtOp(runRecord.ID, event.Turn, runRecord.Turns[event.Turn-1].StartSnapshot, seq)
-		return tree, fmt.Sprintf("run %s op %d", runRecord.ID, seq), err
+		tree, err := s.treeAtOp(runRecord.Identifier, event.Turn, runRecord.Turns[event.Turn-1].StartSnapshot, seq)
+		return tree, fmt.Sprintf("run %s op %d", runRecord.Identifier, seq), err
 	case strings.HasPrefix(before, "snapshot:"):
-		id := strings.TrimPrefix(before, "snapshot:")
-		if len(id) != 64 || strings.Trim(id, "0123456789abcdef") != "" {
-			return nil, "", api.ErrorMake(api.CodeRequestInvalid, "snapshot %q is not a tree hash", id)
+		snapshotIdentifier := strings.TrimPrefix(before, "snapshot:")
+		if len(snapshotIdentifier) != 64 || strings.Trim(snapshotIdentifier, "0123456789abcdef") != "" {
+			return nil, "", api.ErrorMake(api.CodeRequestInvalid, "snapshot %q is not a tree hash", snapshotIdentifier)
 		}
-		tree, err := s.snapshotRead(id)
+		tree, err := s.snapshotRead(snapshotIdentifier)
 		if err != nil {
-			return nil, "", api.ErrorMake(api.CodeHistoryOff, "no snapshot %s is kept", id)
+			return nil, "", api.ErrorMake(api.CodeHistoryOff, "no snapshot %s is kept", snapshotIdentifier)
 		}
-		return tree, "snapshot " + id, nil
+		return tree, "snapshot " + snapshotIdentifier, nil
 	}
 	return nil, "", api.ErrorMake(api.CodeRequestInvalid, "before %q is not run, turn:N, op:SEQ or snapshot:ID", before)
 }
@@ -509,7 +509,7 @@ func (s *server) runRevert(w http.ResponseWriter, r *http.Request) error {
 	runRecord := runCopy(found)
 	s.mu.Unlock()
 	if len(runRecord.Turns) == 0 {
-		return api.ErrorMake(api.CodeRunStateInvalid, "run %s has no turn", runRecord.ID)
+		return api.ErrorMake(api.CodeRunStateInvalid, "run %s has no turn", runRecord.Identifier)
 	}
 	if s.historyLevel(runRecord.Sandbox) == api.HistoryOff {
 		return api.ErrorMake(api.CodeHistoryOff, "sandbox %s keeps no file history", runRecord.Sandbox)
@@ -614,11 +614,11 @@ func (s *server) runRevert(w http.ResponseWriter, r *http.Request) error {
 // the paths.
 func (s *server) revertConflicts(runRecord api.Run, paths map[string]bool) []string {
 	var conflicts []string
-	for _, id := range s.sandboxRunIDs(runRecord.Sandbox) {
-		if id <= runRecord.ID {
+	for _, runIdentifier := range s.sandboxRunIDs(runRecord.Sandbox) {
+		if runIdentifier <= runRecord.Identifier {
 			continue
 		}
-		later, err := s.runRead(id)
+		later, err := s.runRead(runIdentifier)
 		if err != nil {
 			continue
 		}
@@ -633,11 +633,11 @@ func (s *server) revertConflicts(runRecord api.Run, paths map[string]bool) []str
 			}
 			for _, change := range treeChanges(from, to) {
 				if paths[change.path] {
-					conflicts = append(conflicts, id)
+					conflicts = append(conflicts, runIdentifier)
 					break
 				}
 			}
-			if len(conflicts) > 0 && conflicts[len(conflicts)-1] == id {
+			if len(conflicts) > 0 && conflicts[len(conflicts)-1] == runIdentifier {
 				break
 			}
 		}
@@ -647,10 +647,10 @@ func (s *server) revertConflicts(runRecord api.Run, paths map[string]bool) []str
 
 // sandboxFillFromRun writes the end of turn n of a run (its end when n is
 // 0) into a new sandbox.
-func (s *server) sandboxFillFromRun(sandboxName, id string, n int) error {
-	runRecord, err := s.runRead(id)
+func (s *server) sandboxFillFromRun(sandboxName, runIdentifier string, n int) error {
+	runRecord, err := s.runRead(runIdentifier)
 	if os.IsNotExist(err) {
-		return api.ErrorMake(api.CodeRunNotFound, "no run %q", id)
+		return api.ErrorMake(api.CodeRunNotFound, "no run %q", runIdentifier)
 	}
 	if err != nil {
 		return err
@@ -662,7 +662,7 @@ func (s *server) sandboxFillFromRun(sandboxName, id string, n int) error {
 		n = len(runRecord.Turns)
 	}
 	if n < 1 || n > len(runRecord.Turns) {
-		return api.ErrorMake(api.CodeRequestInvalid, "run %s has %d turns", id, len(runRecord.Turns))
+		return api.ErrorMake(api.CodeRequestInvalid, "run %s has %d turns", runIdentifier, len(runRecord.Turns))
 	}
 	snapshot := runRecord.Turns[n-1].EndSnapshot
 	if snapshot == "" {
@@ -686,8 +686,8 @@ func (s *server) historyBytesUsed(sandboxName string) int64 {
 			}
 		}
 	}
-	for _, id := range s.sandboxRunIDs(sandboxName) {
-		ops, _ := s.fileOpsRead(id)
+	for _, runIdentifier := range s.sandboxRunIDs(sandboxName) {
+		ops, _ := s.fileOpsRead(runIdentifier)
 		for _, op := range ops {
 			objects[op.before] = true
 			objects[op.after] = true
@@ -708,8 +708,8 @@ func (s *server) historyBytesUsed(sandboxName string) int64 {
 // sandboxSnapshots are the snapshots the sandbox's runs and history name.
 func (s *server) sandboxSnapshots(sandboxName string) []string {
 	var snapshots []string
-	for _, id := range s.sandboxRunIDs(sandboxName) {
-		if runRecord, err := s.runRead(id); err == nil {
+	for _, runIdentifier := range s.sandboxRunIDs(sandboxName) {
+		if runRecord, err := s.runRead(runIdentifier); err == nil {
 			for _, t := range runRecord.Turns {
 				snapshots = append(snapshots, t.StartSnapshot, t.EndSnapshot)
 			}
@@ -744,26 +744,26 @@ func (s *server) historyPrune(sandboxName string) {
 	if limit <= 0 || s.historyBytesUsed(sandboxName) <= limit {
 		return
 	}
-	ids := s.sandboxRunIDs(sandboxName)
+	runIdentifiers := s.sandboxRunIDs(sandboxName)
 	for _, level := range []string{"operations", "snapshots"} {
-		for _, id := range ids {
+		for _, runIdentifier := range runIdentifiers {
 			if s.historyBytesUsed(sandboxName) <= limit {
 				s.objectsCollect()
 				return
 			}
 			s.mu.Lock()
-			r, err := s.runFindLocked(id)
+			r, err := s.runFindLocked(runIdentifier)
 			if err != nil || r.turn != nil || (level == "operations" && r.record.HistoryPruned != "") || r.record.HistoryPruned == "snapshots" {
 				s.mu.Unlock()
 				continue
 			}
-			os.Remove(s.fileOpsPath(id))
+			os.Remove(s.fileOpsPath(runIdentifier))
 			r.record.HistoryPruned = level
 			if level == "snapshots" {
 				for i := range r.record.Turns {
 					r.record.Turns[i].StartSnapshot = ""
 					r.record.Turns[i].EndSnapshot = ""
-					s.turnSave(id, r.record.Turns[i])
+					s.turnSave(runIdentifier, r.record.Turns[i])
 				}
 				os.Remove(filepath.Join(s.sandboxDir(sandboxName), "history.txt"))
 			}
@@ -812,12 +812,12 @@ func (s *server) objectsCollect() {
 	}
 	snapshotFiles, _ := os.ReadDir(filepath.Join(s.stateFolder, "snapshots"))
 	for _, file := range snapshotFiles {
-		id := strings.TrimSuffix(file.Name(), ".txt")
-		if snapshotFileStat, err := file.Info(); err == nil && !snapshots[id] && snapshotFileStat.ModTime().Before(cutoff) {
+		snapshotIdentifier := strings.TrimSuffix(file.Name(), ".txt")
+		if snapshotFileStat, err := file.Info(); err == nil && !snapshots[snapshotIdentifier] && snapshotFileStat.ModTime().Before(cutoff) {
 			os.Remove(filepath.Join(s.stateFolder, "snapshots", file.Name()))
 			continue
 		}
-		if tree, err := s.snapshotRead(id); err == nil {
+		if tree, err := s.snapshotRead(snapshotIdentifier); err == nil {
 			for _, e := range tree {
 				objects[e.hash] = true
 			}

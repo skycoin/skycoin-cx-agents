@@ -30,7 +30,7 @@ func (s *server) runStop(w http.ResponseWriter, r *http.Request) error {
 			found.changeSignal()
 			err = s.runSave(found)
 		default:
-			err = api.ErrorMake(api.CodeRunStateInvalid, "run %s is %s", found.record.ID, found.record.State)
+			err = api.ErrorMake(api.CodeRunStateInvalid, "run %s is %s", found.record.Identifier, found.record.State)
 		}
 		answer := runCopy(found)
 		s.mu.Unlock()
@@ -121,17 +121,17 @@ func (s *server) runsRecover() error {
 					return err
 				}
 			}
-			liveDir := filepath.Join(s.sandboxFolder(runRecord.Sandbox), runLiveDir(runRecord.ID))
+			liveDir := filepath.Join(s.sandboxFolder(runRecord.Sandbox), runLiveDir(runRecord.Identifier))
 			s.turnFilesCollect(runRecord, n, liveDir, ".interrupted")
 			os.RemoveAll(liveDir)
-			if err := s.turnSave(runRecord.ID, *t); err != nil {
+			if err := s.turnSave(runRecord.Identifier, *t); err != nil {
 				return err
 			}
 		}
 		if err := s.runSave(r); err != nil {
 			return err
 		}
-		s.runs[runRecord.ID] = r
+		s.runs[runRecord.Identifier] = r
 	}
 	return nil
 }

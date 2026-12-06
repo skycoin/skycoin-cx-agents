@@ -32,9 +32,9 @@ func (s *server) replayTurn(runRecord api.Run, n int, executor string) (api.Chec
 	start := time.Now()
 	defer func() { values.Seconds = time.Since(start).Seconds() }()
 	t := runRecord.Turns[n-1]
-	tape, err := os.ReadFile(filepath.Join(s.runDir(runRecord.ID), fmt.Sprintf("turn-%d.tape", n)))
+	tape, err := os.ReadFile(filepath.Join(s.runDir(runRecord.Identifier), fmt.Sprintf("turn-%d.tape", n)))
 	if err != nil {
-		return values, "", api.ErrorMake(api.CodeRunStateInvalid, "turn %d of run %s has no tape (mode %s)", n, runRecord.ID, runRecord.Mode)
+		return values, "", api.ErrorMake(api.CodeRunStateInvalid, "turn %d of run %s has no tape (mode %s)", n, runRecord.Identifier, runRecord.Mode)
 	}
 	scratch, err := os.MkdirTemp(filepath.Join(s.stateFolder, "scratch"), "replay-")
 	if err != nil {
@@ -149,13 +149,13 @@ func chainHash(events []agenttrace.Event, after func(agenttrace.Event) string) s
 
 // originalValues are the values of the recorded turns of a run.
 func (s *server) originalValues(runRecord api.Run) ([]api.CheckValues, error) {
-	events, err := s.eventsRead(runRecord.ID, eventsFilter{kinds: map[string]bool{agenttrace.KindFile: true}})
+	events, err := s.eventsRead(runRecord.Identifier, eventsFilter{kinds: map[string]bool{agenttrace.KindFile: true}})
 	if err != nil {
 		return nil, err
 	}
 	var originals []api.CheckValues
 	for _, t := range runRecord.Turns {
-		stdout, err := os.ReadFile(filepath.Join(s.runDir(runRecord.ID), fmt.Sprintf("turn-%d.stdout.txt", t.TurnIndex)))
+		stdout, err := os.ReadFile(filepath.Join(s.runDir(runRecord.Identifier), fmt.Sprintf("turn-%d.stdout.txt", t.TurnIndex)))
 		if err != nil {
 			return nil, err
 		}
@@ -221,13 +221,13 @@ func (s *server) executorCheck(executor string) error {
 // tapes and no turn in its process.
 func replayable(runRecord api.Run) error {
 	if api.RunActive(runRecord.State) {
-		return api.ErrorMake(api.CodeRunStateInvalid, "run %s is %s, replay it when it is done", runRecord.ID, runRecord.State)
+		return api.ErrorMake(api.CodeRunStateInvalid, "run %s is %s, replay it when it is done", runRecord.Identifier, runRecord.State)
 	}
 	if runRecord.Mode == api.ModeLive {
-		return api.ErrorMake(api.CodeRunStateInvalid, "run %s ran in live mode and has no tapes", runRecord.ID)
+		return api.ErrorMake(api.CodeRunStateInvalid, "run %s ran in live mode and has no tapes", runRecord.Identifier)
 	}
 	if len(runRecord.Turns) == 0 {
-		return api.ErrorMake(api.CodeRunStateInvalid, "run %s has no turn", runRecord.ID)
+		return api.ErrorMake(api.CodeRunStateInvalid, "run %s has no turn", runRecord.Identifier)
 	}
 	return nil
 }
@@ -248,8 +248,8 @@ func (s *server) runReplay(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if original.Mode == api.ModeReplay {
-		original.ID = original.ReplayOf
-		if found, err = s.runFind(original.ID); err != nil {
+		original.Identifier = original.ReplayOf
+		if found, err = s.runFind(original.Identifier); err != nil {
 			return err
 		}
 		s.mu.Lock()
@@ -264,11 +264,11 @@ func (s *server) runReplay(w http.ResponseWriter, r *http.Request) error {
 	}
 	now := time.Now()
 	runRecord := original
-	if runRecord.ID, err = s.runIDMake(now); err != nil {
+	if runRecord.Identifier, err = s.runIDMake(now); err != nil {
 		return err
 	}
 	runRecord.Mode = api.ModeReplay
-	runRecord.ReplayOf = original.ID
+	runRecord.ReplayOf = original.Identifier
 	runRecord.Executor = request.Executor
 	runRecord.State = api.RunStateRunning
 	runRecord.Reason = ""
@@ -277,12 +277,12 @@ func (s *server) runReplay(w http.ResponseWriter, r *http.Request) error {
 	runRecord.Checks = []string{}
 	runRecord.Totals = api.Totals{}
 	runRecord.HistoryPruned = ""
-	if err := os.MkdirAll(s.runDir(runRecord.ID), 0o700); err != nil {
+	if err := os.MkdirAll(s.runDir(runRecord.Identifier), 0o700); err != nil {
 		return err
 	}
 	replay := &run{record: runRecord, changed: make(chan struct{}), updated: now}
 	s.mu.Lock()
-	s.runs[runRecord.ID] = replay
+	s.runs[runRecord.Identifier] = replay
 	err = s.runSave(replay)
 	answer := runCopy(replay)
 	s.mu.Unlock()
@@ -323,7 +323,7 @@ func (s *server) replayRun(replay *run, original api.Run) {
 		s.mu.Lock()
 		replay.record.Turns = append(replay.record.Turns, turn)
 		totalsAdd(&replay.record.Totals, turn.Totals)
-		s.turnSave(replay.record.ID, turn)
+		s.turnSave(replay.record.Identifier, turn)
 		replay.changeSignal()
 		s.mu.Unlock()
 	}
@@ -337,13 +337,13 @@ func (s *server) replayRun(replay *run, original api.Run) {
 	replay.record.State = state
 	replay.record.Ended = time.Now()
 	replay.record.Replay = replayResult
-	s.replaySave(replay.record.ID, replayResult)
+	s.replaySave(replay.record.Identifier, replayResult)
 	s.runSave(replay)
 	replay.changeSignal()
 }
 
 // replaySave writes the result of a replay run to replay.txt.
-func (s *server) replaySave(id string, replayResult *api.Replay) error {
+func (s *server) replaySave(runIdentifier string, replayResult *api.Replay) error {
 	record := settingsMake().set("same", strconv.FormatBool(replayResult.Same))
 	for _, t := range replayResult.Turns {
 		record.set("turn_"+strconv.Itoa(t.TurnIndex), fmt.Sprintf("%v %d %s", t.Same, t.ExitCode, t.FailureText))
@@ -351,18 +351,18 @@ func (s *server) replaySave(id string, replayResult *api.Replay) error {
 	if f := replayResult.First; f != nil {
 		record.set("first_turn", strconv.Itoa(f.Turn)).set("first_value", f.ValueName).set("first_want", f.Want).set("first_got", f.Got).set("first_message", f.FailureText)
 	}
-	return settingsWrite(filepath.Join(s.runDir(id), "replay.txt"), record)
+	return settingsWrite(filepath.Join(s.runDir(runIdentifier), "replay.txt"), record)
 }
 
 // replayRead reads replay.txt of a replay run.
-func (s *server) replayRead(id string) *api.Replay {
-	record, err := settingsRead(filepath.Join(s.runDir(id), "replay.txt"))
+func (s *server) replayRead(runIdentifier string) *api.Replay {
+	record, err := settingsRead(filepath.Join(s.runDir(runIdentifier), "replay.txt"))
 	if err != nil {
 		return nil
 	}
-	replayResult := &api.Replay{Same: record.get("same") == "true"}
+	replayResult := &api.Replay{Same: record.getText("same") == "true"}
 	for n := 1; ; n++ {
-		text := record.get("turn_" + strconv.Itoa(n))
+		text := record.getText("turn_" + strconv.Itoa(n))
 		if text == "" {
 			break
 		}
@@ -374,9 +374,9 @@ func (s *server) replayRead(id string) *api.Replay {
 		}
 		replayResult.Turns = append(replayResult.Turns, turn)
 	}
-	if text := record.get("first_turn"); text != "" {
+	if text := record.getText("first_turn"); text != "" {
 		turn, _ := strconv.Atoi(text)
-		replayResult.First = &api.ReplayDiffer{Code: api.CodeReplayDiverged, Turn: turn, ValueName: record.get("first_value"), Want: record.get("first_want"), Got: record.get("first_got"), FailureText: record.get("first_message")}
+		replayResult.First = &api.ReplayDiffer{Code: api.CodeReplayDiverged, Turn: turn, ValueName: record.getText("first_value"), Want: record.getText("first_want"), Got: record.getText("first_got"), FailureText: record.getText("first_message")}
 	}
 	return replayResult
 }
@@ -406,7 +406,7 @@ func (s *server) runCheck(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if runRecord.Mode == api.ModeReplay {
-		return api.ErrorMake(api.CodeRunStateInvalid, "run %s is a replay, check its original %s", runRecord.ID, runRecord.ReplayOf)
+		return api.ErrorMake(api.CodeRunStateInvalid, "run %s is a replay, check its original %s", runRecord.Identifier, runRecord.ReplayOf)
 	}
 	if len(request.Executors) == 0 {
 		request.Executors = []string{api.ExecutorOld, api.ExecutorVM}
@@ -426,16 +426,16 @@ func (s *server) runCheck(w http.ResponseWriter, r *http.Request) error {
 		return api.ErrorMake(api.CodeRequestInvalid, "repeats %d is not 1 to 10", request.Repeats)
 	}
 	now := time.Now()
-	check := &api.Check{Run: runRecord.ID, State: api.CheckStateRunning, Executors: request.Executors, Repeats: request.Repeats, Created: now, Results: []api.CheckValues{}}
-	if check.ID, err = checkIDMake(now); err != nil {
+	check := &api.Check{Run: runRecord.Identifier, State: api.CheckStateRunning, Executors: request.Executors, Repeats: request.Repeats, Created: now, Results: []api.CheckValues{}}
+	if check.Identifier, err = checkIDMake(now); err != nil {
 		return err
 	}
 	if check.Original, err = s.originalValues(runRecord); err != nil {
 		return err
 	}
 	s.mu.Lock()
-	s.checks[check.ID] = check
-	found.record.Checks = append(found.record.Checks, check.ID)
+	s.checks[check.Identifier] = check
+	found.record.Checks = append(found.record.Checks, check.Identifier)
 	s.runSave(found)
 	answer := *check
 	s.mu.Unlock()
@@ -492,7 +492,7 @@ func (s *server) checkRun(check *api.Check, runRecord api.Run) {
 func (s *server) checkSave(check *api.Check) error {
 	s.mu.Lock()
 	record := settingsMake().
-		set("id", check.ID).
+		set("id", check.Identifier).
 		set("run", check.Run).
 		set("state", check.State).
 		set("executors", strings.Join(check.Executors, ",")).
@@ -513,13 +513,13 @@ func (s *server) checkSave(check *api.Check) error {
 	s.mu.Unlock()
 	content := append(record.bytes(), '\n')
 	content = append(content, lines.Bytes()...)
-	return fileWriteAtomic(filepath.Join(s.stateFolder, "checks", check.ID+".txt"), content)
+	return fileWriteAtomic(filepath.Join(s.stateFolder, "checks", check.Identifier+".txt"), content)
 }
 
-func (s *server) checkRead(id string) (*api.Check, error) {
-	content, err := os.ReadFile(filepath.Join(s.stateFolder, "checks", id+".txt"))
-	if errors.Is(err, os.ErrNotExist) || strings.ContainsAny(id, "/\\.") {
-		return nil, api.ErrorMake(api.CodeCheckNotFound, "no check %q", id)
+func (s *server) checkRead(checkIdentifier string) (*api.Check, error) {
+	content, err := os.ReadFile(filepath.Join(s.stateFolder, "checks", checkIdentifier+".txt"))
+	if errors.Is(err, os.ErrNotExist) || strings.ContainsAny(checkIdentifier, "/\\.") {
+		return nil, api.ErrorMake(api.CodeCheckNotFound, "no check %q", checkIdentifier)
 	}
 	if err != nil {
 		return nil, err
@@ -529,11 +529,11 @@ func (s *server) checkRead(id string) (*api.Check, error) {
 	if err != nil {
 		return nil, err
 	}
-	check := &api.Check{ID: id, Run: record.get("run"), State: record.get("state"), Executors: listSplit(record.get("executors")), Repeats: int(record.getInt("repeats")),
-		Verdict: record.get("verdict"), Created: record.getTime("created"), Ended: record.getTime("ended"), Results: []api.CheckValues{}}
-	if record.get("first_value") != "" {
-		check.First = &api.ReplayDiffer{Code: api.CodeReplayDiverged, Turn: int(record.getInt("first_turn")), ValueName: record.get("first_value"), Executor: record.get("first_executor"),
-			Repeat: int(record.getInt("first_repeat")), Want: record.get("first_want"), Got: record.get("first_got"), FailureText: record.get("first_message")}
+	check := &api.Check{Identifier: checkIdentifier, Run: record.getText("run"), State: record.getText("state"), Executors: listSplit(record.getText("executors")), Repeats: int(record.getInt("repeats")),
+		Verdict: record.getText("verdict"), Created: record.getTime("created"), Ended: record.getTime("ended"), Results: []api.CheckValues{}}
+	if record.getText("first_value") != "" {
+		check.First = &api.ReplayDiffer{Code: api.CodeReplayDiverged, Turn: int(record.getInt("first_turn")), ValueName: record.getText("first_value"), Executor: record.getText("first_executor"),
+			Repeat: int(record.getInt("first_repeat")), Want: record.getText("first_want"), Got: record.getText("first_got"), FailureText: record.getText("first_message")}
 	}
 	for _, line := range strings.Split(string(body), "\n") {
 		f := strings.Split(line, "\t")
@@ -555,9 +555,9 @@ func (s *server) checkRead(id string) (*api.Check, error) {
 }
 
 func (s *server) checkShow(w http.ResponseWriter, r *http.Request) error {
-	id := r.PathValue("check")
+	checkIdentifier := r.PathValue("check")
 	s.mu.Lock()
-	live := s.checks[id]
+	live := s.checks[checkIdentifier]
 	var answer api.Check
 	if live != nil {
 		answer = *live
@@ -565,7 +565,7 @@ func (s *server) checkShow(w http.ResponseWriter, r *http.Request) error {
 	}
 	s.mu.Unlock()
 	if live == nil {
-		found, err := s.checkRead(id)
+		found, err := s.checkRead(checkIdentifier)
 		if err != nil {
 			return err
 		}

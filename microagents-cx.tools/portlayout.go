@@ -305,31 +305,31 @@ func systemNumberingCheck(paths []string) (problems []string) {
 			problems = append(problems, fileName+": name is not N00101-system-object.cx")
 			continue
 		}
-		number, _ := strconv.Atoi(m[1])
-		fileNumber, _ := strconv.Atoi(m[2])
+		systemIndex, _ := strconv.Atoi(m[1])
+		fileIndex, _ := strconv.Atoi(m[2])
 		switch {
-		case number == system && fileNumber == file+1:
-			file = fileNumber
-		case number == system+1 && fileNumber == 1:
-			system, file = number, 1
+		case systemIndex == system && fileIndex == file+1:
+			file = fileIndex
+		case systemIndex == system+1 && fileIndex == 1:
+			system, file = systemIndex, 1
 		default:
 			problems = append(problems, fmt.Sprintf("%s: expected N%03d%02d or N%03d01", fileName, system, file+1, system+1))
 		}
 	}
 	taken := map[string]string{}
 	names := systemNames(paths)
-	numbers := make([]string, 0, len(names))
-	for number := range names {
-		numbers = append(numbers, number)
+	systemIndexTexts := make([]string, 0, len(names))
+	for systemIndexText := range names {
+		systemIndexTexts = append(systemIndexTexts, systemIndexText)
 	}
-	sort.Strings(numbers)
-	for _, number := range numbers {
-		if names[number] == "" {
-			problems = append(problems, "system N"+number+": its files share no name prefix")
-		} else if other, found := taken[names[number]]; found {
-			problems = append(problems, fmt.Sprintf("system %s is in both N%s and N%s", names[number], other, number))
+	sort.Strings(systemIndexTexts)
+	for _, systemIndexText := range systemIndexTexts {
+		if names[systemIndexText] == "" {
+			problems = append(problems, "system N"+systemIndexText+": its files share no name prefix")
+		} else if other, found := taken[names[systemIndexText]]; found {
+			problems = append(problems, fmt.Sprintf("system %s is in both N%s and N%s", names[systemIndexText], other, systemIndexText))
 		}
-		taken[names[number]] = number
+		taken[names[systemIndexText]] = systemIndexText
 	}
 	return problems
 }
@@ -359,11 +359,11 @@ func systemNames(paths []string) map[string]string {
 		words[m[1]] = common[:n]
 	}
 	names := map[string]string{}
-	for number, common := range words {
-		if counts[number] == 1 && len(common) > 0 {
+	for systemIndexText, common := range words {
+		if counts[systemIndexText] == 1 && len(common) > 0 {
 			common = common[:len(common)-1]
 		}
-		names[number] = strings.Join(common, "-")
+		names[systemIndexText] = strings.Join(common, "-")
 	}
 	return names
 }

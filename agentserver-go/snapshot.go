@@ -53,8 +53,8 @@ func (s *server) objectRead(hash string) ([]byte, error) {
 
 // snapshotPath is the file of a snapshot. Snapshots are content addressed
 // and shared, so a run's snapshots outlive a deleted sandbox.
-func (s *server) snapshotPath(id string) string {
-	return filepath.Join(s.stateFolder, "snapshots", id+".txt")
+func (s *server) snapshotPath(snapshotIdentifier string) string {
+	return filepath.Join(s.stateFolder, "snapshots", snapshotIdentifier+".txt")
 }
 
 // fileStamp is the size and modification time of a file at its last
@@ -112,8 +112,8 @@ func (s *server) snapshotTake(sandbox string) (string, error) {
 	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].path < entries[j].path })
 	text := treeText(entries)
-	id := hashHex(text)
-	path := s.snapshotPath(id)
+	snapshotIdentifier := hashHex(text)
+	path := s.snapshotPath(snapshotIdentifier)
 	if _, err := os.Stat(path); err != nil {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			return "", err
@@ -125,7 +125,7 @@ func (s *server) snapshotTake(sandbox string) (string, error) {
 	s.stampsMu.Lock()
 	s.stamps[sandbox] = next
 	s.stampsMu.Unlock()
-	return id, nil
+	return snapshotIdentifier, nil
 }
 
 func (s *server) objectExists(hash string) bool {
@@ -137,8 +137,8 @@ func (s *server) objectExists(hash string) bool {
 }
 
 // snapshotRead reads a snapshot.
-func (s *server) snapshotRead(id string) ([]treeEntry, error) {
-	content, err := os.ReadFile(s.snapshotPath(id))
+func (s *server) snapshotRead(snapshotIdentifier string) ([]treeEntry, error) {
+	content, err := os.ReadFile(s.snapshotPath(snapshotIdentifier))
 	if err != nil {
 		return nil, err
 	}
@@ -154,11 +154,11 @@ func snapshotParse(content []byte) ([]treeEntry, error) {
 		if len(fields) != 3 {
 			return nil, fmt.Errorf("snapshot line %q is not path, size and hash", scanner.Text())
 		}
-		size, err := strconv.ParseInt(fields[1], 10, 64)
+		fileSizeBytes, err := strconv.ParseInt(fields[1], 10, 64)
 		if err != nil {
 			return nil, err
 		}
-		entries = append(entries, treeEntry{path: fields[0], bytes: size, hash: fields[2]})
+		entries = append(entries, treeEntry{path: fields[0], bytes: fileSizeBytes, hash: fields[2]})
 	}
 	return entries, scanner.Err()
 }
@@ -208,8 +208,8 @@ func (s *server) treeWrite(root string, entries []treeEntry) error {
 }
 
 // snapshotRestore writes a snapshot back to the sandbox's spiffs/.
-func (s *server) snapshotRestore(sandbox, id string) error {
-	entries, err := s.snapshotRead(id)
+func (s *server) snapshotRestore(sandbox, snapshotIdentifier string) error {
+	entries, err := s.snapshotRead(snapshotIdentifier)
 	if err != nil {
 		return err
 	}

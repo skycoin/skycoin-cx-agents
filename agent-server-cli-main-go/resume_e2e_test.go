@@ -48,7 +48,7 @@ func TestIntegrationExactResume(t *testing.T) {
 		if plain.State != api.RunStateIdle || plain.Turns[0].Totals.Rounds != c.rounds {
 			t.Fatalf("%s unpaused run %s %+v", c.agent, plain.State, plain.Turns[0].Totals)
 		}
-		plainTape := e.tape(plain.ID, 1)
+		plainTape := e.tape(plain.Identifier, 1)
 		plainTree := e.sandboxTree(plainBox)
 		for k := 0; k < c.pauses; k++ {
 			sandbox := fmt.Sprintf("%s-resume%d", c.agent, k)
@@ -58,7 +58,7 @@ func TestIntegrationExactResume(t *testing.T) {
 			deadline := time.Now().Add(60 * time.Second)
 			for {
 				var r api.Run
-				e.json(&r, "run", "show", started.ID)
+				e.json(&r, "run", "show", started.Identifier)
 				if r.Turns[0].Totals.Rounds >= k {
 					break
 				}
@@ -67,19 +67,19 @@ func TestIntegrationExactResume(t *testing.T) {
 				}
 				time.Sleep(10 * time.Millisecond)
 			}
-			e.run("run", "pause", started.ID)
-			checkpointed := e.runWaitState(started.ID, api.RunStateCheckpointed)
+			e.run("run", "pause", started.Identifier)
+			checkpointed := e.runWaitState(started.Identifier, api.RunStateCheckpointed)
 			done := checkpointed.Turns[0].Totals.Rounds
 			if done != k {
 				t.Logf("%s round %d: the checkpoint came after %d rounds", c.agent, k, done)
 			}
 			e.run("cache", "clear")
-			e.run("run", "resume", started.ID)
-			resumed := e.runWait(started.ID)
+			e.run("run", "resume", started.Identifier)
+			resumed := e.runWait(started.Identifier)
 			if resumed.State != api.RunStateIdle {
 				t.Fatalf("%s round %d: resumed run %s", c.agent, k, resumed.State)
 			}
-			if !bytes.Equal(e.tape(resumed.ID, 1), plainTape) {
+			if !bytes.Equal(e.tape(resumed.Identifier, 1), plainTape) {
 				t.Fatalf("%s round %d: the resumed tape differs from the unpaused one", c.agent, k)
 			}
 			if e.sandboxTree(sandbox) != plainTree {

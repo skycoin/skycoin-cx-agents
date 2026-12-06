@@ -53,7 +53,7 @@ func TestIntegrationFileHistory(t *testing.T) {
 	r := e.runStartWait("-sandbox", "hist", "-agent", "femtoclaw", "-message", turn1, "-clock", "1796225984")
 	e.run("file", "rm", "hist", "a.txt")
 	turn2 := toolDirective("edit_file", map[string]any{"path": "/spiffs/b.txt", "old_string": "bee", "new_string": "BEE"})
-	r = e.sendWait(r.ID, turn2)
+	r = e.sendWait(r.Identifier, turn2)
 	if r.State != api.RunStateIdle || r.Turns[1].StartSnapshot == "" || r.Turns[1].EndSnapshot == "" {
 		t.Fatalf("run %s %+v", r.State, r.Turns)
 	}
@@ -64,7 +64,7 @@ func TestIntegrationFileHistory(t *testing.T) {
 
 	// Each write of a.txt and b.txt, in order, and the state before it.
 	var rows []api.Operation
-	e.json(&rows, "ops", r.ID, "-kind", "file")
+	e.json(&rows, "ops", r.Identifier, "-kind", "file")
 	type opWant struct {
 		seq  int
 		a, b string
@@ -85,7 +85,7 @@ func TestIntegrationFileHistory(t *testing.T) {
 		t.Fatalf("writes of a.txt and b.txt: %+v", rows)
 	}
 	for _, w := range writes {
-		result := e.revert(r.ID, "op:"+strconv.Itoa(w.seq))
+		result := e.revert(r.Identifier, "op:"+strconv.Itoa(w.seq))
 		if got := e.fileOr("hist", "a.txt"); got != w.a {
 			t.Errorf("before op %d: a.txt %q, want %q", w.seq, got, w.a)
 		}
@@ -101,7 +101,7 @@ func TestIntegrationFileHistory(t *testing.T) {
 	// the last write gives the files of turn 1's end.
 	for _, op := range rows {
 		if op.Turn == 2 {
-			e.revert(r.ID, "op:"+strconv.Itoa(op.Sequence))
+			e.revert(r.Identifier, "op:"+strconv.Itoa(op.Sequence))
 			if e.sandboxTree("hist") != r.Turns[1].StartSnapshot {
 				t.Fatal("revert before the first op of turn 2 is not turn 2's start")
 			}
@@ -109,52 +109,52 @@ func TestIntegrationFileHistory(t *testing.T) {
 		}
 	}
 
-	e.revert(r.ID, "run")
+	e.revert(r.Identifier, "run")
 	if e.sandboxTree("hist") != r.Turns[0].StartSnapshot {
 		t.Fatal("revert before the run is not the run's start")
 	}
-	result := e.revert(r.ID, "turn:2")
+	result := e.revert(r.Identifier, "turn:2")
 	if e.sandboxTree("hist") != r.Turns[1].StartSnapshot || result.TreeHash != r.Turns[1].StartSnapshot {
 		t.Fatal("revert before turn 2 is not turn 2's start")
 	}
 	before := e.sandboxTree("hist")
-	dry := e.revert(r.ID, "run", "-dry-run")
+	dry := e.revert(r.Identifier, "run", "-dry-run")
 	if !dry.DryRun || len(dry.Changes) == 0 || e.sandboxTree("hist") != before {
 		t.Fatalf("dry run %+v changed the folder", dry)
 	}
-	undo := e.revert(r.ID, "snapshot:"+endTree)
+	undo := e.revert(r.Identifier, "snapshot:"+endTree)
 	if e.sandboxTree("hist") != endTree {
 		t.Fatal("revert to a snapshot did not give it back")
 	}
-	e.revert(r.ID, "snapshot:"+undo.HistoryEntry)
+	e.revert(r.Identifier, "snapshot:"+undo.HistoryEntry)
 	if e.sandboxTree("hist") != before {
 		t.Fatal("a revert was not undone by reverting to its history entry")
 	}
-	e.revert(r.ID, "snapshot:"+endTree)
+	e.revert(r.Identifier, "snapshot:"+endTree)
 
-	diff := e.run("diff", r.ID)
+	diff := e.run("diff", r.Identifier)
 	if !strings.Contains(diff, "+++ b/b.txt") || !strings.Contains(diff, "+BEE") {
 		t.Fatalf("run diff:\n%s", diff)
 	}
-	if opDiff := e.run("diff", r.ID, "-op", strconv.Itoa(writes[1].seq)); !strings.Contains(opDiff, "-two") || !strings.Contains(opDiff, "+2") {
+	if opDiff := e.run("diff", r.Identifier, "-op", strconv.Itoa(writes[1].seq)); !strings.Contains(opDiff, "-two") || !strings.Contains(opDiff, "+2") {
 		t.Fatalf("op diff:\n%s", opDiff)
 	}
-	if turnDiff := e.run("diff", r.ID, "-turn", "2", "-path", "b.txt"); !strings.Contains(turnDiff, "-bee") || strings.Contains(turnDiff, "a.txt") {
+	if turnDiff := e.run("diff", r.Identifier, "-turn", "2", "-path", "b.txt"); !strings.Contains(turnDiff, "-bee") || strings.Contains(turnDiff, "a.txt") {
 		t.Fatalf("turn 2 diff:\n%s", turnDiff)
 	}
 
 	// A later run that changes b.txt makes revert of the first a conflict.
 	later := e.runStartWait("-sandbox", "hist", "-agent", "femtoclaw", "-message", toolDirective("write_file", map[string]any{"path": "/spiffs/b.txt", "content": "later"}))
-	if out, err := e.runErr("revert", r.ID, "-before", "run"); err == nil || !strings.Contains(out, api.CodeRevertConflict) || !strings.Contains(out, later.ID) {
+	if out, err := e.runErr("revert", r.Identifier, "-before", "run"); err == nil || !strings.Contains(out, api.CodeRevertConflict) || !strings.Contains(out, later.Identifier) {
 		t.Fatalf("revert over a later run: %v %s", err, out)
 	}
-	e.revert(r.ID, "run", "-force", "-path", "b.txt")
+	e.revert(r.Identifier, "run", "-force", "-path", "b.txt")
 	if e.fileOr("hist", "b.txt") != "absent" {
 		t.Fatal("forced revert of b.txt")
 	}
 
 	var copied api.Sandbox
-	e.json(&copied, "sandbox", "create", "copy", "-from-run", r.ID, "-turn", "1")
+	e.json(&copied, "sandbox", "create", "copy", "-from-run", r.Identifier, "-turn", "1")
 	if copied.TreeHash != r.Turns[0].EndSnapshot {
 		t.Fatal("a sandbox from a run's turn 1 is not its end")
 	}
@@ -168,7 +168,7 @@ func TestIntegrationFileHistory(t *testing.T) {
 	if filesCount(t, filepath.Join(e.data, "objects")) != objects || filesCount(t, filepath.Join(e.data, "snapshots")) != snapshots {
 		t.Fatal("a sandbox with history off wrote objects or snapshots")
 	}
-	if out, err := e.runErr("revert", offRun.ID, "-before", "run"); err == nil || !strings.Contains(out, api.CodeHistoryOff) {
+	if out, err := e.runErr("revert", offRun.Identifier, "-before", "run"); err == nil || !strings.Contains(out, api.CodeHistoryOff) {
 		t.Fatalf("revert with history off: %v %s", err, out)
 	}
 
@@ -177,11 +177,11 @@ func TestIntegrationFileHistory(t *testing.T) {
 	first := e.runStartWait("-sandbox", "capped", "-agent", "femtoclaw", "-message", turn1)
 	e.runStartWait("-sandbox", "capped", "-agent", "femtoclaw", "-message", turn2)
 	var pruned api.Run
-	e.json(&pruned, "run", "show", first.ID)
+	e.json(&pruned, "run", "show", first.Identifier)
 	if pruned.HistoryPruned == "" {
 		t.Fatal("a sandbox over its cap pruned nothing")
 	}
-	if out, err := e.runErr("revert", first.ID, "-before", "op:"+strconv.Itoa(writes[0].seq)); err == nil || !strings.Contains(out, api.CodeHistoryOff) {
+	if out, err := e.runErr("revert", first.Identifier, "-before", "op:"+strconv.Itoa(writes[0].seq)); err == nil || !strings.Contains(out, api.CodeHistoryOff) {
 		t.Fatalf("revert before an op of a pruned run: %v %s", err, out)
 	}
 }

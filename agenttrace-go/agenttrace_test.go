@@ -47,7 +47,7 @@ func TestFunctionalExchangeEventsPairToolUseWithResult(t *testing.T) {
 		t.Fatalf("second exchange gave %+v", second)
 	}
 	tool := second[0]
-	if tool.ToolName != "read_file" || tool.ToolID != "t1" || string(tool.ToolInput) != `{"path":"/spiffs/a"}` || tool.ToolResult != "hello" || tool.StartNano != 150 || tool.DurationNano != 20 {
+	if tool.ToolName != "read_file" || tool.ToolCallIdentifier != "t1" || string(tool.ToolInput) != `{"path":"/spiffs/a"}` || tool.ToolResult != "hello" || tool.StartNano != 150 || tool.DurationNano != 20 {
 		t.Errorf("tool event %+v", tool)
 	}
 	if rest := tracer.ExchangeFinish(); len(rest) != 0 {

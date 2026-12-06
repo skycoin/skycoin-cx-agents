@@ -128,7 +128,7 @@ type Turn struct {
 
 // Run is the answer of run show and run start.
 type Run struct {
-	ID             string    `json:"id"`
+	Identifier     string    `json:"id"`
 	Sandbox        string    `json:"sandbox"`
 	Agent          string    `json:"agent"`
 	AgentTreeHash  string    `json:"agent_tree_hash"`
@@ -163,17 +163,17 @@ type Run struct {
 
 // RunSummary is one row of run list.
 type RunSummary struct {
-	ID        string    `json:"id"`
-	Sandbox   string    `json:"sandbox"`
-	Agent     string    `json:"agent"`
-	Mode      string    `json:"mode"`
-	State     string    `json:"state"`
-	Turns     int       `json:"turns"`
-	TokensIn  int64     `json:"tokens_in"`
-	TokensOut int64     `json:"tokens_out"`
-	CostUSD   float64   `json:"cost_usd"`
-	Created   time.Time `json:"created"`
-	Updated   time.Time `json:"updated"`
+	Identifier string    `json:"id"`
+	Sandbox    string    `json:"sandbox"`
+	Agent      string    `json:"agent"`
+	Mode       string    `json:"mode"`
+	State      string    `json:"state"`
+	Turns      int       `json:"turns"`
+	TokensIn   int64     `json:"tokens_in"`
+	TokensOut  int64     `json:"tokens_out"`
+	CostUSD    float64   `json:"cost_usd"`
+	Created    time.Time `json:"created"`
+	Updated    time.Time `json:"updated"`
 }
 
 // RunListFilter narrows run list.
@@ -578,17 +578,17 @@ type CheckValues struct {
 // Check is a determinism check of a run: every turn replayed on each
 // executor, repeats times, from its start snapshot in a scratch folder.
 type Check struct {
-	ID        string        `json:"id"`
-	Run       string        `json:"run"`
-	State     string        `json:"state"`
-	Executors []string      `json:"executors"`
-	Repeats   int           `json:"repeats"`
-	Verdict   string        `json:"verdict,omitempty"`
-	Original  []CheckValues `json:"original"`
-	Results   []CheckValues `json:"results"`
-	First     *ReplayDiffer `json:"first_difference,omitempty"`
-	Created   time.Time     `json:"created"`
-	Ended     time.Time     `json:"ended,omitzero"`
+	Identifier string        `json:"id"`
+	Run        string        `json:"run"`
+	State      string        `json:"state"`
+	Executors  []string      `json:"executors"`
+	Repeats    int           `json:"repeats"`
+	Verdict    string        `json:"verdict,omitempty"`
+	Original   []CheckValues `json:"original"`
+	Results    []CheckValues `json:"results"`
+	First      *ReplayDiffer `json:"first_difference,omitempty"`
+	Created    time.Time     `json:"created"`
+	Ended      time.Time     `json:"ended,omitzero"`
 }
 
 // Check states and verdicts.

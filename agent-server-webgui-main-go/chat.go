@@ -15,7 +15,7 @@ import (
 // chatPage is a conversation with an agent in a sandbox: a new run on the
 // first message, the same run for each next one, the agent's work live
 // beside it.
-func chatPage(p *page, runID string) {
+func chatPage(p *page, runIdentifier string) {
 	errorLine := elementCreate("div", attrs{"class": "error", "data-test": "error"})
 	bubbles := elementCreate("div", attrs{"class": "bubbles", "data-test": "bubbles"})
 	activity := elementCreate("div", attrs{"class": "log", "data-test": "activity"})
@@ -40,7 +40,7 @@ func chatPage(p *page, runID string) {
 
 	bubblesRender := func() {
 		clear(bubbles)
-		if run.ID == "" {
+		if run.Identifier == "" {
 			childrenAdd(bubbles, elementCreate("p", attrs{"class": "empty"}, "Pick a sandbox and an agent, then send a message. The stub backend answers for free; try [[tool write_file {\"path\":\"/spiffs/a.txt\",\"content\":\"hi\"}]]."))
 			return
 		}
@@ -62,14 +62,14 @@ func chatPage(p *page, runID string) {
 	}
 
 	follow := func() {
-		if following || run.ID == "" {
+		if following || run.Identifier == "" {
 			return
 		}
 		following = true
 		after := 0
 		go func() {
 			defer func() { following = false }()
-			after = p.eventsFollow(run.ID, after, func(e agenttrace.Event) {
+			after = p.eventsFollow(run.Identifier, after, func(e agenttrace.Event) {
 				childrenAdd(activity, eventRow(e))
 				activity.Set("scrollTop", activity.Get("scrollHeight"))
 				if e.Kind == agenttrace.KindState || e.Kind == agenttrace.KindLLM {
@@ -81,20 +81,20 @@ func chatPage(p *page, runID string) {
 	}
 
 	render = func() {
-		if run.ID != "" {
-			if shown, err := client.RunShow(run.ID); err == nil {
+		if run.Identifier != "" {
+			if shown, err := client.RunShow(run.Identifier); err == nil {
 				run = shown
 			}
 		}
 		bubblesRender()
 		clear(controls)
 		clear(runLine)
-		if run.ID == "" {
+		if run.Identifier == "" {
 			setup.Get("style").Set("display", "")
 			return
 		}
 		setup.Get("style").Set("display", "none")
-		childrenAdd(runLine, elementCreate("a", attrs{"href": "#/runs/" + run.ID, "class": "mono"}, run.ID), " · ", run.Agent+" in "+run.Sandbox+" · "+run.Backend+" · ", badge(run.State))
+		childrenAdd(runLine, elementCreate("a", attrs{"href": "#/runs/" + run.Identifier, "class": "mono"}, run.Identifier), " · ", run.Agent+" in "+run.Sandbox+" · "+run.Backend+" · ", badge(run.State))
 		if run.Boundary != "" {
 			childrenAdd(runLine, " held at "+run.Boundary+" ("+run.Reason+")")
 		} else if run.Reason != "" {
@@ -114,7 +114,7 @@ func chatPage(p *page, runID string) {
 			return
 		}
 		var err error
-		if run.ID == "" {
+		if run.Identifier == "" {
 			sandboxName := strings.TrimSpace(elementValueText(newSandbox))
 			if sandboxName != "" {
 				if _, err = client.SandboxCreate(api.SandboxCreate{SandboxName: sandboxName}); err != nil {
@@ -130,11 +130,11 @@ func chatPage(p *page, runID string) {
 			}
 			run, err = client.RunStart(request)
 			if err == nil {
-				window.Get("history").Call("replaceState", nil, "", "#/chat/"+run.ID)
+				window.Get("history").Call("replaceState", nil, "", "#/chat/"+run.Identifier)
 			}
 		} else {
 			var sent api.RunSent
-			sent, err = client.RunSend(run.ID, userRequestText)
+			sent, err = client.RunSend(run.Identifier, userRequestText)
 			run = sent.Run
 		}
 		errorShow(errorLine, err)
@@ -179,8 +179,8 @@ func chatPage(p *page, runID string) {
 		for _, b := range backends {
 			childrenAdd(backend, elementCreate("option", attrs{"value": b.BackendName}, fmt.Sprintf("%s (%s)", b.BackendName, b.Model)))
 		}
-		if strings.HasPrefix(runID, "r-") {
-			run.ID = runID
+		if strings.HasPrefix(runIdentifier, "r-") {
+			run.Identifier = runIdentifier
 		}
 		render()
 	}()

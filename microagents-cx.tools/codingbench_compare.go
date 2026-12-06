@@ -163,7 +163,7 @@ func compareModelName(run compareRun) string {
 
 // comparePassRate is the tasks solved per model and agent in each group of
 // groups, "all" or a tier or category, as N of M bars.
-func comparePassRate(runs []compareRun, id, title string, groups []string) chartSection {
+func comparePassRate(runs []compareRun, anchorIdentifier, title string, groups []string) chartSection {
 	var pgs []passGroup
 	for _, g := range groups {
 		pg := passGroup{label: g}
@@ -190,7 +190,7 @@ func comparePassRate(runs []compareRun, id, title string, groups []string) chart
 	}
 	note := fmt.Sprintf("Each bar is the M tasks of its group, one cell per task, on one scale for the whole chart: dark the N tasks solved, light the rest. A task counts as solved when %s of its runs solved it, judged by the task checks on the files the model left.", compareRunsPasses(runs))
 	svg, height := passChartSVG(title, note, pgs)
-	return chartSection{id: id, title: title, body: svg, height: height, png: id}
+	return chartSection{anchorIdentifier: anchorIdentifier, title: title, body: svg, height: height, png: anchorIdentifier}
 }
 
 // compareTaskGrid is the runs of every task per model and agent, split by
@@ -246,8 +246,8 @@ func compareTaskGrid(runs []compareRun) []chartSection {
 			title += fmt.Sprintf(", part %d of %d", i+1, len(pages))
 		}
 		svg, height := taskGridSVG(title, note, columns, page)
-		id := fmt.Sprintf("tasks-%d", i+1)
-		sections = append(sections, chartSection{id: id, title: title, body: svg, height: height, png: id})
+		anchorIdentifier := fmt.Sprintf("tasks-%d", i+1)
+		sections = append(sections, chartSection{anchorIdentifier: anchorIdentifier, title: title, body: svg, height: height, png: anchorIdentifier})
 	}
 	return sections
 }
@@ -311,7 +311,7 @@ func compareLatency(runs []compareRun) chartSection {
 		y += 34
 	}
 	height := int(y) + 30
-	return chartSection{id: "latency", title: "Model time per round",
+	return chartSection{anchorIdentifier: "latency", title: "Model time per round",
 		note: "The network time of each round in the recording: the port's request through backendstore post and the serve on 127.0.0.1 to the API and back, so it holds the start of that process and the loopback hops as well as the API round trip.",
 		body: compareSVG(height, b.String()), height: height}
 }
@@ -374,11 +374,11 @@ func compareTokens(runs []compareRun, out bool) chartSection {
 	}
 	height := int(y) + 20
 	if out {
-		return chartSection{id: "tokens-out", title: "Output tokens per task",
+		return chartSection{anchorIdentifier: "tokens-out", title: "Output tokens per task",
 			note: "The mean output_tokens per run of a task, over both agents and every run, from the usage field of each reply.",
 			body: compareSVG(height, b.String()), height: height}
 	}
-	return chartSection{id: "tokens-in", title: "Prompt tokens per task",
+	return chartSection{anchorIdentifier: "tokens-in", title: "Prompt tokens per task",
 		note: "The mean prompt tokens per run of a task, over both agents and every run: input_tokens plus cache_creation_input_tokens plus cache_read_input_tokens from the usage field of each reply.",
 		body: compareSVG(height, b.String()), height: height}
 }
@@ -424,7 +424,7 @@ func compareCost(runs []compareRun) chartSection {
 		chartText(&b, float64(compareBarX)+barWidth*l.cost/maxValue+8, y, "t", "start", fmt.Sprintf("$%.4f", l.cost))
 	}
 	height := int(y) + 24
-	return chartSection{id: "cost", title: "Cost per model and agent",
+	return chartSection{anchorIdentifier: "cost", title: "Cost per model and agent",
 		note: "US dollars for every run of every task, from the tokens of each reply's usage at the list price per million tokens: input, output, cache writes at 125 percent and cache reads at 10 percent of input.",
 		body: compareSVG(height, b.String()), height: height}
 }
@@ -498,7 +498,7 @@ func compareHarness(runs []compareRun) chartSection {
 		}
 	}
 	height := int(y) + 24
-	return chartSection{id: "harness", title: "Local work per round in each harness",
+	return chartSection{anchorIdentifier: "harness", title: "Local work per round in each harness",
 		note: "Each harness replays the recorded model traffic. Mean milliseconds per round of encode (build the request), decode (parse the reply) and other (tools, files and agent logic). Network and model time are left out. cx-wasm reads a 1 ms clock.",
 		body: compareSVG(height, b.String()), height: height}
 }
@@ -527,15 +527,15 @@ func compareModelRuns(c *config) error {
 	fmt.Fprintf(&page, comparePageHead, html.EscapeString(title))
 	fmt.Fprintf(&page, "<h1>%s</h1>\n<p class=\"lead\">The model runs %s side by side, from their metrics.tsv files. Every number is measured on real model replies. The scripted stub runs are a harness check with scripted answers and are not here.</p>\n<nav>", html.EscapeString(title), html.EscapeString(strings.Join(c.compareRuns, ", ")))
 	for _, s := range sections {
-		fmt.Fprintf(&page, `<a href="#%s">%s</a> `, s.id, html.EscapeString(s.title))
+		fmt.Fprintf(&page, `<a href="#%s">%s</a> `, s.anchorIdentifier, html.EscapeString(s.title))
 	}
 	page.WriteString("</nav>\n")
 	for _, s := range sections {
 		if s.png != "" {
-			fmt.Fprintf(&page, "<section id=\"%s\">%s</section>\n", s.id, s.body)
+			fmt.Fprintf(&page, "<section id=\"%s\">%s</section>\n", s.anchorIdentifier, s.body)
 			continue
 		}
-		fmt.Fprintf(&page, "<section id=\"%s\"><h2>%s</h2><p>%s</p>%s</section>\n", s.id, html.EscapeString(s.title), html.EscapeString(s.note), s.body)
+		fmt.Fprintf(&page, "<section id=\"%s\"><h2>%s</h2><p>%s</p>%s</section>\n", s.anchorIdentifier, html.EscapeString(s.title), html.EscapeString(s.note), s.body)
 	}
 	page.WriteString(chartPageTail)
 	htmlPath := filepath.Join(c.runs, c.run+".compare.html")
@@ -560,7 +560,7 @@ func compareModelRuns(c *config) error {
 	fmt.Printf("wrote %s and %s\n", mdPath, htmlPath)
 	for _, s := range sections {
 		if s.png == "" {
-			fmt.Printf("section %s %dx%d\n", s.id, compareWidth+32, s.height+150)
+			fmt.Printf("section %s %dx%d\n", s.anchorIdentifier, compareWidth+32, s.height+150)
 		}
 	}
 	return nil

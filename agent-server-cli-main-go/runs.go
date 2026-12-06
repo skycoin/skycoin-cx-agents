@@ -60,14 +60,14 @@ func runStart(c *cli, args []string) error {
 		return err
 	}
 	if *follow {
-		return c.logStream(answer.ID, api.EventsFilter{}, true)
+		return c.logStream(answer.Identifier, api.EventsFilter{}, true)
 	}
 	return runPrint(c, answer)
 }
 
 func runPrint(c *cli, answer api.Run) error {
 	return c.answerPrint(answer, func(w io.Writer) {
-		fmt.Fprintf(w, "run\t%s\nstate\t%s", answer.ID, answer.State)
+		fmt.Fprintf(w, "run\t%s\nstate\t%s", answer.Identifier, answer.State)
 		if answer.Reason != "" {
 			fmt.Fprintf(w, " (%s)", answer.Reason)
 		}
@@ -136,7 +136,7 @@ func runSend(c *cli, args []string) error {
 	if *follow {
 		return c.logStream(positional[0], api.EventsFilter{Turn: answer.Turn}, true)
 	}
-	if c.json {
+	if c.jsonChosen {
 		return c.answerPrint(answer, nil)
 	}
 	fmt.Fprintf(c.out, "turn %d\n", answer.Turn)
@@ -177,7 +177,7 @@ func runList(c *cli, args []string) error {
 	return c.answerPrint(answer, func(w io.Writer) {
 		fmt.Fprintln(w, "RUN\tSANDBOX\tAGENT\tMODE\tSTATE\tTURNS\tTOKENS IN\tOUT\tCOST")
 		for _, r := range answer {
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%d\t%d\t%d\t$%.6f\n", r.ID, r.Sandbox, r.Agent, r.Mode, r.State, r.Turns, r.TokensIn, r.TokensOut, r.CostUSD)
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%d\t%d\t%d\t$%.6f\n", r.Identifier, r.Sandbox, r.Agent, r.Mode, r.State, r.Turns, r.TokensIn, r.TokensOut, r.CostUSD)
 		}
 	})
 }

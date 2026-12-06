@@ -142,7 +142,7 @@ func (s *server) stateFolderPrepare() error {
 	serverFile := filepath.Join(s.stateFolder, "server.txt")
 	existing, err := settingsRead(serverFile)
 	if err == nil {
-		if format := existing.get("format"); format != stateFolderLayoutVersionText {
+		if format := existing.getText("format"); format != stateFolderLayoutVersionText {
 			return fmt.Errorf("data folder %s has format %q, this server reads %q", s.stateFolder, format, stateFolderLayoutVersionText)
 		}
 		return nil

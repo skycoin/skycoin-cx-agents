@@ -47,7 +47,7 @@ func TestIntegrationReplayAndCheck(t *testing.T) {
 		"[[then]]" + toolDirective("edit_file", map[string]any{"path": "/spiffs/loop.cx", "old_string": "20000000", "new_string": "2000"}) +
 		"[[then]]" + toolDirective("run_cx", map[string]any{"files": []string{"/spiffs/loop.cx"}})
 	r := e.runStartWait("-sandbox", "det", "-agent", "femtoclaw", "-code-tools", "run_cx", "-message", turn1, "-clock", "1796225984")
-	r = e.sendWait(r.ID, toolDirective("write_file", map[string]any{"path": "/spiffs/notes.md", "content": "# two\n"}))
+	r = e.sendWait(r.Identifier, toolDirective("write_file", map[string]any{"path": "/spiffs/notes.md", "content": "# two\n"}))
 	if r.State != api.RunStateIdle || len(r.Turns) != 2 {
 		t.Fatalf("run %s %+v", r.State, r.Turns)
 	}
@@ -55,9 +55,9 @@ func TestIntegrationReplayAndCheck(t *testing.T) {
 
 	for _, executor := range []string{"old", "vm"} {
 		var started api.Run
-		e.json(&started, "replay", r.ID, "-executor", executor)
-		replayed := e.runWaitState(started.ID, api.RunStateFinished)
-		if replayed.ReplayOf != r.ID || replayed.Replay == nil || !replayed.Replay.Same || len(replayed.Turns) != 2 {
+		e.json(&started, "replay", r.Identifier, "-executor", executor)
+		replayed := e.runWaitState(started.Identifier, api.RunStateFinished)
+		if replayed.ReplayOf != r.Identifier || replayed.Replay == nil || !replayed.Replay.Same || len(replayed.Turns) != 2 {
 			t.Fatalf("replay on %s: %+v first %+v", executor, replayed.Replay, replayed.Replay.First)
 		}
 		if replayed.Turns[1].EndSnapshot != r.Turns[1].EndSnapshot {
@@ -69,8 +69,8 @@ func TestIntegrationReplayAndCheck(t *testing.T) {
 	}
 
 	var started api.Check
-	e.json(&started, "check", r.ID, "-executors", executors, "-repeats", "2")
-	done := e.checkWait(started.ID)
+	e.json(&started, "check", r.Identifier, "-executors", executors, "-repeats", "2")
+	done := e.checkWait(started.Identifier)
 	want := len(strings.Split(executors, ",")) * 2 * 2
 	if done.Verdict != api.VerdictSame || len(done.Results) != want {
 		t.Fatalf("check: %s, %d results, want %d: %+v", done.Verdict, len(done.Results), want, done.First)
@@ -80,19 +80,19 @@ func TestIntegrationReplayAndCheck(t *testing.T) {
 			t.Fatalf("check values %+v", v)
 		}
 	}
-	if !strings.Contains(e.run("check", "show", started.ID), "same") {
+	if !strings.Contains(e.run("check", "show", started.Identifier), "same") {
 		t.Fatal("check show text")
 	}
 
-	tapePath := filepath.Join(e.data, "runs", r.ID, "turn-1.tape")
+	tapePath := filepath.Join(e.data, "runs", r.Identifier, "turn-1.tape")
 	tape, _ := os.ReadFile(tapePath)
 	changed := bytes.Replace(tape, []byte("You are FemtoClaw"), []byte("You are FemtoClax"), 1)
 	if bytes.Equal(changed, tape) {
 		t.Fatal("the tape has no system prompt to change")
 	}
 	os.WriteFile(tapePath, changed, 0o600)
-	e.json(&started, "check", r.ID, "-executors", "vm", "-repeats", "1")
-	differs := e.checkWait(started.ID)
+	e.json(&started, "check", r.Identifier, "-executors", "vm", "-repeats", "1")
+	differs := e.checkWait(started.Identifier)
 	if differs.Verdict != api.VerdictDiffers || differs.First == nil || differs.First.Turn != 1 || differs.First.ValueName != "tape" || !strings.Contains(differs.First.FailureText, "net-request body") {
 		t.Fatalf("changed tape: %s %+v", differs.Verdict, differs.First)
 	}

@@ -51,9 +51,9 @@ func TestIntegrationExportImport(t *testing.T) {
 	message := toolDirective("write_file", map[string]any{"path": "/spiffs/a.txt", "content": "one\ntwo\n"}) +
 		"[[then]]" + toolDirective("edit_file", map[string]any{"path": "/spiffs/a.txt", "old_string": "two", "new_string": "2"})
 	r := from.runStartWait("-sandbox", "src", "-agent", "femtoclaw", "-message", message, "-clock", "1796225984")
-	r = from.sendWait(r.ID, toolDirective("read_file", map[string]any{"path": "/spiffs/a.txt"}))
+	r = from.sendWait(r.Identifier, toolDirective("read_file", map[string]any{"path": "/spiffs/a.txt"}))
 	archive := filepath.Join(t.TempDir(), "run.tar")
-	if out, err := from.runErr("export", r.ID, "-o", archive); err != nil {
+	if out, err := from.runErr("export", r.Identifier, "-o", archive); err != nil {
 		t.Fatalf("export: %v %s", err, out)
 	}
 	content, err := os.ReadFile(archive)
@@ -67,25 +67,25 @@ func TestIntegrationExportImport(t *testing.T) {
 	to := e2eStart(t, cx)
 	var imported api.Run
 	to.json(&imported, "import", archive)
-	if imported.State != api.RunStateImported || imported.ReplayOf != r.ID || len(imported.Turns) != 2 || imported.ID == r.ID {
+	if imported.State != api.RunStateImported || imported.ReplayOf != r.Identifier || len(imported.Turns) != 2 || imported.Identifier == r.Identifier {
 		t.Fatalf("imported %+v", imported)
 	}
 	var replay api.Run
-	to.json(&replay, "replay", imported.ID, "-executor", "vm")
-	done := to.runWaitState(replay.ID, api.RunStateFinished)
+	to.json(&replay, "replay", imported.Identifier, "-executor", "vm")
+	done := to.runWaitState(replay.Identifier, api.RunStateFinished)
 	if done.Replay == nil || !done.Replay.Same {
 		t.Fatalf("replay of the import: %+v", done.Replay)
 	}
 	var check api.Check
-	to.json(&check, "check", imported.ID, "-executors", "old,vm", "-repeats", "1")
-	if result := to.checkWait(check.ID); result.Verdict != api.VerdictSame {
+	to.json(&check, "check", imported.Identifier, "-executors", "old,vm", "-repeats", "1")
+	if result := to.checkWait(check.Identifier); result.Verdict != api.VerdictSame {
 		t.Fatalf("check of the import: %s %+v", result.Verdict, result.First)
 	}
-	if diff := to.run("diff", imported.ID); !strings.Contains(diff, "+one") {
+	if diff := to.run("diff", imported.Identifier); !strings.Contains(diff, "+one") {
 		t.Fatalf("diff of the import:\n%s", diff)
 	}
 	again := filepath.Join(t.TempDir(), "again.tar")
-	to.run("export", imported.ID, "-o", again)
+	to.run("export", imported.Identifier, "-o", again)
 
 	changed := tarRewrite(t, content, func(name string, body []byte) []byte {
 		if name == "run/turn-1.answer.txt" {

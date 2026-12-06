@@ -57,7 +57,7 @@ func TestIntegrationModelCache(t *testing.T) {
 	if second.Totals.CacheHits != 2 || second.Totals.CacheMisses != 0 || second.Totals.CostUSD != 0 {
 		t.Fatalf("second run cache %+v", second.Totals)
 	}
-	if !bytes.Equal(e.tape(first.ID, 1), e.tape(second.ID, 1)) {
+	if !bytes.Equal(e.tape(first.Identifier, 1), e.tape(second.Identifier, 1)) {
 		t.Fatal("the tapes of the two runs differ")
 	}
 	var shown api.Cache
@@ -92,15 +92,15 @@ func TestIntegrationModelCache(t *testing.T) {
 
 	var started api.Run
 	e.json(&started, "run", "start", "-sandbox", "s9", "-agent", "femtoclaw", "-backend", "pricey", "-max-cost-usd", "1", "-message", message)
-	paused := e.runWaitState(started.ID, api.RunStatePaused)
+	paused := e.runWaitState(started.Identifier, api.RunStatePaused)
 	if paused.Reason != api.ReasonCostLimit || paused.Boundary != api.BoundaryModel {
 		t.Fatalf("paused %s at %s, want cost_limit at model", paused.Reason, paused.Boundary)
 	}
 	if out, err := e.runErr("file", "put", "s9", "x.txt", "-"); err == nil {
 		t.Fatalf("a file write to the sandbox of a paused run: %s", out)
 	}
-	e.run("run", "resume", started.ID, "-max-cost-usd", "1000000")
-	done := e.runWait(started.ID)
+	e.run("run", "resume", started.Identifier, "-max-cost-usd", "1000000")
+	done := e.runWait(started.Identifier)
 	if done.State != api.RunStateIdle || done.Totals.Rounds != 2 || done.Totals.CostUSD < 1 {
 		t.Fatalf("after resume: %s %+v", done.State, done.Totals)
 	}

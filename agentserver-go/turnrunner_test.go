@@ -168,26 +168,26 @@ func turnRunnerRecord(t *testing.T, cx, kind string, c turnRunnerCase, executor 
 	if err != nil {
 		t.Fatal(err)
 	}
-	ended := turnRunnerWait(t, client, started.ID)
+	ended := turnRunnerWait(t, client, started.Identifier)
 	for i, message := range c.messages[1:] {
-		if _, err := client.RunSend(started.ID, message); err != nil {
+		if _, err := client.RunSend(started.Identifier, message); err != nil {
 			t.Fatal(err)
 		}
 		if checkpoint && i == len(c.messages)-2 {
 			// The turn compiles for longer than this takes, so the pause is
 			// asked before its first model request.
-			if _, err := client.RunPause(started.ID); err != nil {
+			if _, err := client.RunPause(started.Identifier); err != nil {
 				t.Fatal(err)
 			}
-			held := turnRunnerWait(t, client, started.ID)
+			held := turnRunnerWait(t, client, started.Identifier)
 			if held.State != api.RunStateCheckpointed || held.Reason != api.ReasonHoldLimit {
 				t.Fatalf("%s runner: the paused turn ended %s, %s", kind, held.State, held.Reason)
 			}
-			if _, err := client.RunResume(started.ID, api.RunResume{}); err != nil {
+			if _, err := client.RunResume(started.Identifier, api.RunResume{}); err != nil {
 				t.Fatal(err)
 			}
 		}
-		ended = turnRunnerWait(t, client, started.ID)
+		ended = turnRunnerWait(t, client, started.Identifier)
 	}
 	if ended.State != api.RunStateIdle {
 		t.Fatalf("%s runner: run %s, %s", kind, ended.State, ended.Reason)
@@ -195,7 +195,7 @@ func turnRunnerRecord(t *testing.T, cx, kind string, c turnRunnerCase, executor 
 	var turns []turnRunnerTurn
 	for _, turn := range ended.Turns {
 		read := func(suffix string) []byte {
-			content, err := os.ReadFile(filepath.Join(s.runDir(started.ID), fmt.Sprintf("turn-%d.%s", turn.TurnIndex, suffix)))
+			content, err := os.ReadFile(filepath.Join(s.runDir(started.Identifier), fmt.Sprintf("turn-%d.%s", turn.TurnIndex, suffix)))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -204,7 +204,7 @@ func turnRunnerRecord(t *testing.T, cx, kind string, c turnRunnerCase, executor 
 		recorded := turnRunnerTurn{exitCode: turn.ExitCode, tape: read("tape"), stdout: read("stdout.txt"), tree: turn.EndSnapshot}
 		if checkpoint && turn.TurnIndex == len(ended.Turns) {
 			// Only an agent that streams its tape, femtoclaw, leaves one.
-			recorded.interruptedTape, _ = os.ReadFile(filepath.Join(s.runDir(started.ID), fmt.Sprintf("turn-%d.interrupted.tape", turn.TurnIndex)))
+			recorded.interruptedTape, _ = os.ReadFile(filepath.Join(s.runDir(started.Identifier), fmt.Sprintf("turn-%d.interrupted.tape", turn.TurnIndex)))
 		}
 		turns = append(turns, recorded)
 	}
@@ -321,17 +321,17 @@ func TestIntegrationTurnRunnerEmbeddedStop(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := client.RunStop(started.ID, true); err != nil {
+		if _, err := client.RunStop(started.Identifier, true); err != nil {
 			t.Fatal(err)
 		}
-		ended := turnRunnerWait(t, client, started.ID)
+		ended := turnRunnerWait(t, client, started.Identifier)
 		if ended.State != api.RunStateStopped || ended.Reason != api.ReasonUser {
 			t.Fatalf("%s: the stopped run is %s, %s", executor, ended.State, ended.Reason)
 		}
 		if len(ended.Turns) != 1 || ended.Turns[0].ExitCode != -1 {
 			t.Fatalf("%s: turns %+v, want one with exit code -1", executor, ended.Turns)
 		}
-		stderr, err := os.ReadFile(filepath.Join(s.runDir(started.ID), "turn-1.stderr.txt"))
+		stderr, err := os.ReadFile(filepath.Join(s.runDir(started.Identifier), "turn-1.stderr.txt"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -368,9 +368,9 @@ func TestIntegrationTurnRunnerEmbeddedWithoutCX(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ended := turnRunnerWait(t, client, started.ID)
+	ended := turnRunnerWait(t, client, started.Identifier)
 	if ended.State != api.RunStateIdle || len(ended.Turns) != 1 || ended.Turns[0].ExitCode != 0 {
-		stderr, _ := os.ReadFile(filepath.Join(s.runDir(started.ID), "turn-1.stderr.txt"))
+		stderr, _ := os.ReadFile(filepath.Join(s.runDir(started.Identifier), "turn-1.stderr.txt"))
 		t.Fatalf("run %s, %s, turns %+v\n%s", ended.State, ended.Reason, ended.Turns, stderr)
 	}
 }

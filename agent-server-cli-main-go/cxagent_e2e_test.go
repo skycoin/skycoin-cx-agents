@@ -54,10 +54,10 @@ func TestIntegrationReplayAnswer(t *testing.T) {
 	e := e2eStart(t, cxPath(t))
 	e.run("sandbox", "create", "again")
 	r := e.runStartWait("-sandbox", "again", "-agent", "cx-agent", "-message", cxAgentWriteRead())
-	r = e.sendWait(r.ID, "Hello. What is in hello.txt?")
+	r = e.sendWait(r.Identifier, "Hello. What is in hello.txt?")
 	var started api.Run
-	e.json(&started, "replay", r.ID)
-	replayed := e.runWaitState(started.ID, api.RunStateFinished)
+	e.json(&started, "replay", r.Identifier)
+	replayed := e.runWaitState(started.Identifier, api.RunStateFinished)
 	if replayed.Replay == nil || !replayed.Replay.Same || len(replayed.Turns) != 2 {
 		t.Fatalf("replay %+v", replayed.Replay)
 	}

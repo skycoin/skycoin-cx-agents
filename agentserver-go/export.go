@@ -32,7 +32,7 @@ const exportFormat = "agent-server export 1"
 // exportMembers collects the members of a run's export, by archive path.
 func (s *server) exportMembers(runRecord api.Run) (map[string][]byte, error) {
 	members := map[string][]byte{}
-	dir := s.runDir(runRecord.ID)
+	dir := s.runDir(runRecord.Identifier)
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
@@ -67,7 +67,7 @@ func (s *server) exportMembers(runRecord api.Run) (map[string][]byte, error) {
 			}
 		}
 	}
-	ops, err := s.fileOpsRead(runRecord.ID)
+	ops, err := s.fileOpsRead(runRecord.Identifier)
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +109,7 @@ func (s *server) exportCache(runRecord api.Run) ([]byte, error) {
 	if err != nil {
 		return nil, nil
 	}
-	events, err := s.eventsRead(runRecord.ID, eventsFilter{kinds: map[string]bool{agenttrace.KindLLM: true}})
+	events, err := s.eventsRead(runRecord.Identifier, eventsFilter{kinds: map[string]bool{agenttrace.KindLLM: true}})
 	if err != nil {
 		return nil, err
 	}
@@ -147,7 +147,7 @@ func (s *server) runExport(w http.ResponseWriter, r *http.Request) error {
 	runRecord := runCopy(found)
 	s.mu.Unlock()
 	if api.RunActive(runRecord.State) {
-		return api.ErrorMake(api.CodeRunStateInvalid, "run %s is %s, export it when it is done", runRecord.ID, runRecord.State)
+		return api.ErrorMake(api.CodeRunStateInvalid, "run %s is %s, export it when it is done", runRecord.Identifier, runRecord.State)
 	}
 	members, err := s.exportMembers(runRecord)
 	if err != nil {
@@ -160,7 +160,7 @@ func (s *server) runExport(w http.ResponseWriter, r *http.Request) error {
 	}
 	manifest := settingsMake().
 		set("format", exportFormat).
-		set("run", runRecord.ID).
+		set("run", runRecord.Identifier).
 		set("agent", runRecord.Agent).
 		set("agent_tree_hash", runRecord.AgentTreeHash).
 		set("cx_version", runRecord.CXVersion).
@@ -179,7 +179,7 @@ func (s *server) runExport(w http.ResponseWriter, r *http.Request) error {
 		manifest.set("member:"+memberName, hashHex(members[memberName]))
 	}
 	w.Header().Set("Content-Type", "application/x-tar")
-	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", runRecord.ID+".tar"))
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", runRecord.Identifier+".tar"))
 	archive := tar.NewWriter(w)
 	write := func(memberName string, content []byte) error {
 		if err := archive.WriteHeader(&tar.Header{Name: memberName, Mode: 0o600, Size: int64(len(content)), ModTime: time.Unix(0, 0), Typeflag: tar.TypeReg}); err != nil {
@@ -204,7 +204,7 @@ func (s *server) sandboxProfile(sandboxName string) string {
 	if err != nil {
 		return ""
 	}
-	return found.get("profile")
+	return found.getText("profile")
 }
 
 // importBytesMost caps an imported archive.
@@ -253,7 +253,7 @@ func (s *server) runImport(w http.ResponseWriter, r *http.Request) error {
 		return invalid("the archive has no manifest.txt")
 	}
 	manifest, err := settingsParse(manifestBytes)
-	if err != nil || manifest.get("format") != exportFormat {
+	if err != nil || manifest.getText("format") != exportFormat {
 		return invalid("manifest.txt is not %q", exportFormat)
 	}
 	listed := 0
@@ -267,13 +267,13 @@ func (s *server) runImport(w http.ResponseWriter, r *http.Request) error {
 		if !found {
 			return invalid("member %s of the manifest is missing", memberName)
 		}
-		if hashHex(body) != manifest.get(key) {
+		if hashHex(body) != manifest.getText(key) {
 			return invalid("member %s does not match its hash in the manifest", memberName)
 		}
 	}
 	if listed != len(members) {
 		for memberName := range members {
-			if manifest.get("member:"+memberName) == "" {
+			if manifest.getText("member:"+memberName) == "" {
 				return invalid("member %s is not in the manifest", memberName)
 			}
 		}
@@ -298,15 +298,15 @@ func (s *server) runImport(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	record, err := settingsParse(members["run/run.txt"])
-	if err != nil || record.get("id") == "" {
+	if err != nil || record.getText("id") == "" {
 		return invalid("run/run.txt is missing or not a run")
 	}
 	now := time.Now()
-	id, err := s.runIDMake(now)
+	runIdentifier, err := s.runIDMake(now)
 	if err != nil {
 		return err
 	}
-	dir := s.runDir(id)
+	dir := s.runDir(runIdentifier)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
@@ -332,18 +332,18 @@ func (s *server) runImport(w http.ResponseWriter, r *http.Request) error {
 	if err := s.importCache(members["cache.txt"]); err != nil {
 		return err
 	}
-	runRecord, err := s.runRead(id)
+	runRecord, err := s.runRead(runIdentifier)
 	if err != nil {
 		return err
 	}
-	runRecord.ReplayOf = runRecord.ID
-	runRecord.ID = id
+	runRecord.ReplayOf = runRecord.Identifier
+	runRecord.Identifier = runIdentifier
 	runRecord.State = api.RunStateImported
 	runRecord.Reason = ""
 	runRecord.Checks = []string{}
 	imported := &run{record: runRecord, changed: make(chan struct{}), updated: now}
 	s.mu.Lock()
-	s.runs[id] = imported
+	s.runs[runIdentifier] = imported
 	err = s.runSave(imported)
 	answer := runCopy(imported)
 	s.mu.Unlock()

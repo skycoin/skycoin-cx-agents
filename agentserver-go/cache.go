@@ -166,7 +166,7 @@ func (s *server) cacheFor(sandbox string) (*modelCache, error) {
 		return nil, err
 	}
 	path := filepath.Join(s.stateFolder, "cache", "model.bolt")
-	if found.get("cache_scope") == "private" {
+	if found.getText("cache_scope") == "private" {
 		path = filepath.Join(s.sandboxDir(sandbox), "model.bolt")
 	}
 	s.cachesMu.Lock()

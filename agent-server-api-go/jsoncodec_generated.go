@@ -311,7 +311,7 @@ func (v *Check) JSONRead(decoder *jsontext.Decoder) error {
 	return jsoncodec.ObjectRead(decoder, func(name string) error {
 		switch name {
 		case "id":
-			return jsoncodec.StringRead(decoder, &v.ID)
+			return jsoncodec.StringRead(decoder, &v.Identifier)
 		case "run":
 			return jsoncodec.StringRead(decoder, &v.Run)
 		case "state":
@@ -353,7 +353,7 @@ func (v Check) JSONWrite(encoder *jsontext.Encoder) error {
 	if err := jsoncodec.MemberName(encoder, "id"); err != nil {
 		return err
 	}
-	if err := jsoncodec.StringWrite(encoder, v.ID); err != nil {
+	if err := jsoncodec.StringWrite(encoder, v.Identifier); err != nil {
 		return err
 	}
 	if err := jsoncodec.MemberName(encoder, "run"); err != nil {
@@ -1370,7 +1370,7 @@ func (v *Run) JSONRead(decoder *jsontext.Decoder) error {
 	return jsoncodec.ObjectRead(decoder, func(name string) error {
 		switch name {
 		case "id":
-			return jsoncodec.StringRead(decoder, &v.ID)
+			return jsoncodec.StringRead(decoder, &v.Identifier)
 		case "sandbox":
 			return jsoncodec.StringRead(decoder, &v.Sandbox)
 		case "agent":
@@ -1448,7 +1448,7 @@ func (v Run) JSONWrite(encoder *jsontext.Encoder) error {
 	if err := jsoncodec.MemberName(encoder, "id"); err != nil {
 		return err
 	}
-	if err := jsoncodec.StringWrite(encoder, v.ID); err != nil {
+	if err := jsoncodec.StringWrite(encoder, v.Identifier); err != nil {
 		return err
 	}
 	if err := jsoncodec.MemberName(encoder, "sandbox"); err != nil {
@@ -1962,7 +1962,7 @@ func (v *RunSummary) JSONRead(decoder *jsontext.Decoder) error {
 	return jsoncodec.ObjectRead(decoder, func(name string) error {
 		switch name {
 		case "id":
-			return jsoncodec.StringRead(decoder, &v.ID)
+			return jsoncodec.StringRead(decoder, &v.Identifier)
 		case "sandbox":
 			return jsoncodec.StringRead(decoder, &v.Sandbox)
 		case "agent":
@@ -1996,7 +1996,7 @@ func (v RunSummary) JSONWrite(encoder *jsontext.Encoder) error {
 	if err := jsoncodec.MemberName(encoder, "id"); err != nil {
 		return err
 	}
-	if err := jsoncodec.StringWrite(encoder, v.ID); err != nil {
+	if err := jsoncodec.StringWrite(encoder, v.Identifier); err != nil {
 		return err
 	}
 	if err := jsoncodec.MemberName(encoder, "sandbox"); err != nil {

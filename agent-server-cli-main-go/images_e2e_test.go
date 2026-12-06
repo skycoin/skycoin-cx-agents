@@ -37,20 +37,20 @@ func TestIntegrationImagePassThrough(t *testing.T) {
 		if r.State != api.RunStateIdle || r.Turns[0].Answer != "Three red circles." || len(r.Turns[0].Images) != 1 {
 			t.Fatalf("%s: run %s answer %q turn %+v", agent, r.State, r.Turns[0].Answer, r.Turns[0])
 		}
-		tape := string(e.tape(r.ID, 1))
+		tape := string(e.tape(r.Identifier, 1))
 		if !strings.Contains(tape, "\nnet-image\t/spiffs/images/shapes.png\t"+hexSHA256(image)+"\t") || !strings.Contains(tape, `\"type\":\"spiffs\"`) && !strings.Contains(tape, `"type":"spiffs"`) {
 			t.Fatalf("%s: tape %s", agent, tape)
 		}
 		if strings.Contains(tape, "base64") {
 			t.Fatalf("%s: the tape holds image bytes", agent)
 		}
-		log := e.run("-json", "log", r.ID, "-kind", "llm")
+		log := e.run("-json", "log", r.Identifier, "-kind", "llm")
 		if !strings.Contains(log, `"images":[{"sha256":"`+hexSHA256(image)) || strings.Contains(log, base64.StdEncoding.EncodeToString(image)) {
 			t.Fatalf("%s: the trace does not name the image: %s", agent, log)
 		}
 		var started api.Run
-		e.json(&started, "replay", r.ID, "-executor", "old")
-		replayed := e.runWaitState(started.ID, api.RunStateFinished)
+		e.json(&started, "replay", r.Identifier, "-executor", "old")
+		replayed := e.runWaitState(started.Identifier, api.RunStateFinished)
 		if replayed.Replay == nil || !replayed.Replay.Same {
 			t.Fatalf("%s: replay %+v", agent, replayed.Replay)
 		}
@@ -60,7 +60,7 @@ func TestIntegrationImagePassThrough(t *testing.T) {
 		t.Fatalf("an image outside /spiffs/ was taken: %s %v", out, err)
 	}
 	missing := e.runStartWait("-sandbox", "pictures", "-agent", "femtoclaw", "-image", "/spiffs/images/none.png", "-message", "Caption it.", "-clock", "1796225984")
-	if !bytes.Contains(e.tape(missing.ID, 1), []byte("net-reply\t400\t")) || !strings.Contains(missing.Turns[0].Answer, "Sorry") {
+	if !bytes.Contains(e.tape(missing.Identifier, 1), []byte("net-reply\t400\t")) || !strings.Contains(missing.Turns[0].Answer, "Sorry") {
 		t.Fatalf("missing image: answer %q", missing.Turns[0].Answer)
 	}
 }

@@ -22,9 +22,9 @@ import (
 
 // cli is one invocation: the client, the output and the -json choice.
 type cli struct {
-	client *api.Client
-	out    io.Writer
-	json   bool
+	client     *api.Client
+	out        io.Writer
+	jsonChosen bool
 }
 
 // command is one CLI command and the API route it calls.
@@ -68,7 +68,7 @@ func cliMain(args []string, out io.Writer) error {
 	if err != nil {
 		return fmt.Errorf("API token: %v", err)
 	}
-	c := &cli{client: api.ClientMake(*server, strings.TrimSpace(string(token))), out: out, json: *jsonOut}
+	c := &cli{client: api.ClientMake(*server, strings.TrimSpace(string(token))), out: out, jsonChosen: *jsonOut}
 	return found.run(c, args)
 }
 
@@ -133,7 +133,7 @@ func positionalWant(args []string, names ...string) error {
 
 // answerPrint prints an API answer: as JSON with -json, else as text.
 func (c *cli) answerPrint(answer any, text func(w io.Writer)) error {
-	if c.json {
+	if c.jsonChosen {
 		encoder := json.NewEncoder(c.out)
 		encoder.SetIndent("", "  ")
 		return encoder.Encode(answer)

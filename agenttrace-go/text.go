@@ -38,11 +38,11 @@ func TextEventsRead(r io.Reader) ([]Event, error) {
 	var events []Event
 	open := map[string]*textFile{}
 	var openOrder []string
-	number := 0
+	lineIndex := 0
 	for scanner.Scan() {
-		number++
+		lineIndex++
 		line := scanner.Text()
-		if number == 1 {
+		if lineIndex == 1 {
 			if line != textHeader {
 				return nil, fmt.Errorf("line 1 is %q, not %q", line, textHeader)
 			}
@@ -104,7 +104,7 @@ func TextEventsRead(r io.Reader) ([]Event, error) {
 				delete(open, fileDescriptorText)
 			}
 		default:
-			return events, fmt.Errorf("line %d is not a file or proc line of the cx text trace", number)
+			return events, fmt.Errorf("line %d is not a file or proc line of the cx text trace", lineIndex)
 		}
 	}
 	for _, fileDescriptorText := range openOrder {

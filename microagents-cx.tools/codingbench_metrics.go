@@ -404,7 +404,7 @@ func report(c *config) error {
 		if s.png != "" {
 			width = figureWidth + 48
 		}
-		fmt.Printf("section %s %dx%d\n", s.id, width, s.height)
+		fmt.Printf("section %s %dx%d\n", s.anchorIdentifier, width, s.height)
 	}
 	return nil
 }
