@@ -447,7 +447,15 @@ func (o *outputCapture) Write(p []byte) (int, error) {
 func cxProgramRun(c *config, dir string, files, args []string) (stdout, stderr string, exit int, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(cxProgramTimeoutMilliseconds)*time.Millisecond)
 	defer cancel()
-	command := append([]string{cxProgramEnable}, files...)
+	// cx reads no flag after the first ./ operand. Its -- is not usable,
+	// because its source argument parser skips the word after one.
+	command := []string{cxProgramEnable}
+	for _, f := range files {
+		if filepath.IsAbs(f) || strings.HasPrefix(f, "-") {
+			return "", "", -1, fmt.Errorf("%s is not a relative source path", f)
+		}
+		command = append(command, "."+string(filepath.Separator)+f)
+	}
 	for _, arg := range args {
 		command = append(command, "++"+arg)
 	}

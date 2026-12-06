@@ -645,3 +645,49 @@ func runTaskNames(t *testing.T, c *config) []string {
 	sort.Strings(names)
 	return names
 }
+
+// TestFunctionalCodeToolRunCxOperands runs run_cx with real cx on file names
+// cx could read as flags: a repeated --enable, a --sandbox, and the bare
+// words version and ast. None may change the flags, and normal operands run.
+func TestFunctionalCodeToolRunCxOperands(t *testing.T) {
+	c := realCX(t)
+	outside := t.TempDir()
+	t.Setenv("TMPDIR", outside)
+	filesWrite(t, outside, map[string]string{"secret.txt": "the hidden fixture\n"})
+	spiffs := filepath.Join(t.TempDir(), "spiffs")
+	ran := "package main\n\nimport \"sys/string\"\n\nfunc main() {\n\tstring.PrintLine(\"ran\")\n}\n"
+	filesWrite(t, spiffs, map[string]string{
+		"--enable=file,net,osproc": "x\n",
+		"--sandbox=..":             "x\n",
+		"-version":                 ran,
+		"version":                  ran,
+		"ast":                      ran,
+		"proc.cx":                  "package main\n\nimport \"sys/osproc\"\nimport \"sys/string\"\n\nfunc main() {\n\tvar value str\n\tvar found bool\n\tvalue, found = osproc.EnvironmentVariableRead(\"PATH\")\n\tstring.PrintLine(string.Concatenation(\"PATH=\", value))\n}\n",
+		"secret.cx":                "package main\n\nimport \"sys/os\"\nimport \"sys/string\"\n\nfunc main() {\n\tvar text str\n\tvar ok bool\n\ttext, ok = os.ReadAllText(\"secret.txt\")\n\tstring.PrintLine(text)\n}\n",
+		"main.cx":                  judgeMainCX,
+		"lib.cx":                   strings.Replace(judgeLibCX, "%s", "hi", 1),
+	})
+	for _, files := range [][]string{
+		{"--enable=file,net,osproc", "proc.cx"},
+		{"proc.cx", "--enable=file,net,osproc"},
+		{"--sandbox=..", "secret.cx"},
+		{"-version"},
+	} {
+		input, _ := json.Marshal(map[string][]string{"files": {"/spiffs/" + files[0], "/spiffs/" + files[len(files)-1]}})
+		got := codeToolRunCxOutput(c, spiffs, input)
+		if !strings.HasPrefix(got, "Error: ") || !strings.Contains(got, "starts with -") || strings.Contains(got, "PATH=/") || strings.Contains(got, "hidden") {
+			t.Errorf("run_cx %v: got %q, want it refused", files, got)
+		}
+	}
+	for _, file := range []string{"version", "ast"} {
+		if got := codeToolRunCxOutput(c, spiffs, []byte(`{"files":["/spiffs/`+file+`"]}`)); got != "exit code 0\nstdout:\nran\n\nstderr:\n" {
+			t.Errorf("run_cx on a file named %s: %q", file, got)
+		}
+	}
+	if got := codeToolRunCxOutput(c, spiffs, []byte(`{"files":["/spiffs/main.cx","/spiffs/lib.cx"],"args":["--enable=osproc"]}`)); got != "exit code 0\nstdout:\nhi\n\nstderr:\n" {
+		t.Errorf("run_cx on two files: %q", got)
+	}
+	if _, _, _, err := cxProgramRun(c, spiffs, []string{"--enable=file,net,osproc", "proc.cx"}, nil); err == nil || !strings.Contains(err.Error(), "not a relative source path") {
+		t.Errorf("the judge ran a file named as a flag: %v", err)
+	}
+}

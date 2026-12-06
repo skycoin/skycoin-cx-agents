@@ -20,7 +20,7 @@ func TestIntegrationCodeToolRunCx(t *testing.T) {
 	}
 	c := fakeCX(t, `echo "args $*"; echo "warning: slow" >&2; echo made > new.txt; exit 3`)
 	got := codeToolRunCxOutput(c, spiffs, []byte(`{"files":["/spiffs/main.cx"],"args":["7"]}`))
-	want := "exit code 3\nstdout:\nargs --enable=file main.cx ++7\n\nstderr:\nwarning: slow\n"
+	want := "exit code 3\nstdout:\nargs --enable=file ./main.cx ++7\n\nstderr:\nwarning: slow\n"
 	if got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}

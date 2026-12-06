@@ -88,6 +88,10 @@ func (s *server) toolRunCx(runRecord api.Run, input []byte) toolResult {
 			toolRunResult.runError = f + " is not a file below /spiffs/"
 			return toolRunResult
 		}
+		if strings.HasPrefix(clean, "-") {
+			toolRunResult.runError = f + " starts with -, which cx would read as a flag"
+			return toolRunResult
+		}
 		files = append(files, filepath.FromSlash(clean))
 	}
 	copyDir, err := os.MkdirTemp(filepath.Join(s.stateFolder, "scratch"), "tool-")
@@ -108,7 +112,12 @@ func (s *server) toolRunCx(runRecord api.Run, input []byte) toolResult {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), toolProgramTimeoutSeconds*time.Second)
 	defer cancel()
-	command := append([]string{"--enable=file"}, files...)
+	// cx reads no flag after the first ./ operand. Its -- is not usable,
+	// because its source argument parser skips the word after one.
+	command := []string{"--enable=file"}
+	for _, f := range files {
+		command = append(command, "."+string(filepath.Separator)+f)
+	}
 	for _, arg := range args.Args {
 		command = append(command, "++"+arg)
 	}

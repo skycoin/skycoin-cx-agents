@@ -141,6 +141,9 @@ func codeToolRunCxOutput(c *config, spiffs string, input []byte) string {
 		if err != nil {
 			return "Error: " + err.Error()
 		}
+		if strings.HasPrefix(rel, "-") {
+			return "Error: " + f + " starts with -, which cx would read as a flag"
+		}
 		files = append(files, rel)
 	}
 	copyDir, err := codeToolCopy(spiffs)
