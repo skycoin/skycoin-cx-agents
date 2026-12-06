@@ -375,6 +375,9 @@ func (s *server) runStartCheck(request api.RunStart) (api.Run, error) {
 	if err != nil {
 		return api.Run{}, err
 	}
+	if err := s.cxPolicyCheck(request.Sandbox, ""); err != nil {
+		return api.Run{}, err
+	}
 	if request.Agent == "" {
 		request.Agent = api.AgentNameDefault
 	}

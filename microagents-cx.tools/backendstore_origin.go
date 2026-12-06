@@ -1,8 +1,10 @@
 package main
 
 import (
+	"crypto/subtle"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"slices"
@@ -84,4 +86,51 @@ func (g *originGate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Access-Control-Max-Age", "600")
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// serveTokenRead is the token of serve -token-file, empty when none is named.
+func serveTokenRead(tokenFile string) (string, error) {
+	if tokenFile == "" {
+		return "", nil
+	}
+	tokenFileBytes, err := os.ReadFile(tokenFile)
+	if err != nil {
+		return "", fmt.Errorf("-token-file: %w", err)
+	}
+	token := strings.TrimSpace(string(tokenFileBytes))
+	if token == "" {
+		return "", errors.New("-token-file: the file is empty")
+	}
+	return token, nil
+}
+
+// serveListenCheck refuses a listen address that is not loopback when serve
+// has no token, because anyone who reaches it could spend the key.
+func serveListenCheck(address, token string) error {
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		return fmt.Errorf("-listen: %w", err)
+	}
+	ip := net.ParseIP(strings.Trim(host, "[]"))
+	if token == "" && host != "localhost" && (ip == nil || !ip.IsLoopback()) {
+		return fmt.Errorf("-listen %s is not a loopback address, and serve without -token-file answers anyone who reaches it", address)
+	}
+	return nil
+}
+
+// serveTokenGate passes only a request that carries the token of serve as
+// "Authorization: Bearer TOKEN" or "x-api-key: TOKEN", the two headers the
+// provider APIs use, so a client sets the token as its key.
+type serveTokenGate struct {
+	token string
+	next  http.Handler
+}
+
+func (g *serveTokenGate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	bearer, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if subtle.ConstantTimeCompare([]byte(bearer), []byte(g.token)) != 1 && subtle.ConstantTimeCompare([]byte(r.Header.Get("x-api-key")), []byte(g.token)) != 1 {
+		http.Error(w, "serve needs its -token-file token as the key of the request", http.StatusUnauthorized)
+		return
+	}
+	g.next.ServeHTTP(w, r)
 }

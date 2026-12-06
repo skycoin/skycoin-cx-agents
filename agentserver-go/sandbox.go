@@ -209,6 +209,11 @@ func (s *server) sandboxCreate(w http.ResponseWriter, r *http.Request) error {
 	if request.From != "" && request.FromRun != "" {
 		return api.ErrorMake(api.CodeRequestInvalid, "give from or from_run, not both")
 	}
+	if request.Policy != "" {
+		if err := s.cxPolicyCheck(request.SandboxName, request.Policy); err != nil {
+			return err
+		}
+	}
 	if request.From != "" {
 		if _, err := s.sandboxSettingsRead(request.From); err != nil {
 			return err

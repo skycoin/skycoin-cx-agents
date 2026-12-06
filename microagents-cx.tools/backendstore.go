@@ -307,6 +307,7 @@ func runServe(args []string) error {
 	apiKeyEnv := flags.String("api-key-env", "ANTHROPIC_API_KEY", "environment variable holding the provider's API key, none for a local server; OPENROUTER_API_KEY by default for openrouter")
 	apiKeyFile := flags.String("api-key-file", "", "file holding the provider's API key, read once at start instead of -api-key-env; keep it mode 0600")
 	allowOrigin := flags.String("allow-origin", "", "comma separated origins of browser pages that may use this serve, such as https://skycoin.github.io, or * for any; a request from any other origin is refused")
+	tokenFile := flags.String("token-file", "", "file holding a token every request must carry as its key (Authorization: Bearer or x-api-key); needed for a -listen address that is not loopback, since serve spends the provider key for whoever reaches it")
 	apiVersion := flags.String("api-version", "2023-06-01", "anthropic-version header sent to the anthropic provider")
 	tracePath := flags.String("trace", "", "file that receives an llm event and its tool events per request, the NDJSON trace of skycoin-cx-agents agenttrace-go")
 	tapePath := flags.String("tape", "", "file that receives a net-request and a net-reply tape record per request, for a client that writes no tape")
@@ -329,6 +330,13 @@ func runServe(args []string) error {
 	}
 	apiKey, err := serveAPIKeyRead(*apiKeyFile, *apiKeyEnv)
 	if err != nil {
+		return err
+	}
+	token, err := serveTokenRead(*tokenFile)
+	if err != nil {
+		return err
+	}
+	if err := serveListenCheck(*address, token); err != nil {
 		return err
 	}
 	server := &memoServer{
@@ -373,7 +381,11 @@ func runServe(args []string) error {
 	if err != nil {
 		return err
 	}
-	gate, err := originGateParse(*allowOrigin, server)
+	var served http.Handler = server
+	if token != "" {
+		served = &serveTokenGate{token: token, next: server}
+	}
+	gate, err := originGateParse(*allowOrigin, served)
 	if err != nil {
 		return err
 	}
@@ -443,8 +455,20 @@ func runImageCheck(args []string) error {
 func runStop(args []string) error {
 	flags := flag.NewFlagSet("stop", flag.ExitOnError)
 	url := flags.String("url", "", "server URL")
+	tokenFile := flags.String("token-file", "", "the -token-file of the serve to stop")
 	flags.Parse(args)
-	resp, err := http.Post(strings.TrimSuffix(*url, "/")+stopPath, "text/plain", nil)
+	token, err := serveTokenRead(*tokenFile)
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequest(http.MethodPost, strings.TrimSuffix(*url, "/")+stopPath, nil)
+	if err != nil {
+		return err
+	}
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return err
 	}

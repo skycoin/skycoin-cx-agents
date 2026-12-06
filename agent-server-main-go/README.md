@@ -7,6 +7,11 @@ clients of its HTTP API, and every GUI operation is a CLI command too.
 
 ## Quick start
 
+`make server` rebuilds the web GUI with TinyGo first. Without TinyGo,
+build the two programs with `go build -o build/agent-server/agent-server
+./agent-server-main-go` and the same for `./agent-server-cli-main-go`,
+which builds in the committed GUI.
+
 ```
 make cx server                       # cx at the pinned version, the server with its GUI, the CLI
 build/agent-server/agent-server &    # prints the GUI address with the token
@@ -46,7 +51,10 @@ key_file /home/me/.config/anthropic.key
 key file must be mode 0600. The key goes only into the header of the
 forwarded request: never into a log, tape, trace, cache entry, export, API
 answer or child environment. Each run has a cost limit (`-max-cost-usd`,
-default 1); a run that reaches it pauses with reason `cost_limit` until
+default 1). It is a soft limit. Before each model request the server
+compares what the run has spent so far with it, so the request that
+crosses the limit is still made and paid for, and the run pauses with
+reason `cost_limit` before the next one until
 `run resume RUN -max-cost-usd N`.
 
 A backend can hold no key and reach a model through a proxy, such as the
@@ -128,7 +136,10 @@ SSH tunnel). The GUI is served at `/` and takes the token from
   start and write it back at the end (`--file-system=memory` starts empty).
 - The cx record (`--record`, T55c) and policies (`--policy`, `--profile`,
   T55d): the server uses each flag as soon as `cx --help` shows it (see
-  `server`, `cx features`). Until then the profile maps to
-  `--enable=file,net,osproc` and the policy is kept by its hash.
+  `server`, `cx features`). Until then every profile maps to
+  `--enable=file,net,osproc`, so `-profile test` is recorded but grants
+  the same libraries as `desktop`. A policy is refused with
+  `policy_refused`, at sandbox create and at run start, because the server
+  could not enforce it.
 - zclaw keeps its memory in RAM, so its turns do not carry over between
   processes; femtoclaw and mimiclaw keep the conversation in spiffs/.

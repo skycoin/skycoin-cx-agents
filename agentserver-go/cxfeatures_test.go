@@ -1,6 +1,7 @@
 package agentserver
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -42,5 +43,42 @@ func TestIntegrationCXFeatureSeams(t *testing.T) {
 	settingsWrite(filepath.Join(plain.sandboxDir("box"), "sandbox.txt"), settingsMake().set("profile", "test"))
 	if got := strings.Join(plain.cxProfileArguments(api.Run{Sandbox: "box"}, ".agent-run/r", 1), " "); got != "--enable=file,net,osproc" {
 		t.Fatalf("a cx without T55 flags got %q", got)
+	}
+}
+
+// TestIntegrationCXPolicyRefused checks that a server whose cx has no
+// --policy refuses a policy at sandbox create and at run start, instead of
+// keeping its hash and running without it, and that it reads the cobra help
+// of cx, where the flag shows as --policy.
+func TestIntegrationCXPolicyRefused(t *testing.T) {
+	s, h := serverTest(t, cxFake(t))
+	client := api.ClientMake(h.URL, s.token)
+	refused := func(err error) bool {
+		var apiError *api.Error
+		return errors.As(err, &apiError) && apiError.Code == api.CodePolicyRefused
+	}
+	if _, err := client.SandboxCreate(api.SandboxCreate{SandboxName: "with-policy", Policy: "allow file\n"}); !refused(err) {
+		t.Errorf("sandbox create with a policy: %v, want policy_refused", err)
+	}
+	if _, err := client.SandboxCreate(api.SandboxCreate{SandboxName: "kept"}); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(s.sandboxDir("kept"), "policy.cxpolicy"), []byte("allow file\n"), 0o600)
+	maxCost := 0.0
+	if _, err := client.RunStart(api.RunStart{Sandbox: "kept", UserRequestText: "hi", Mode: api.ModeRecord, Backend: api.BackendStub, Cache: api.CacheOff, MaxCostUSD: &maxCost}); !refused(err) {
+		t.Errorf("run start on a sandbox with a policy: %v, want policy_refused", err)
+	}
+	if got := s.cxProfileArguments(api.Run{Sandbox: "gone"}, ".agent-run/r", 1); len(got) != 0 {
+		t.Errorf("a sandbox without settings got %q, want no library", got)
+	}
+
+	cobra := filepath.Join(t.TempDir(), "cx-cobra")
+	os.WriteFile(cobra, []byte("#!/bin/sh\necho 'Flags:'\necho '      --enable string   libraries'\necho '      --policy string   policy file'\necho '  -t, --trace string    trace file'\necho cx cobra\n"), 0o755)
+	withPolicy, h2 := serverTest(t, cobra)
+	if got := strings.Join(withPolicy.cxFeatureList(), ","); got != "policy,trace" {
+		t.Errorf("features of the cobra help %q, want policy,trace", got)
+	}
+	if _, err := api.ClientMake(h2.URL, withPolicy.token).SandboxCreate(api.SandboxCreate{SandboxName: "with-policy", Policy: "allow file\n"}); err != nil {
+		t.Errorf("sandbox create with a policy on a cx with --policy: %v", err)
 	}
 }

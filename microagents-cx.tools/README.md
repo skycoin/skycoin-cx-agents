@@ -228,6 +228,7 @@ do not change with it.
 | `-api-key-env NAME` | the variable that holds the key, `ANTHROPIC_API_KEY` by default, `""` for a local server with none |
 | `-memo=false` | turns the store off: every request goes to the provider and nothing is kept. It takes no `-store` and no `-mode` |
 | `-cache=false` | stops marking the system prompt of a request forwarded to the anthropic provider for prompt caching, which is on by default. The store and the tape keep the unmarked request either way |
+| `-token-file F` | requires the token in F as the key of every request, as `Authorization: Bearer` or `x-api-key`, and `backendstore stop -token-file F` to stop it. serve has no other authentication: on loopback without a token, any local program can spend the provider key. A `-listen` address that is not loopback is refused without a token |
 
 In the translation the system prompt becomes the first message, a
 `tool_use` block a tool call, a `tool_result` block a message of role
