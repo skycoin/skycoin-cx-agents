@@ -27,7 +27,7 @@ func TestIntegrationCxProgramRunLimits(t *testing.T) {
 	if err != nil || exit != 0 {
 		t.Fatalf("exit %d: %v", exit, err)
 	}
-	if stdout != "--enable=file main.cx lib.cx ++5 ++x y\n" {
+	if stdout != "--enable=file ./main.cx ./lib.cx ++5 ++x y\n" {
 		t.Fatalf("cx got %q", stdout)
 	}
 	c = fakeCX(t, "echo 'error: main.cx:1:1 no package clause' >&2; exit 1")
