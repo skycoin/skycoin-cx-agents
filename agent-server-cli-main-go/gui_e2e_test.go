@@ -75,7 +75,7 @@ func TestIntegrationWebGUI(t *testing.T) {
 	if string(b.eval("location.hash")) != `"#/chat"` || strings.Contains(string(b.eval("location.href")), e.token) {
 		t.Fatalf("the token stayed in the address: %s", b.eval("location.href"))
 	}
-	b.waitFor("the agents, cx-agent first", "document.querySelector('[data-test=chat-agent]').options.length == 4 && document.querySelector('[data-test=chat-agent]').value == 'cx-agent'")
+	b.waitFor("the agents, cx-agent first", "document.querySelector('[data-test=chat-agent]').options.length == 3 && document.querySelector('[data-test=chat-agent]').value == 'cx-agent'")
 
 	message := threeSteps()
 	b.fill("[data-test=chat-new-sandbox]", "gui")

@@ -65,7 +65,7 @@ func TestIntegrationSandboxRoundTrip(t *testing.T) {
 
 	var agents []api.Agent
 	e.json(&agents, "agent", "list")
-	if len(agents) != 4 {
+	if len(agents) != 3 {
 		t.Fatalf("agents %+v", agents)
 	}
 	if !strings.Contains(e.run("agent", "show", "zclaw"), "memory_set") {
