@@ -4,7 +4,7 @@ package main
 // FAIL or SKIP line per test. run-tests.sh builds the tools and starts it
 // from the repository root:
 //
-//	cx --enable=file,osproc microagents-cx.tools/run-tests.cx ++cx=CX
+//	cx --enable=file,osproc,clock microagents-cx.tools/run-tests.cx ++cx=CX
 //
 // ++cx is the cx under test, ++tests=PREFIX runs only the tests whose name,
 // such as zclaw/pair-, starts with PREFIX, and ++cx-wasm=1 says that ++cx is
@@ -185,7 +185,7 @@ func runText(name str) (text str) { global gRunRelative
 }
 
 func portCommand(agent str, arguments str) (command str) { global gCx
-	command = joinStrings([]str{quote(gCx), " --enable=file,net,osproc ", quote(repoPath(agentFolder(agent))), " ", arguments})
+	command = joinStrings([]str{quote(gCx), " --enable=file,net,osproc,clock ", quote(repoPath(agentFolder(agent))), " ", arguments})
 }
 
 // portReplay replays the port of agent from tape.txt in the run folder into
@@ -588,7 +588,7 @@ func agentTestsRun(agent str) {
 // cxAgentCommand is cx-agent run with the cx under test, with options
 // before the folder and arguments after it.
 func cxAgentCommand(options str, arguments str) (command str) { global gCx
-	command = joinStrings([]str{quote(gCx), " ", options, " --enable=file,net,osproc ", quote(repoPath("t0-cx-agent-cx")), " ", arguments})
+	command = joinStrings([]str{quote(gCx), " ", options, " --enable=file,net,osproc,clock ", quote(repoPath("t0-cx-agent-cx")), " ", arguments})
 }
 
 // testExecutors: a replay of the tape on the old loop and one on vm print
@@ -655,7 +655,7 @@ func cxAgentPartTestsRun() { global gRun, gRunRelative, gMessage, gDetail, gFilt
 		report("cx-agent/parts", false)
 		return
 	}
-	var command str = joinStrings([]str{quote(gCx), " --enable=file,osproc part-tests ++host-calls=record ++model-name=test-model ++code-tools-enabled=check ++replay-file-writes=1"})
+	var command str = joinStrings([]str{quote(gCx), " --enable=file,osproc,clock part-tests ++host-calls=record ++model-name=test-model ++code-tools-enabled=check ++replay-file-writes=1"})
 	ok, code, storeCode, misses := commandRun(gRun, "parts.txt", "parts-stderr.txt", "", "", "", command)
 	var lines []str = splitLines(runText("parts.txt"))
 	var failures i32 = 0

@@ -165,7 +165,7 @@ Step 4. Start an agent. Run from WORK, with the backend already running.
 
   Direct start without the chat program (one message, see 3b):
 
-    $CX --enable=file,net,osproc $A/t0-femtoclaw-cx ++task="your request" \
+    $CX --enable=file,net,osproc,clock $A/t0-femtoclaw-cx ++task="your request" \
         ++model-backend-url=http://localhost:18080 ++host-client-command=$BS
 
   Same for $A/t0-zclaw-cx.
@@ -192,7 +192,7 @@ Under node (verified):
 
     cd WORK     (holds run.tape, see 3d for how to make one)
     CX_WASM=$A/build/microagents/cx.wasm sh $A/microagents-cx.tools/cx-wasm.sh \
-      --enable=file,net,osproc $A/t0-femtoclaw-cx \
+      --enable=file,net,osproc,clock $A/t0-femtoclaw-cx \
       ++task="the exact same request" ++host-calls=replay ++recording-file=run.tape
 
   The script runs cx.wasm under node with the file system on disk. The
@@ -348,13 +348,13 @@ private folder, not a shared folder.
   Record one run (here against the stub, so free):
 
     cd WORK
-    $CX --enable=file,net,osproc $A/t0-zclaw-cx ++task="REQUEST" \
+    $CX --enable=file,net,osproc,clock $A/t0-zclaw-cx ++task="REQUEST" \
         ++model-backend-url=http://localhost:18080 ++host-client-command=$BS \
         ++host-calls=record ++recording-file=run.tape
 
   Replay it, same REQUEST, no backend needed:
 
-    $CX --enable=file,net,osproc $A/t0-zclaw-cx ++task="REQUEST" \
+    $CX --enable=file,net,osproc,clock $A/t0-zclaw-cx ++task="REQUEST" \
         ++host-calls=replay ++recording-file=run.tape ++host-client-command=$BS
   (verified: identical output, exit 0, for femtoclaw, zclaw)
   Use the same ++code-tools-enabled in both, or the request differs.
@@ -375,7 +375,7 @@ private folder, not a shared folder.
     TOOLS="$BS tool -cx $CX -spiffs spiffs"
 
   femtoclaw: write hello.cx and run it.
-    $CX --enable=file,net,osproc $A/t0-femtoclaw-cx \
+    $CX --enable=file,net,osproc,clock $A/t0-femtoclaw-cx \
       ++task='Write hello.cx and run it. [[tool write_file {"path":"/spiffs/hello.cx","content":"package main\n\nimport \"sys/string\"\n\nfunc main() {\n\tstring.PrintLine(\"Hello from femtoclaw\")\n}\n"}]] [[then]] [[tool run_cx {"files":["/spiffs/hello.cx"]}]]' \
       ++model-backend-url=http://localhost:18080 ++host-client-command=$BS \
       ++code-tools-enabled=run_cx "++code-tool-command=$TOOLS"
@@ -387,7 +387,7 @@ private folder, not a shared folder.
   Note the quoting for ++code-tool-command: the whole value is one argument.
 
   zclaw: a hardware-style request.
-    $CX --enable=file,net,osproc $A/t0-zclaw-cx \
+    $CX --enable=file,net,osproc,clock $A/t0-zclaw-cx \
       ++task='Set GPIO 2 high, note it, report health. [[tool gpio_write {"pin":2,"state":1}]] [[then]] [[tool memory_set {"key":"u_note","value":"led on"}]] [[then]] [[tool get_health {}]]' \
       ++model-backend-url=http://localhost:18080 ++host-client-command=$BS
   Result (verified): the last tool answers
@@ -404,7 +404,7 @@ private folder, not a shared folder.
   the model. The tape keeps the path and the image's SHA-256.
 
     cp photo.png WORK/spiffs/photo.png
-    $CX --enable=file,net,osproc $A/t0-femtoclaw-cx \
+    $CX --enable=file,net,osproc,clock $A/t0-femtoclaw-cx \
       ++task="Write a one sentence caption for this image." \
       ++image-paths=/spiffs/photo.png \
       ++model-backend-url=http://localhost:18080 ++host-client-command=$BS

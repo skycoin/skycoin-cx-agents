@@ -63,7 +63,7 @@ cx-tetris: ## Build cx-tetris, cx with the tcell library of github.com/0magnet/c
 	go build -o $(BUILD)/cx-tetris ./t0-cx-tools-cxtetris
 
 tetris: cx-tetris ## Play the CX Tetris on the terminal, ++seed=N in ARGS picks the game
-	cd t0-tetris-cx && ../$(BUILD)/cx-tetris --enable=file,cipher,tcell . ++screen=terminal $(ARGS)
+	cd t0-tetris-cx && ../$(BUILD)/cx-tetris --enable=file,cipher,tcell,clock . ++screen=terminal $(ARGS)
 
 test-tetris: ## Replay the CX Tetris against the Go reference, play one game live and replay it twice, play two on a simulated tcell screen, and run the reload equivalence test
 	sh t0-tetris-cx.tools/run-tests.sh

@@ -149,7 +149,7 @@ SSH tunnel). The GUI is served at `/` and takes the token from
 - The cx record (`--record`, T55c) and policies (`--policy`, `--profile`,
   T55d): the server uses each flag as soon as `cx --help` shows it (see
   `server`, `cx features`). Until then every profile maps to
-  `--enable=file,net,osproc`, so `-profile test` is recorded but grants
+  `--enable=file,net,osproc,clock`, so `-profile test` is recorded but grants
   the same libraries as `desktop`. A policy is refused with
   `policy_refused`, at sandbox create and at run start, because the server
   could not enforce it.

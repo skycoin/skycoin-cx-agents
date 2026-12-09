@@ -283,7 +283,7 @@ tests whose name starts with it.
 then runs the test runner, a CX program in three files:
 
 ```
-cx --enable=file,osproc microagents-cx.tools/run-tests.cx microagents-cx.tools/run-tests-files.cx microagents-cx.tools/run-tests-commands.cx
+cx --enable=file,osproc,clock microagents-cx.tools/run-tests.cx microagents-cx.tools/run-tests-files.cx microagents-cx.tools/run-tests-commands.cx
 ```
 
 It runs from the repository root, since cx confines file access to the
@@ -401,7 +401,7 @@ pair test makes of each tool, and a few chains. The inputs of each test are
 generated from it. After a change to the table,
 
 ```
-build/microagents/cx --enable=file,osproc microagents-cx.tools/run-tests.cx ++cx=/abs/path/to/cx ++record=NAME
+build/microagents/cx --enable=file,osproc,clock microagents-cx.tools/run-tests.cx ++cx=/abs/path/to/cx ++record=NAME
 ```
 
 runs `testgen -agent NAME`, which writes the tests whose inputs changed and
@@ -606,7 +606,7 @@ agent: one command with the task, which works until the agent ends its
 turn, prints its final report and exits. The CX ports take `++task=TASK`:
 
 ```
-cx --enable=file,net,osproc t0-femtoclaw-cx ++task="Fix the typo in /spiffs/greet.cx" ++model-backend-url=URL
+cx --enable=file,net,osproc,clock t0-femtoclaw-cx ++task="Fix the typo in /spiffs/greet.cx" ++model-backend-url=URL
 ```
 
 TASK is the only inbound message (channel telegram, chat 1, as the
@@ -1113,7 +1113,7 @@ yet, so `++image-paths` works on the desktop only.
 ## Recording
 
 ```
-build/microagents/cx --enable=file,osproc microagents-cx.tools/run-tests.cx ++cx=/abs/path/to/cx ++record=femtoclaw/before-after
+build/microagents/cx --enable=file,osproc,clock microagents-cx.tools/run-tests.cx ++cx=/abs/path/to/cx ++record=femtoclaw/before-after
 ```
 
 This runs the port in record mode on `TEST.inbound.txt` and the spiffs

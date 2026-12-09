@@ -422,7 +422,7 @@ cx-agent with one message:
 
     cd ~/cx-agent-work
 
-    $A/build/microagents/cx --enable=file,net,osproc $A/t0-cx-agent-cx '++task=[[tool write_file {"path":"/spiffs/hello.txt","content":"hi"}]]' ++model-backend-url=http://127.0.0.1:18080 ++host-client-command=$A/build/microagents/backendstore
+    $A/build/microagents/cx --enable=file,net,osproc,clock $A/t0-cx-agent-cx '++task=[[tool write_file {"path":"/spiffs/hello.txt","content":"hi"}]]' ++model-backend-url=http://127.0.0.1:18080 ++host-client-command=$A/build/microagents/backendstore
 
 It prints the answer and makes spiffs/hello.txt:
 

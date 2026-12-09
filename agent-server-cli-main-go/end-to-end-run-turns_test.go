@@ -70,7 +70,7 @@ func tapeReplay(t *testing.T, cx, agent, tape, message string, codeTools []strin
 	if tiered, _ := filepath.Glob(filepath.Join("..", "t[0-9]*-"+agent+"-cx")); len(tiered) == 1 {
 		port = tiered[0]
 	}
-	command := exec.Command(cx, "--enable=file,net,osproc", port, "++host-calls=replay", "++recording-file=tape.txt", "++task="+message)
+	command := exec.Command(cx, "--enable=file,net,osproc,clock", port, "++host-calls=replay", "++recording-file=tape.txt", "++task="+message)
 	if len(codeTools) > 0 {
 		command.Args = append(command.Args, "++code-tools-enabled="+strings.Join(codeTools, ","))
 	}

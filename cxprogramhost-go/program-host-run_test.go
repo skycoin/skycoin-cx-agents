@@ -42,7 +42,7 @@ func TestFunctionalRunReplaysCxAgentTape(t *testing.T) {
 	t.Chdir(folder)
 	var stdout, stderr bytes.Buffer
 	client := &http.Client{Transport: roundTripRefused{}}
-	code := Run([]string{"--enable=file,net,osproc", agentFolder, "++host-calls=replay", "++recording-file=tape.txt"}, RunOptions{RunOptionsStdoutWriter: &stdout, RunOptionsStderrWriter: &stderr, RunOptionsHTTPClient: client})
+	code := Run([]string{"--enable=file,net,osproc,clock", agentFolder, "++host-calls=replay", "++recording-file=tape.txt"}, RunOptions{RunOptionsStdoutWriter: &stdout, RunOptionsStderrWriter: &stderr, RunOptionsHTTPClient: client})
 	if code != 0 {
 		t.Fatalf("exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout.String(), stderr.String())
 	}
@@ -133,7 +133,7 @@ func TestFunctionalRunReplaysBuiltInAgent(t *testing.T) {
 	t.Chdir(folder)
 	agentRoot := t.TempDir()
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"--enable=file,net,osproc", BuiltInAgentName, "++host-calls=replay", "++recording-file=tape.txt"}, RunOptions{
+	code := Run([]string{"--enable=file,net,osproc,clock", BuiltInAgentName, "++host-calls=replay", "++recording-file=tape.txt"}, RunOptions{
 		RunOptionsStdoutWriter:     &stdout,
 		RunOptionsStderrWriter:     &stderr,
 		RunOptionsHTTPClient:       &http.Client{Transport: roundTripRefused{}},

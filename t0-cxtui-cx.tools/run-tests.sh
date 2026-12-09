@@ -46,7 +46,7 @@ for agent in femtoclaw zclaw cx-agent; do
 	awk -F'\t' '$1 == "inbound" { print $NF }' "$run/tape.txt" > "$run/typed.txt"
 	echo "/run squares.cx.txt" >> "$run/typed.txt"
 	expected=$root/t0-cxtui-cx.test/$agent-replay.expected-output.txt
-	(cd "$run" && "$cx" --enable=file,net,osproc,compiler,cxir . ++host-calls=replay ++recording-file=tape.txt < typed.txt > out.txt 2> err.txt)
+	(cd "$run" && "$cx" --enable=file,net,osproc,clock,compiler,cxir . ++host-calls=replay ++recording-file=tape.txt < typed.txt > out.txt 2> err.txt)
 	code=$?
 	if [ "${UPDATE:-}" = 1 ] && [ $code -eq 0 ]; then
 		cp "$run/out.txt" "$expected"

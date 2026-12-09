@@ -61,7 +61,7 @@ func (s *server) replayTurn(runRecord api.Run, n int, executor string) (api.Chec
 		return values, "", err
 	}
 	agent := s.agents[runRecord.Agent]
-	args := []string{"--enable=file,net,osproc", "--trace=trace.txt", s.agentFolder(runRecord.Agent), "++task=" + t.UserRequestText, "++host-calls=replay", "++recording-file=tape.txt"}
+	args := []string{"--enable=file,net,osproc,clock", "--trace=trace.txt", s.agentFolder(runRecord.Agent), "++task=" + t.UserRequestText, "++host-calls=replay", "++recording-file=tape.txt"}
 	if containsString(agent.Arguments, "replay-file-writes") {
 		args = append(args, "++replay-file-writes=1")
 	}

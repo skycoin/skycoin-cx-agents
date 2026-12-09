@@ -36,7 +36,7 @@ func TestFunctionalProgramRunReplaysBuiltInAgent(t *testing.T) {
 	t.Setenv("TMPDIR", t.TempDir())
 	var stdout, stderr bytes.Buffer
 	client := &http.Client{Transport: roundTripRefused{}}
-	code := programRun([]string{"--enable=file,net,osproc", "cx-agent", "++host-calls=replay", "++recording-file=tape.txt"}, &stdout, &stderr, client)
+	code := programRun([]string{"--enable=file,net,osproc,clock", "cx-agent", "++host-calls=replay", "++recording-file=tape.txt"}, &stdout, &stderr, client)
 	if code != 0 {
 		t.Fatalf("exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout.String(), stderr.String())
 	}

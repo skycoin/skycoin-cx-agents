@@ -122,7 +122,7 @@ scripts and the TUI run it unchanged. Its tools are `get_current_time`,
 with `++code-tools-enabled`.
 
 ```
-cx --enable=file,net,osproc t0-cx-agent-cx ++task="Write /spiffs/hello.cx" ++model-backend-url=http://127.0.0.1:18080 ++host-client-command=build/microagents/backendstore
+cx --enable=file,net,osproc,clock t0-cx-agent-cx ++task="Write /spiffs/hello.cx" ++model-backend-url=http://127.0.0.1:18080 ++host-client-command=build/microagents/backendstore
 codingbench -mode record -scripted -run NAME -agents cx-agent ...
 sh t0-cxtui-cx.tools/run.sh cx-agent
 ```

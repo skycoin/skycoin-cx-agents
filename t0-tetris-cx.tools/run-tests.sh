@@ -28,7 +28,7 @@ else
 	(cd "$root" && go build -o "$build/cx-tetris" ./t0-cx-tools-cxtetris) || exit 1
 	cx=$build/cx-tetris
 fi
-enable=--enable=file,cipher,tcell
+enable=--enable=file,cipher,tcell,clock
 
 # CX opens files only below the folder it runs, so the program and its move
 # files are copied into one.

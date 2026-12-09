@@ -98,7 +98,7 @@ The host chooses when and where to execute it.
 The essential native arguments are:
 
 ```text
-cx --enable=file,net,osproc --heap-max=256M --sandbox=<work> <repo>/t0-cx-agent-cx
+cx --enable=file,net,osproc,clock --heap-max=256M --sandbox=<work> <repo>/t0-cx-agent-cx
   ++task=<task text>
   ++model-name=<model>
   ++model-backend-url=http://127.0.0.1:<proxy port>

@@ -30,7 +30,7 @@ else
 	(cd "$root" && go build -o "$build/cx-tetris" ./t0-cx-tools-cxtetris) || exit 1
 	cx=$build/cx-tetris
 fi
-enable=--enable=file,cipher,tcell
+enable=--enable=file,cipher,tcell,clock
 turns=100
 game=autoplay-seed-11
 reference=$root/t0-tetris-cx.test/$game.expected-output.txt

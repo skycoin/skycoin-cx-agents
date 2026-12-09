@@ -342,7 +342,7 @@ func AgentRoleRun(Context context.Context, Options AgentRoleOptionsDef) (ExitCod
 	}
 	// CX interprets this one argument as a command; quote the executable for its shell parser.
 	BackendQuoted := "'" + strings.ReplaceAll(BackendPath, "'", "'\"'\"'") + "'"
-	Arguments := []string{"--enable=file,net,osproc", "--heap-max=256M", "--sandbox=" + Work, filepath.Join(Repository, "t0-cx-agent-cx"), "++task=" + string(Prompt), "++model-name=" + Options.Model, "++model-backend-url=" + Address, "++host-client-command=" + BackendQuoted, "++host-calls=record", "++recording-file=tape.txt", "++transcript-file=transcript.txt", "++round-timings-file=timings.txt"}
+	Arguments := []string{"--enable=file,net,osproc,clock", "--heap-max=256M", "--sandbox=" + Work, filepath.Join(Repository, "t0-cx-agent-cx"), "++task=" + string(Prompt), "++model-name=" + Options.Model, "++model-backend-url=" + Address, "++host-client-command=" + BackendQuoted, "++host-calls=record", "++recording-file=tape.txt", "++transcript-file=transcript.txt", "++round-timings-file=timings.txt"}
 	if len(Manifest.ImagePaths) > 0 {
 		Arguments = append(Arguments, "++image-paths="+strings.Join(Manifest.ImagePaths, ","))
 	}

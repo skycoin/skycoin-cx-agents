@@ -35,4 +35,4 @@ if [ -z "$backend" ]; then
 		backend=$(awk -F'\t' '$1 == "net-request" { sub("/v1/messages$", "", $2); print $2; exit }' "$tape")
 	fi
 fi
-exec "$cx" --enable=file,net,osproc,compiler,cxir . ++host-calls=live ++inbound-file=tui-inbound-none.txt "++host-client-command=$build/backendstore" "++model-backend-url=${backend:-http://127.0.0.1:18080}" "$@"
+exec "$cx" --enable=file,net,osproc,clock,compiler,cxir . ++host-calls=live ++inbound-file=tui-inbound-none.txt "++host-client-command=$build/backendstore" "++model-backend-url=${backend:-http://127.0.0.1:18080}" "$@"

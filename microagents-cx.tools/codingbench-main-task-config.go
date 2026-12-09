@@ -1398,7 +1398,7 @@ func summaryGroups(groups, cells []string) string {
 
 // cxEnable enables the system libraries the ports call: files, the network
 // and osproc.Run for the model client. skycoin-cx disables them by default.
-const cxEnable = "--enable=file,net,osproc"
+const cxEnable = "--enable=file,net,osproc,clock"
 
 // testFilePath turns the part of a flat test file name after its test name
 // into the path it has in the run directory: "spiffs+config+SOUL.md"

@@ -41,7 +41,7 @@ replaySteps() {
 		cp "$f" "$work/run/spiffs/$name"
 	done
 	message=$(inboundMessage "$work/run/tape.txt")
-	(cd "$work/run" && "$cx" --executor="$4" --enable=file,net,osproc "$(sh "$root/t0-cxtui-cx.tools/port-folder.sh" "$1")" ++host-calls=replay ++recording-file=tape.txt ++replay-file-writes=1 "++code-tools-enabled=$codeTools" "++task=$message" > out.txt 2> err.txt) || {
+	(cd "$work/run" && "$cx" --executor="$4" --enable=file,net,osproc,clock "$(sh "$root/t0-cxtui-cx.tools/port-folder.sh" "$1")" ++host-calls=replay ++recording-file=tape.txt ++replay-file-writes=1 "++code-tools-enabled=$codeTools" "++task=$message" > out.txt 2> err.txt) || {
 		echo "steps-compare.sh: $1 $3 on $4 failed: $(grep -v '^warning' "$work/run/err.txt" "$work/run/out.txt" | head -1)" >&2
 		exit 1
 	}

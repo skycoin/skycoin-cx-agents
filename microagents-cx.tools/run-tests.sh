@@ -46,6 +46,6 @@ fi
 
 cd "$root"
 status=0
-"$runner" --enable=file,osproc microagents-cx.tools/run-tests.cx microagents-cx.tools/run-tests-files.cx microagents-cx.tools/run-tests-commands.cx "++cx=$cx" "++cc=${CC:-cc}" "++tests=${TESTS:-}" "$@" 2> "$build/run-tests-stderr.txt" || status=$?
+"$runner" --enable=file,osproc,clock microagents-cx.tools/run-tests.cx microagents-cx.tools/run-tests-files.cx microagents-cx.tools/run-tests-commands.cx "++cx=$cx" "++cc=${CC:-cc}" "++tests=${TESTS:-}" "$@" 2> "$build/run-tests-stderr.txt" || status=$?
 [ "$status" -eq 0 ] || grep -v '^warning' "$build/run-tests-stderr.txt" >&2 || true
 exit "$status"

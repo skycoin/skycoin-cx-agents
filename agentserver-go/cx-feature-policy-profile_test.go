@@ -41,7 +41,7 @@ func TestIntegrationCXFeatureSeams(t *testing.T) {
 	plain, _ := serverTest(t, cxFake(t))
 	os.MkdirAll(filepath.Join(plain.sandboxDir("box"), "folder", "spiffs"), 0o700)
 	settingsWrite(filepath.Join(plain.sandboxDir("box"), "sandbox.txt"), settingsMake().set("profile", "test"))
-	if got := strings.Join(plain.cxProfileArguments(api.Run{Sandbox: "box"}, ".agent-run/r", 1), " "); got != "--enable=file,net,osproc" {
+	if got := strings.Join(plain.cxProfileArguments(api.Run{Sandbox: "box"}, ".agent-run/r", 1), " "); got != "--enable=file,net,osproc,clock" {
 		t.Fatalf("a cx without T55 flags got %q", got)
 	}
 }

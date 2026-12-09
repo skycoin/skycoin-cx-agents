@@ -67,7 +67,7 @@ func (s *server) cxPolicyCheck(sandboxName, policyText string) error {
 }
 
 // cxProfileArguments are the cx flags of a sandbox's profile and policy.
-// Without --profile in cx every profile gets --enable=file,net,osproc, the
+// Without --profile in cx every profile gets --enable=file,net,osproc,clock, the
 // libraries the agents need. A sandbox whose settings cannot be read gets
 // no library, so its turn fails rather than run wider than asked.
 func (s *server) cxProfileArguments(runRecord api.Run, liveDir string, n int) []string {
@@ -84,7 +84,7 @@ func (s *server) cxProfileArguments(runRecord api.Run, liveDir string, n int) []
 		args = append(args, "--policy="+policy)
 	}
 	if !s.cxFeatures[cxFeatureProfile] {
-		args = append(args, "--enable=file,net,osproc")
+		args = append(args, "--enable=file,net,osproc,clock")
 	}
 	if s.cxFeatures[cxFeatureRecord] {
 		args = append(args, fmt.Sprintf("--record=%s/turn-%d.cxrecord", liveDir, n))
