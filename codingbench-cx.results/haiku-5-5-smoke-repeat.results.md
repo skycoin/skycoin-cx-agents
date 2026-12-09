@@ -17,6 +17,8 @@ zclaw is not run: it has no file tools.
 
 summary femtoclaw: solved 1 of 1 tasks; easy 1 of 1, medium 0 of 0, hard 0 of 0; write-program 1 of 1, fix-bug 0 of 0, run-and-debug 0 of 0, organize-files 0 of 0, follow-instructions 0 of 0
 
+Engines of the harnesses in the metrics below: `c-reference` is the C reference core, `cx-old-loop` is the CX port on the old loop of cx, and `cx-wasm` is the same port on the old loop inside cx.wasm under Node. The ports do not lower to the vm or to native, so no vm or cx-llvm time exists for them. These times were measured on 2026-11-29, when this report was written.
+
 ## Metrics per harness
 
 This section shows what each harness measured on each task. It is written by `codingbench -mode report`, and every row of it, per round as well, is in [haiku-5-5-smoke-repeat.metrics.tsv](haiku-5-5-smoke-repeat.metrics.tsv). The charts are in [haiku-5-5-smoke-repeat.chart.html](haiku-5-5-smoke-repeat.chart.html).

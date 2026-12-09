@@ -205,6 +205,8 @@ zclaw is not run: it has no file tools.
 summary femtoclaw: solved 22 of 31 tasks; easy 9 of 12, medium 9 of 12, hard 4 of 7; write-program 2 of 5, fix-bug 6 of 6, run-and-debug 4 of 4, organize-files 5 of 5, follow-instructions 2 of 5, write-script 0 of 3, report 3 of 3
 summary pi: solved 22 of 31 tasks; easy 9 of 12, medium 9 of 12, hard 4 of 7; write-program 2 of 5, fix-bug 6 of 6, run-and-debug 4 of 4, organize-files 5 of 5, follow-instructions 2 of 5, write-script 0 of 3, report 3 of 3
 
+Engines of the harnesses in the metrics below: `c-reference` is the C reference core, `cx-old-loop` is the CX port on the old loop of cx, and `cx-wasm` is the same port on the old loop inside cx.wasm under Node. The ports do not lower to the vm or to native, so no vm or cx-llvm time exists for them. These times were measured on 2026-11-29, when this report was written.
+
 ## Metrics per harness
 
 This section shows what each harness measured on each task. It is written by `codingbench -mode report`, and every row of it, per round as well, is in [haiku-5-5-oneshot.metrics.tsv](haiku-5-5-oneshot.metrics.tsv). The charts are in [haiku-5-5-oneshot.chart.html](haiku-5-5-oneshot.chart.html).

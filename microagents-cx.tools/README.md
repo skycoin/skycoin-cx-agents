@@ -94,7 +94,8 @@ digits of the double). A fuzz run of 3000 texts against libcjson gave the
 same output for every one. Every model reply, session line and tool input
 goes through it. The writer escapes what cJSON escapes.
 
-The tree parser is not slower than the string scanner it replaced. Parsing
+The tree parser is not slower than the string scanner it replaced. Measured
+2026-11-28 (skycoin-cx-playground-android #64), parsing
 the five largest model replies of the femtoclaw and zclaw tapes 100 times
 and reading their fields, the median of 7 runs on the old loop took 4.9 ms
 a reply for femtoclaw (6.2 before) and 5.2 ms for zclaw (6.3), and the
