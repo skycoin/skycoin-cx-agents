@@ -7,5 +7,5 @@ N00103-tetris-score.cx  This file holds the type TetrisScore, the rows cleared, 
 N00104-tetris-board-state.cx  This file holds the type TetrisBoardState, one game.
 N00201-board-piece-fit.cx  This file holds the functions BoardPieceCell and BoardPieceFit, where the falling piece would be and whether it fits there.
 N00202-board-piece-spawn-lock-fall.cx  This file holds the functions BoardPieceSpawn, BoardRowsFullRemove, BoardPieceLock and BoardPieceFall.
-N00203-board-state-initialize-turn-cell.cx  This file holds the functions BoardStateInitialize, BoardTurn and BoardCellKind.
+N00203-board-state-initialize-turn-cell.cx  This file holds the functions BoardStateInitialize, BoardTurn and BoardCellKindsFill.
 N00204-board-state-save-load.cx  This file holds the functions BoardStateSave and BoardStateLoad, the saved state of the game, and its layout number.

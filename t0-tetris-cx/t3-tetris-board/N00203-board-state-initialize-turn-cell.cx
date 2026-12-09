@@ -49,18 +49,17 @@ func BoardTurn(state *TetrisBoardState, move i32) {
 	}
 }
 
-// BoardCellKind returns what is drawn at a cell: 0 for empty, or the kind
-// plus one of the piece the block belongs to, the falling piece included.
-func BoardCellKind(state *TetrisBoardState, column i32, row i32) (kind i32) {
-	kind = state.cells[row][column]
+// BoardCellKindsFill writes what is drawn at each cell into kinds: 0 for
+// empty, or the kind plus one of the piece the block belongs to, the falling
+// piece included.
+func BoardCellKindsFill(state *TetrisBoardState, kinds *[16][10]i32) {
+	*kinds = state.cells
 	if !state.over {
 		for cellIndex := 0; cellIndex < 4; cellIndex++ {
 			var cellColumn i32
 			var cellRow i32
 			cellColumn, cellRow = BoardPieceCell(state, state.pieceRotation, state.pieceColumn, state.pieceRow, cellIndex)
-			if cellColumn == column && cellRow == row {
-				kind = state.pieceKind + 1
-			}
+			kinds[cellRow][cellColumn] = state.pieceKind + 1
 		}
 	}
 }

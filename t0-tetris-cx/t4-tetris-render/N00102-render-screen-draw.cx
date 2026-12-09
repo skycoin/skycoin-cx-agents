@@ -50,22 +50,30 @@ func RenderScreenDraw(state *board.TetrisBoardState, demo bool) { global RenderP
 	var left i32
 	var top i32
 	left, top = renderScreenOrigin()
-	for row := 0; row < board.BoardRowCount + 2; row++ {
-		for column := 0; column < board.BoardColumnCount + 2; column++ {
-			var foreground i32 = RenderColorDefault
-			var background i32 = RenderColorDefault
-			if row == 0 || row == board.BoardRowCount + 1 || column == 0 || column == board.BoardColumnCount + 1 {
-				foreground = RenderColorGray
-				background = RenderColorGray
-			} else {
-				var kind i32 = board.BoardCellKind(state, column - 1, row - 1)
-				if kind != 0 {
-					background = RenderPieceColors[kind - 1]
-				}
-			}
-			if background != RenderColorDefault {
-				tcell.CellSet(left + column * 2, top + row, " ", foreground, background, 0)
-				tcell.CellSet(left + column * 2 + 1, top + row, " ", foreground, background, 0)
+	var borderBottom i32 = top + board.BoardRowCount + 1
+	for column := 0; column < board.BoardColumnCount + 2; column++ {
+		var screenColumn i32 = left + column * 2
+		tcell.CellSet(screenColumn, top, " ", RenderColorGray, RenderColorGray, 0)
+		tcell.CellSet(screenColumn + 1, top, " ", RenderColorGray, RenderColorGray, 0)
+		tcell.CellSet(screenColumn, borderBottom, " ", RenderColorGray, RenderColorGray, 0)
+		tcell.CellSet(screenColumn + 1, borderBottom, " ", RenderColorGray, RenderColorGray, 0)
+	}
+	var borderRight i32 = left + (board.BoardColumnCount + 1) * 2
+	var kinds [16][10]i32
+	board.BoardCellKindsFill(state, &kinds)
+	for row := 0; row < board.BoardRowCount; row++ {
+		var screenRow i32 = top + row + 1
+		tcell.CellSet(left, screenRow, " ", RenderColorGray, RenderColorGray, 0)
+		tcell.CellSet(left + 1, screenRow, " ", RenderColorGray, RenderColorGray, 0)
+		tcell.CellSet(borderRight, screenRow, " ", RenderColorGray, RenderColorGray, 0)
+		tcell.CellSet(borderRight + 1, screenRow, " ", RenderColorGray, RenderColorGray, 0)
+		for column := 0; column < board.BoardColumnCount; column++ {
+			var kind i32 = kinds[row][column]
+			if kind != 0 {
+				var background i32 = RenderPieceColors[kind - 1]
+				var cellScreenColumn i32 = left + column * 2 + 2
+				tcell.CellSet(cellScreenColumn, screenRow, " ", RenderColorDefault, background, 0)
+				tcell.CellSet(cellScreenColumn + 1, screenRow, " ", RenderColorDefault, background, 0)
 			}
 		}
 	}

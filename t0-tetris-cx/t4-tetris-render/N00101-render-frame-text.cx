@@ -10,10 +10,12 @@ import "board"
 func RenderFrameText(state *board.TetrisBoardState) (text str) {
 	var border str = "############\n"
 	text = border
+	var kinds [16][10]i32
+	board.BoardCellKindsFill(state, &kinds)
 	for row := 0; row < board.BoardRowCount; row++ {
 		var line str = "#"
 		for column := 0; column < board.BoardColumnCount; column++ {
-			if board.BoardCellKind(state, column, row) != 0 {
+			if kinds[row][column] != 0 {
 				line = string.Concatenation(line, "X")
 			} else {
 				line = string.Concatenation(line, " ")
