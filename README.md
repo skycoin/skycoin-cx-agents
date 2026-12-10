@@ -94,6 +94,7 @@ agent-server-api-go/     the API types, error codes, routes and Go client
 agent-server-webgui-main-go/ the web GUI on the same API, built with TinyGo
 jsoncodec-go/            reads and writes JSON without reflection, for the GUI under TinyGo (Go)
 jsoncodec-gen-main-go/   writes the JSONRead and JSONWrite methods of a package from its json tags
+filelogjournal-go/       file system operations as a redo-only log and an invertible redo/undo log, on a memory driver (Go)
 ```
 
 [agent-server-main-go/README.md](agent-server-main-go/README.md) says how to run
