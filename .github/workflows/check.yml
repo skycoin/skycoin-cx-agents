@@ -28,8 +28,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y gcc libcjson-dev
       - name: install the 0magnet TinyGo fork, which builds the web GUI
         env:
-          TINYGO_RELEASE: v0.46.0-dev-skywire.2
-          TINYGO_SHA256: 34e15edbc703e5f00df4494ac7ed0b83c8f15aaab32900c8dcc8b46883b80a6a
+          TINYGO_RELEASE: v0.46.0-dev-skywire.3
+          TINYGO_SHA256: 1d4a901246dac6647434ba27a5bc21437732e559f57faebe0856720a41043f7f
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
