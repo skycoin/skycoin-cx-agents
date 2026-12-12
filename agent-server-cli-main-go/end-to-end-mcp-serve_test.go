@@ -3,8 +3,13 @@ package main
 import (
 	"bufio"
 	"encoding/json"
+	"net"
+	"net/http"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestIntegrationMCPServe drives agent-server-cli mcp as Crush does: it
@@ -69,5 +74,57 @@ func TestIntegrationMCPServe(t *testing.T) {
 	}
 	if responses[7]["error"] == nil {
 		t.Fatalf("an unknown method gives no error: %v", responses[7])
+	}
+}
+
+// TestIntegrationMCPServeHTTP serves MCP over HTTP with mcp -listen and
+// calls it as an agent on another machine does.
+func TestIntegrationMCPServeHTTP(t *testing.T) {
+	e := e2eStart(t, cxPath(t))
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	listenAddress := listener.Addr().String()
+	listener.Close() //nolint:errcheck
+	command := exec.Command(e.cli, "-server", e.address, "-token-file", filepath.Join(e.data, "api.token"), "mcp", "-listen", listenAddress)
+	if err := command.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		command.Process.Kill() //nolint:errcheck
+		command.Wait()         //nolint:errcheck
+	})
+	call := func(request string) (int, map[string]any) {
+		t.Helper()
+		deadline := time.Now().Add(10 * time.Second)
+		for {
+			response, err := http.Post("http://"+listenAddress+"/mcp", "application/json", strings.NewReader(request))
+			if err != nil {
+				if time.Now().After(deadline) {
+					t.Fatal(err)
+				}
+				time.Sleep(50 * time.Millisecond)
+				continue
+			}
+			defer response.Body.Close() //nolint:errcheck
+			var answer map[string]any
+			if response.StatusCode == http.StatusOK {
+				if err := json.NewDecoder(response.Body).Decode(&answer); err != nil {
+					t.Fatal(err)
+				}
+			}
+			return response.StatusCode, answer
+		}
+	}
+	if statusCode, tools := call(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`); statusCode != http.StatusOK || len(tools["result"].(map[string]any)["tools"].([]any)) != 12 {
+		t.Fatalf("tools/list over HTTP: %d %v", statusCode, tools)
+	}
+	if statusCode, _ := call(`{"jsonrpc":"2.0","method":"notifications/initialized"}`); statusCode != http.StatusAccepted {
+		t.Fatalf("a notification gives %d, want 202", statusCode)
+	}
+	_, created := call(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"sandbox_create","arguments":{"sandbox":"remote"}}}`)
+	if text := created["result"].(map[string]any)["content"].([]any)[0].(map[string]any)["text"].(string); !strings.Contains(text, `"name": "remote"`) {
+		t.Fatalf("sandbox_create over HTTP: %v", created)
 	}
 }

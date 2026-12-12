@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"os/signal"
 	"time"
@@ -277,4 +278,39 @@ func (c *cli) mcpTurnWait(ctx context.Context, runIdentifier string, waitSeconds
 
 func mcpToolResultError(err error) map[string]any {
 	return map[string]any{"content": []map[string]any{{"type": "text", "text": err.Error()}}, "isError": true}
+}
+
+// mcpHTTPServe answers MCP over HTTP at /mcp of listenAddress, the
+// Streamable HTTP transport with JSON answers only (Basic, Transports), so
+// an agent on another machine, such as Crush in the skywire wasm desk, can
+// run CX agents.
+func (c *cli) mcpHTTPServe(listenAddress string) error {
+	interrupt, interruptStop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer interruptStop()
+	mcpRoutes := http.NewServeMux()
+	mcpRoutes.HandleFunc("POST /mcp", func(writer http.ResponseWriter, request *http.Request) {
+		var mcpRequestRead mcpRequest
+		response := mcpResponse{MCPResponseVersionText: "2.0", MCPResponseIdentifier: json.RawMessage("null")}
+		if err := json.NewDecoder(http.MaxBytesReader(writer, request.Body, mcpLineBytesLimit)).Decode(&mcpRequestRead); err != nil {
+			response.MCPResponseError = &mcpError{mcpErrorParse, err.Error()}
+		} else if len(mcpRequestRead.MCPRequestIdentifier) == 0 {
+			writer.WriteHeader(http.StatusAccepted)
+			return
+		} else {
+			response.MCPResponseIdentifier = mcpRequestRead.MCPRequestIdentifier
+			response.MCPResponseResult, response.MCPResponseError = c.mcpRequestAnswer(request.Context(), mcpRequestRead)
+		}
+		writer.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(writer).Encode(response) //nolint:errcheck
+	})
+	httpServer := &http.Server{Addr: listenAddress, Handler: mcpRoutes, ReadHeaderTimeout: 10 * time.Second}
+	go func() {
+		<-interrupt.Done()
+		httpServer.Close() //nolint:errcheck
+	}()
+	fmt.Fprintln(os.Stderr, "agent-server-cli: MCP on http://"+listenAddress+"/mcp")
+	if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
 }

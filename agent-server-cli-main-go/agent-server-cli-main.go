@@ -66,6 +66,14 @@ func cliMain(args []string, out io.Writer) error {
 			return fmt.Errorf("API token: %v", err)
 		}
 		c := &cli{client: api.ClientMake(*server, strings.TrimSpace(string(token))), out: out}
+		mcpFlags := flag.NewFlagSet("mcp", flag.ContinueOnError)
+		listenAddress := mcpFlags.String("listen", "", "serve MCP over HTTP at /mcp of this address in place of stdio")
+		if err := mcpFlags.Parse(rest[1:]); err != nil {
+			return err
+		}
+		if *listenAddress != "" {
+			return c.mcpHTTPServe(*listenAddress)
+		}
 		return c.mcpServe()
 	}
 	found, args := commandFind(rest)
@@ -103,7 +111,7 @@ func commandFind(args []string) (*command, []string) {
 func commandsHelp(w io.Writer) {
 	fmt.Fprintln(w, "usage: agent-server-cli [-server URL] [-token-file F] [-json] COMMAND [ARGUMENTS]")
 	fmt.Fprintln(w)
-	fmt.Fprintln(w, "  mcp\n        serve the Model Context Protocol on stdin and stdout, for agents such as Crush")
+	fmt.Fprintln(w, "  mcp [-listen ADDRESS]\n        serve the Model Context Protocol on stdin and stdout, or over HTTP at /mcp, for agents such as Crush")
 	sorted := append([]command(nil), commands...)
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].commandName < sorted[j].commandName })
 	for _, c := range sorted {

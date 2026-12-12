@@ -135,7 +135,9 @@ tools are `agent_list`, `backend_list`, `sandbox_create`, `sandbox_list`,
 `file_list`, `file_read`, `run_start`, `run_send`, `run_show`, `run_list`,
 `run_diff` and `run_stop`. `run_start` (cx-agent unless `agent` names
 another, with the `run_cx` code tool) and `run_send` wait for the turn and
-return its answer. In `crush.json`:
+return its answer. `agent-server-cli mcp -listen 127.0.0.1:18091` serves the
+same tools over HTTP at `/mcp` instead, for an agent on another machine, such
+as Crush in the skywire wasm desk through `skywire cli serve`. In `crush.json`:
 
 ```json
 {
