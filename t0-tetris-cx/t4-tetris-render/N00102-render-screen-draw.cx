@@ -6,7 +6,7 @@ import "board"
 
 // The colors of the screen as the tcell library numbers them: 16777216 plus
 // n is color n of the terminal palette, and 0 to 16777215 an RGB color
-// (README of github.com/0magnet/cx-tcell). CX has no hex literals.
+// (README of github.com/skycoin/skycoin-cx-tcell). CX has no hex literals.
 const (
 	RenderColorDefault = -1
 	RenderColorGray = 16777224
