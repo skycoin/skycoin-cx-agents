@@ -1,0 +1,21 @@
+The files of t1-match-link in import order. Layer 1: it imports no other
+module and knows no game. It connects two players, starts a match when both
+are ready, carries the bytes a game sends, and goes on with the match when a
+lost connection comes back.
+
+The host listens on a port of 127.0.0.1 and the guest dials one, so a port
+forward to the public key of the other visor finds the peer. The guest greets
+with "<name of the game> <seed> <count>": the match it is in, 0 for none, and
+how many bytes of the other player it has. The host answers the same way, with
+a new seed unless the guest named its match. Then each side sends its stream
+from the byte the other is missing:
+  R  ready, the match starts when both are
+  X  leaves
+  any other byte but the two below is one of the game
+Beside the stream, "." says the side is alive and "K" that it saw the leave.
+
+N00101-match-link-state.cx  This file holds the type MatchLink and the bytes it keeps for itself.
+N00201-match-link-number-read.cx  This file holds the function MatchLinkNumberRead, a decimal number.
+N00202-match-link-stream.cx  This file holds the functions MatchLinkReady, MatchLinkLeave, MatchLinkByteAdd and MatchLinkStarted, the stream of the own player.
+N00203-match-link-greeting.cx  This file holds the greeting, which goes on with a match or starts a new one.
+N00204-match-link-update.cx  This file holds the functions MatchLinkUpdate, MatchLinkDrop, MatchLinkAgain and MatchLinkClose: listen, dial, send, receive and notice a lost connection.

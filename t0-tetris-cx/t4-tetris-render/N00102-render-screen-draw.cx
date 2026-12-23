@@ -40,16 +40,10 @@ func RenderScoreText(state *board.TetrisBoardState) (text str) {
 	text = string.Concatenation(text, string.Concatenation("  turns ", i32.str(state.score.turnsSurvivedCount)))
 }
 
-// RenderScreenDraw draws the game on the tcell screen as termanim tetris
-// screenDraw does: the board centered in a gray border, each cell two
-// columns wide so a block is square, a block in the color of its piece, the
-// score below and a line of help under it, the demo help while the game
-// plays itself.
-func RenderScreenDraw(state *board.TetrisBoardState, demo bool) { global RenderPieceColors
-	tcell.ScreenClear()
-	var left i32
-	var top i32
-	left, top = renderScreenOrigin()
+// RenderBoardDraw draws the board with its top left corner at column left and
+// row top: a gray border, each cell two columns wide so a block is square, a
+// block in the color of its piece, and the score below.
+func RenderBoardDraw(state *board.TetrisBoardState, left i32, top i32) { global RenderPieceColors
 	var borderBottom i32 = top + board.BoardRowCount + 1
 	for column := 0; column < board.BoardColumnCount + 2; column++ {
 		var screenColumn i32 = left + column * 2
@@ -78,6 +72,19 @@ func RenderScreenDraw(state *board.TetrisBoardState, demo bool) { global RenderP
 		}
 	}
 	tcell.TextSet(left, top + board.BoardRowCount + 2, RenderScoreText(state), RenderColorDefault, RenderColorDefault, 0)
+}
+
+// RenderScreenDraw draws the game on the tcell screen as termanim tetris
+// screenDraw does: the board centered in a gray border, each cell two
+// columns wide so a block is square, a block in the color of its piece, the
+// score below and a line of help under it, the demo help while the game
+// plays itself.
+func RenderScreenDraw(state *board.TetrisBoardState, demo bool) {
+	tcell.ScreenClear()
+	var left i32
+	var top i32
+	left, top = renderScreenOrigin()
+	RenderBoardDraw(state, left, top)
 	var help str = "A D move  Q E rotate  Space fall  S drop  M mute  Esc quit"
 	if demo {
 		help = "demo: press any key to play, M to mute"

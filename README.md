@@ -86,6 +86,9 @@ t0-tetris-cx/ t0-tetris-cx.*/  the layered plugin test (#79): a Tetris in layere
                                 and played on the terminal with tcell, through cx-tetris,
                                 cx with github.com/skycoin/cx-tcell and the sound of
                                 github.com/skycoin/cx-sound (t0-cx-tools-cxtetris)
+t0-tetrismatch-cx/ cxtetrismatch-go/  a two player match of that Tetris over a port, and
+                                the Go package that runs it in the calling process,
+                                for the skywire visor
 modelbackend-go/         provider forwarding, translations, store key and prices (Go)
 agentserver-go/          the agent server: HTTP API, runs, keys, sandboxes, history, for the command and the skywire visor (Go)
 agent-server-main-go/    the agent-server command
