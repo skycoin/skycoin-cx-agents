@@ -11,7 +11,7 @@
 # recording must equal the move file the keys came from. Last, the game is
 # played on a simulated tcell screen, see screenTest.
 # cx is $CX, else cx-tetris, cx with the tcell library of
-# github.com/0magnet/cx-tcell, built from t0-cx-tools-cxtetris with the
+# github.com/skycoin/cx-tcell, built from t0-cx-tools-cxtetris with the
 # skycoin-cx of SKYCOIN_CX_DIR or else the version go.mod pins.
 set -u
 root=$(cd "$(dirname "$0")/.." && pwd)

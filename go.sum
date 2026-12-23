@@ -2,10 +2,6 @@ github.com/0magnet/afero v1.15.1-0.20261003211811-482680d00992 h1:pZAOYtc0bq6O2b
 github.com/0magnet/afero v1.15.1-0.20261003211811-482680d00992/go.mod h1:NSftFi+9304TBnW2Le6Vd3q19YrVL3CbErMOMDmPxmU=
 github.com/0magnet/bottle v0.0.1-0.20261215212404-2f365bc61770 h1:Qms3Xr45rQjh0A/eHXP58s6KTCDFXHY/t9ecphPEgB8=
 github.com/0magnet/bottle v0.0.1-0.20261215212404-2f365bc61770/go.mod h1:02z8sWzqF3QH4SjMxnx5bnysFUqsw9CdUTtIj+CIxkw=
-github.com/0magnet/cx-sound v0.0.0-20261222231417-9a3c5221d5ed h1:iMpUZxcSfJ11AwNUivFTCF0Nn6mi1hXGJXNfz+ZzP98=
-github.com/0magnet/cx-sound v0.0.0-20261222231417-9a3c5221d5ed/go.mod h1:N84qui1m7O114ftpZKmoi4oCA4WLu4Vn2+FdnQCSOjE=
-github.com/0magnet/cx-tcell v0.0.0-20261222230310-f5770d968984 h1:+o61/mmvq1OQ4Yua9U3+KM4th2KKbWm8PwyFpbO5BL4=
-github.com/0magnet/cx-tcell v0.0.0-20261222230310-f5770d968984/go.mod h1:i/avgLGq1BKkHVoTqvfglJc4FLP3GAuCWt3FvhFOZGk=
 github.com/0magnet/websh v0.0.1-0.20261217115053-19e4c1a652ae h1:KhFIgLa51gLpqZq9KeL2UfDRC4EZIzs0vEO2+LhcSHQ=
 github.com/0magnet/websh v0.0.1-0.20261217115053-19e4c1a652ae/go.mod h1:6DMH3QeuqN/aeAg1cy+aMtvrlhGufUAlRlSzfEizHM8=
 github.com/0magnet/xterm-go v0.0.1-0.20261204230106-4893855c23a6 h1:/HRVqpxGFzvPRI1PDMejDrNqM3a98hJYAAzH8gsIwpg=
@@ -72,6 +68,10 @@ github.com/mattn/go-runewidth v0.0.33/go.mod h1:3qAiGCV4Koz/yuveO58qUefmUTRm8r0I
 github.com/rogpeppe/go-internal v1.16.0 h1:O9DK+vNMDVGLr2BeZqmpLeMjiMNkuXfcqntWbZV6S5g=
 github.com/rogpeppe/go-internal v1.16.0/go.mod h1:DrUVZyrJU+txYW5/1kwtXQSMFio52ZOxX7yM1VHvnxs=
 github.com/russross/blackfriday/v2 v2.1.0/go.mod h1:+Rmxgy9KzJVeS9/2gXHxylqXiyQDYRxCVz55jmeOWTM=
+github.com/skycoin/cx-sound v0.0.0-20261223002636-9279417b28d0 h1:aqMDtz6M5stw2g9hGLmWdE6WktMYtwbZHtOW4jI9l7s=
+github.com/skycoin/cx-sound v0.0.0-20261223002636-9279417b28d0/go.mod h1:+0OVDL4x37Vn86iw7Pkvd6nZ6pRfkD4nY0mbXmB410w=
+github.com/skycoin/cx-tcell v0.0.0-20261223002634-5a92be6d4979 h1:8GA8WJCXmHKXpjohmC8bpw29J9i3vcNg5kovyT5PR7w=
+github.com/skycoin/cx-tcell v0.0.0-20261223002634-5a92be6d4979/go.mod h1:Owk1+sZEyx9FHMGJoDYuJ5Zeq48nk8g1WBiXldLHA6U=
 github.com/skycoin/gltext v0.0.0-20200425002731-afdd8ff94e14 h1:A3h5e2AIp7vQTrJGeM/t+/gHs54R0VJ1Gtdb5jFvqyQ=
 github.com/skycoin/gltext v0.0.0-20200425002731-afdd8ff94e14/go.mod h1:Zy/QpZ0lNGam8oqDXU0wMeNe6yZbTnMueJrz8CeAzt8=
 github.com/skycoin/skycoin v0.28.9-0.20261202205804-946a7d56e0a5 h1:Jov4ZojsFjbthgQqwEE2T1Pk+m9uQOw1x+RvMUbRvnE=

@@ -3,7 +3,7 @@ package input
 import "board"
 
 // The keys of the tcell library a game reads, tcell.Key values (README of
-// github.com/0magnet/cx-tcell). A printable key is InputKeyRune with its
+// github.com/skycoin/cx-tcell). A printable key is InputKeyRune with its
 // character.
 const (
 	InputKeyEnter = 13
