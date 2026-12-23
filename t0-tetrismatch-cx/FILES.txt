@@ -1,0 +1,20 @@
+The files of t0-tetrismatch-cx in import order. This is a match of two players
+of the CX Tetris, each on a computer of their own. It runs with the pieces, the
+board, the input and the render modules of t0-tetris-cx, its argument reader
+and its autoplay, and without its registry, which uses sys/cipher and would
+keep the cx runtime of a host to itself. cxtetrismatch-go holds the files and
+runs them.
+
+  t1-match-link  the link between the two players, which knows no game
+  this folder    the Tetris match on it
+
+The bytes of the game on the link are the moves, A D Q E _ S as in a move file,
+a timed fall being _. The seed and the two streams of moves alone decide both
+boards, so the two sides show the same match and print the same result line,
+over a lost connection too.
+
+N00101-tetris-match-state.cx  This file holds the type TetrisMatchState and the ends of a match.
+N00201-tetris-match-result.cx  This file holds the function tetrisMatchEndCheck, which ends a match and prints the result line.
+N00202-tetris-match-moves.cx  This file holds the functions tetrisMatchMove and tetrisMatchUpdate, the own moves and those of the other player.
+N00203-tetris-match-screen-draw.cx  This file holds the function tetrisMatchScreenDraw, both boards and the state of the match on a tcell screen.
+N00204-tetris-match-main.cx  This file holds main, the loop, with ++match=host or guest, ++port=N, ++seed=N, ++resume-seconds=N, ++player=auto and ++move-milliseconds=N.

@@ -6,6 +6,7 @@ tool github.com/skycoin/skycoin-cx
 
 require (
 	github.com/0magnet/bottle v0.0.1-0.20261215212404-2f365bc61770
+	github.com/gdamore/tcell/v3 v3.6.0
 	github.com/skycoin/cx-sound v0.0.0-20261223002636-9279417b28d0
 	github.com/skycoin/cx-tcell v0.0.0-20261223002634-5a92be6d4979
 	github.com/skycoin/skycoin-cx v0.9.0-alpha2.0.20261222234842-3583291fd32d
@@ -22,7 +23,6 @@ require (
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/fatih/color v1.19.0 // indirect
 	github.com/gdamore/encoding v1.0.1 // indirect
-	github.com/gdamore/tcell/v3 v3.6.0 // indirect
 	github.com/go-gl/gl v0.0.0-20260331235117-4566fea9a276 // indirect
 	github.com/go-gl/glfw/v3.3/glfw v0.0.0-20260823155953-d41da22a9587 // indirect
 	github.com/golang/freetype v0.0.0-20170609003504-e2365dfdc4a0 // indirect

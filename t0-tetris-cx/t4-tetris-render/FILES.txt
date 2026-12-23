@@ -2,4 +2,4 @@ The files of t4-tetris-render in import order. Layer 4: it imports
 t3-tetris-board.
 
 N00101-render-frame-text.cx  This file holds the function RenderFrameText, the frame a port must print byte for byte.
-N00102-render-screen-draw.cx  This file holds the functions RenderScreenDraw, the game on a tcell screen in the colors of termanim tetris, and RenderScreenFrameText, the screen read back as a frame.
+N00102-render-screen-draw.cx  This file holds the functions RenderBoardDraw, one board at a place on a tcell screen, RenderScreenDraw, the game on a tcell screen in the colors of termanim tetris, and RenderScreenFrameText, the screen read back as a frame.
