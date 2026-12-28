@@ -27,6 +27,7 @@ N00204-agent-file-system-path-host-text.cx  This file holds the type AgentFileSy
 N00205-agent-file-system-path-sandbox-text.cx  This file holds the type AgentFileSystemPathSandboxText, a path as the agent sees it, below /spiffs.
 N00206-agent-file-system-configuration-values.cx  This file holds the variables FemtoMemoryDirectoryPath, FemtoSessionDirectoryPath and 4 more, the paths of femto_config.h and the size of mem_buf of agent/context_builder.c.
 N00207-agent-file-system-host-file-write.cx  This file holds the function agentFileSystemHostFileWrite, which writes a file as raw bytes.
+N00208-agent-file-system-path-file-name-check.cx  This file holds the function agentFileSystemPathFileNameCheck, which tells if a path ends in the name of a file.
 N00301-agent-device-target-name.cx  This file holds the type AgentDeviceTargetName, the chip the build targets.
 N00302-agent-device-target-configuration-values.cx  This file holds the variable FemtoDeviceTargetName, the chip of femto_config.h the host harness models.
 N00401-agent-chat-channel-name.cx  This file holds the type AgentChatChannelName, the channel a request came from or a reply goes to, such as telegram.
@@ -111,6 +112,7 @@ N01014-agent-host-call-mode-resolve.cx  This file holds the function agentHostCa
 N01015-agent-host-call-live-directory-list.cx  This file holds the function agentHostCallLiveDirectoryList, the live listing of /spiffs through backendstore listdir.
 N01016-agent-host-call-live-model-request-post.cx  This file holds the function agentHostCallLiveModelRequestPost, the live post of one LLM request through backendstore.
 N01017-agent-host-call-live-code-tool-run.cx  This file holds the function agentHostCallLiveCodeToolRun, the live run of a code tool through ++code-tool-command.
+N01018-agent-host-call-live-parent-folder-make.cx  This file holds the function agentHostCallLiveParentFolderMake, which makes the missing folders above a file through the run client.
 N01101-agent-clock-override-gid.cx  This file holds the type AgentClockOverrideGid, which names one clock value in its manager. Generated.
 N01102-agent-clock-override-def.cx  This file holds the type AgentClockOverrideDef, one value of ++clock-override-file.
 N01103-agent-clock-override-mgn.cx  This file holds the type AgentClockOverrideMgn, the append-only manager of the clock values, 256 at most. Generated.

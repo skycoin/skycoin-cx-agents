@@ -199,6 +199,9 @@ func (s *server) turnRun(r *run, n int) {
 	foldersErr := s.agentFoldersMake(runRecord.Sandbox, runRecord.Agent)
 	startSnapshot, snapshotErr := s.historyTurnStart(runRecord)
 	if snapshotErr == nil {
+		snapshotErr = s.turnFoldersStart(runRecord, n)
+	}
+	if snapshotErr == nil {
 		snapshotErr = foldersErr
 	}
 	stdout := &outputCapped{limit: commandOutputMostBytes}
@@ -311,10 +314,15 @@ func (s *server) turnEnd(r *run, n int, end turnProgramEnd, stdout, stderr []byt
 	os.Remove(filepath.Join(folder, "folder-path.txt"))
 	t.RecordHead = recordHeadRead(filepath.Join(dir, fmt.Sprintf("turn-%d%s.cxrecord", n, suffix)))
 	t.StartSnapshot = live.startSnapshot
+	foldersErr := s.turnFoldersEnd(runRecord, n)
 	if interrupt != "" && live.startSnapshot != "" {
 		if err := s.snapshotRestore(runRecord.Sandbox, live.startSnapshot); err != nil {
 			stderr = append(stderr, []byte("agent-server: restore of the turn start: "+err.Error()+"\n")...)
 		}
+	}
+	if interrupt != "" && foldersErr == nil {
+		s.turnFoldersMadeRemove(runRecord, n, func(string) bool { return true })
+		os.Remove(s.turnFoldersMadePath(runRecord.Identifier, n))
 	}
 	if interrupt == "" {
 		t.EndSnapshot, _ = s.historyTurnEnd(runRecord, n, live.startSnapshot)

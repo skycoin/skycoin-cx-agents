@@ -132,9 +132,15 @@ func agentBuiltinToolCallRunSystemUpdate(state *AgentState) { global AgentHostCa
 				written = string.EqualityByByteValue(writeFields[3], agentHostCallRecordingOutcomeWordFormat(AgentHostCallRecordingOutcomeOk).AgentHostCallRecordingEscapedTextStr)
 				if written && recording.replayFileWrites {
 					written = agentFileSystemHostFileWrite(textState, local, writeContent)
+					if !written && agentHostCallLiveParentFolderMake(textState, recording.hostClientCommand, local) {
+						written = agentFileSystemHostFileWrite(textState, local, writeContent)
+					}
 				}
 			} else {
-				written = agentFileSystemHostFileWrite(textState, local, writeContent)
+				written = agentFileSystemPathFileNameCheck(local) && agentFileSystemHostFileWrite(textState, local, writeContent)
+				if !written && agentHostCallLiveParentFolderMake(textState, recording.hostClientCommand, local) {
+					written = agentFileSystemHostFileWrite(textState, local, writeContent)
+				}
 				if recording.mode == AgentHostCallModeRecord {
 					var writeOutcome i32 = AgentHostCallRecordingOutcomeFailed
 					if written {
