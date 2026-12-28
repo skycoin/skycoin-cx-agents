@@ -113,7 +113,7 @@ type memoServer struct {
 }
 
 // forward sends a request to the provider, with the model of -model when
-// one is set and a cache breakpoint on the system prompt with -cache. Only
+// one is set and the cache breakpoints of RequestCacheMark with -cache. Only
 // this copy changes, the store and the tape keep the port's request.
 func (s *memoServer) forward(body []byte) (int, []byte, error) {
 	var err error

@@ -690,9 +690,9 @@ The run's `NAME.run.txt` lists the tasks it recorded, and replay runs only
 those.
 
 Two flags keep a real run cheap. `-cache` (on by default) has serve mark
-the system prompt of each request it forwards to the anthropic provider
-with `cache_control`, so the tools and the system prompt are written to
-the prompt cache once and read from it after. A system string becomes one
+the system prompt and the end of the messages of each request it forwards to the anthropic provider
+with `cache_control`, so what a request holds is written to
+the prompt cache once and the next request reads it. A system string becomes one
 text block, and the last block of a block array gets the mark. Only the
 copy sent upstream changes, so the tape, the store and replay keep the
 port's request byte for byte. The prefix is about 3500 tokens for
