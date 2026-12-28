@@ -13,7 +13,7 @@ import (
 // line of every committed agent tape with StrictJSONCheck. A reply may fail
 // only when a [[raw ...]] directive in the inbound messages asked for it. A
 // request may hold bytes that are not UTF-8 only where C copies them in and
-// the port reported it.
+// the port reported it. A net-reply without an HTTP status has no body.
 func TestFunctionalTapeJSONIsStrict(t *testing.T) {
 	// The checker must tell a strict text from a loose one, or a passing tape proves nothing.
 	for _, valid := range []string{`{}`, ` [1,-0,0.5,1e5,1E-2,"é😀",true,null] `, `"x"`} {
@@ -55,6 +55,10 @@ func TestFunctionalTapeJSONIsStrict(t *testing.T) {
 				continue
 			}
 			body := agenttrace.TapeUnescape(fields[2])
+			// Status 0, 1 or 2 is no HTTP status: the request got no reply.
+			if fields[0] == "net-reply" && len(fields[1]) == 1 && body == "" {
+				continue
+			}
 			checked++
 			if err := StrictJSONCheck(body); err != nil {
 				if fields[0] == "net-reply" && strings.Contains(inbound.String(), "[[raw "+fields[1]+" "+body) {

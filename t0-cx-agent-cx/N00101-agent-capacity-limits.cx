@@ -31,5 +31,5 @@ const (
 	AgentLlmRequestRepeatWaitLimitMilliseconds = 60000
 	AgentLlmRequestRepeatWaitSliceMilliseconds = 100
 	AgentModelHttpErrorExcerptLimitBytes = 200
-	AgentModelHttpErrorExcerptWordLimitBytes = 32
+	AgentModelHttpErrorExcerptWordLimitBytes = 24
 )
