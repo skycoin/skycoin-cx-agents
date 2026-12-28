@@ -279,3 +279,11 @@ replays twice, on the old loop and on vm, and once changed by a byte.
 `t0-cx-tools-cxagent/steps-compare.sh RUN` prints the operations cx-agent and
 femtoclaw run to replay each task of a scripted stub run, from a cx built with
 `make cx-opcount`.
+
+## License
+
+skycoin-cx-agents is licensed under the
+[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). A commercial
+license is also available for uses that cannot comply with the AGPL. See
+[COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md). The code from femtoclaw and zclaw
+keeps its MIT license, see [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
