@@ -233,3 +233,10 @@ func TestFunctionalUsageCachedTokensTranslate(t *testing.T) {
 		})
 	}
 }
+
+func TestFunctionalUsageReadReported(t *testing.T) {
+	usage, _, found := UsageRead([]byte(`{"usage":{"input_tokens":3,"output_tokens":1,"cache_read_input_tokens":0}}`))
+	if !found || !usage.CacheReadReported || usage.CacheWriteReported || usage.TokensCacheRead != 0 || usage.TokensIn != 3 {
+		t.Errorf("usage %+v, %v", usage, found)
+	}
+}

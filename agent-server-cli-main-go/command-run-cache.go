@@ -81,7 +81,7 @@ func runPrint(c *cli, answer api.Run) error {
 		}
 		totalsPrint(w, answer.Totals)
 		for _, t := range answer.Turns {
-			fmt.Fprintf(w, "turn %d\texit %d, %d rounds, %d tool runs, tokens %d in %d out, $%.6f", t.TurnIndex, t.ExitCode, t.Totals.Rounds, t.Totals.ToolRuns, t.Totals.TokensIn, t.Totals.TokensOut, t.Totals.CostUSD)
+			fmt.Fprintf(w, "turn %d\texit %d, %d rounds, %d tool runs, %s, $%.6f", t.TurnIndex, t.ExitCode, t.Totals.Rounds, t.Totals.ToolRuns, t.Totals.TokenCountsText(), t.Totals.CostUSD)
 			if t.Interrupted {
 				fmt.Fprint(w, ", interrupted")
 			}
@@ -101,8 +101,8 @@ func totalsPrint(w io.Writer, t api.Totals) {
 	if t.CostUnknown {
 		cost += " and unknown"
 	}
-	fmt.Fprintf(w, "totals\t%d rounds, %d tool runs, tokens %d in %d out (cache read %d write %d), cost %s, saved $%.6f, cache %d hits %d misses\n",
-		t.Rounds, t.ToolRuns, t.TokensIn, t.TokensOut, t.CacheRead, t.CacheWrite, cost, t.CostSavedUSD, t.CacheHits, t.CacheMisses)
+	fmt.Fprintf(w, "totals\t%d rounds, %d tool runs, %s, cost %s, saved $%.6f, cache %d hits %d misses\n",
+		t.Rounds, t.ToolRuns, t.TokenCountsText(), cost, t.CostSavedUSD, t.CacheHits, t.CacheMisses)
 }
 
 // oneLine shows a message on one line, cut at 200 bytes.

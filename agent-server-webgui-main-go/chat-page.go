@@ -58,7 +58,7 @@ func chatPage(p *page, runIdentifier string) {
 				answer = fmt.Sprintf("(no answer, exit %d)", t.ExitCode)
 			}
 			childrenAdd(bubbles, elementCreate("div", attrs{"class": "msg bot", "data-test": "answer"}, answer),
-				elementCreate("div", attrs{"class": "meta"}, fmt.Sprintf("turn %d · %d rounds · %d tokens · %s", t.TurnIndex, t.Totals.Rounds, t.Totals.TokensIn+t.Totals.TokensOut, money(t.Totals.CostUSD))))
+				elementCreate("div", attrs{"class": "meta"}, fmt.Sprintf("turn %d · %d rounds · %s · %s", t.TurnIndex, t.Totals.Rounds, t.Totals.TokenCountsText(), money(t.Totals.CostUSD))))
 		}
 		main := document.Call("getElementById", "main")
 		main.Set("scrollTop", main.Get("scrollHeight"))

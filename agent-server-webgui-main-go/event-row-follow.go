@@ -23,7 +23,9 @@ func eventSummary(e agenttrace.Event) string {
 		if e.Cache == "hit" {
 			cost = "saved " + money(e.CostSavedUSD)
 		}
-		return fmt.Sprintf("%s %d · %d in %d out · cache %s · %s · %s", e.Model, e.Status, e.TokensIn, e.TokensOut, e.Cache, cost, time.Duration(e.DurationNano).Round(time.Millisecond))
+		tokens := api.Totals{TokensIn: int64(e.TokensIn), TokensOut: int64(e.TokensOut), CacheRead: int64(e.TokensCacheRead), CacheWrite: int64(e.TokensCacheWrite),
+			CacheReadReported: e.TokensCacheReadReported, CacheWriteReported: e.TokensCacheWriteReported}
+		return fmt.Sprintf("%s %d · %s · cache %s · %s · %s", e.Model, e.Status, tokens.TokenCountsText(), e.Cache, cost, time.Duration(e.DurationNano).Round(time.Millisecond))
 	case agenttrace.KindTool:
 		text := e.ToolName + " " + short(string(e.ToolInput), 140)
 		if e.ToolFailed {

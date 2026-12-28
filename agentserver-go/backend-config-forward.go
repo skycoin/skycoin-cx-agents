@@ -303,6 +303,8 @@ func (s *server) modelExchange(r *run, body []byte) (int, []byte, error) {
 		t.TokensOut += e.usage.TokensOut
 		t.CacheRead += e.usage.TokensCacheRead
 		t.CacheWrite += e.usage.TokensCacheWrite
+		t.CacheReadReported = t.CacheReadReported || e.usage.CacheReadReported
+		t.CacheWriteReported = t.CacheWriteReported || e.usage.CacheWriteReported
 		if e.usageSet && !priced {
 			t.CostUnknown = true
 		}
