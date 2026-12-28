@@ -18,7 +18,8 @@ import "sys/time"
 // paths. A recording line holds the outcome of a file or listing host call
 // as found, missing, ok or failed. A replay writes a file only with
 // ++replay-file-writes=1. Dispatch is a chain of compares on the integer
-// kind, as CX has no switch.
+// kind, as CX has no switch. The calls of a reply that was cut off at the
+// output limit do not run, and their outputs say so to the LLM.
 func agentBuiltinToolCallRunSystemUpdate(state *AgentState) {
 	if state.chatTurnGid.AgentChatTurnGidI64 == 0L {
 		return
@@ -31,7 +32,15 @@ func agentBuiltinToolCallRunSystemUpdate(state *AgentState) {
 	var mode i32 = state.settings.hostCallMode
 	var lines *AgentHostCallRecordingLineMgn = &state.hostCallRecordingLineMgn
 	var count i32 = reply.builtinToolCallCount
-	for callOffset := 0; callOffset < count; callOffset++ {
+	var runCount i32 = count
+	if reply.builtinToolCallsCut {
+		runCount = 0
+		for cutOffset := 0; cutOffset < count; cutOffset++ {
+			var cutCall *AgentBuiltinToolCallDef = state.builtinToolCallMgn.AgentBuiltinToolCallGet(reply.builtinToolCallGids[cutOffset])
+			cutCall.outputText.AgentBuiltinToolCallOutputTextStr = "Error: this tool call was not run, because the reply was cut off at the output limit. Send it again with less text, such as a large file in several parts."
+		}
+	}
+	for callOffset := 0; callOffset < runCount; callOffset++ {
 		var call *AgentBuiltinToolCallDef = state.builtinToolCallMgn.AgentBuiltinToolCallGet(reply.builtinToolCallGids[callOffset])
 		var kind i32 = call.kindCode
 		var output str = ""

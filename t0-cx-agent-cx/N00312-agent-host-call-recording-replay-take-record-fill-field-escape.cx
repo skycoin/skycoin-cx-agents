@@ -23,6 +23,8 @@ func (recording *AgentHostCallRecording) Init(runState run.State) {
 	recording.kindNames[AgentHostCallKindRecordingFormat].AgentHostCallKindNameStr = "recording-format"
 	recording.kindNames[AgentHostCallKindNetTokenCount].AgentHostCallKindNameStr = "net-token-count"
 	recording.kindNames[AgentHostCallKindNetPrefixCacheMiss].AgentHostCallKindNameStr = "net-prefix-cache-miss"
+	recording.kindNames[AgentHostCallKindNetRetryAfter].AgentHostCallKindNameStr = "net-retry-after"
+	recording.kindNames[AgentHostCallKindNetRequestRepeat].AgentHostCallKindNameStr = "net-request-repeat"
 	recording.kindNames[AgentHostCallKindUnknown].AgentHostCallKindNameStr = "unknown"
 }
 

@@ -9,7 +9,9 @@ import "sys/time"
 // turn that reached AgentChatTurnLlmHttpCallLimit as failed. The
 // instructions are those of cx-agent, the "system" field of each LLM
 // request, and name a code tool only when it is enabled. Without the file
-// tools they are those of an assistant on a desktop.
+// tools they are those of an assistant on a desktop. A repeated request is
+// built from the same entries, so it has the same bytes, and is not counted
+// again.
 func agentLlmRequestBuildSystemUpdate(state *AgentState) {
 	if state.chatTurnGid.AgentChatTurnGidI64 == 0L {
 		return
@@ -18,12 +20,15 @@ func agentLlmRequestBuildSystemUpdate(state *AgentState) {
 	if turn.phaseCode != AgentChatTurnPhaseLlmRequestBuild {
 		return
 	}
-	if turn.llmHttpCallCount >= AgentChatTurnLlmHttpCallLimit {
+	var repeated bool = turn.llmRequestTemporaryErrorRepeatCount + turn.llmRequestUnusableReplyRepeatCount > 0
+	if !repeated && turn.llmHttpCallCount >= AgentChatTurnLlmHttpCallLimit {
 		turn.outcomeCode = AgentChatTurnOutcomeLlmHttpCallLimitReached
 		turn.phaseCode = AgentChatTurnPhaseTurnEnd
 		return
 	}
-	turn.llmHttpCallCount = turn.llmHttpCallCount + 1
+	if !repeated {
+		turn.llmHttpCallCount = turn.llmHttpCallCount + 1
+	}
 	turn.llmRequestGid = state.llmRequestMgn.AgentLlmRequestAllocate()
 	var request *AgentLlmRequestDef = state.llmRequestMgn.AgentLlmRequestGet(turn.llmRequestGid)
 	request.encodeStartNanoseconds = time.UnixNano()

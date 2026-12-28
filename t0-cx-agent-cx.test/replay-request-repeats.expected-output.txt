@@ -1,0 +1,22 @@
+--- outbound channel=cli chat_id=1 bytes=25
+Written after one repeat.
+--- outbound channel=cli chat_id=1 bytes=27
+Answered after two repeats.
+--- outbound channel=cli chat_id=1 bytes=29
+Answered after three repeats.
+--- outbound channel=cli chat_id=1 bytes=228
+The LLM server answered with the temporary error 504, a gateway waited too long for the LLM server. The request was sent 4 times. Your message and the results of the tools stay in the conversation. Write "continue" to try again.
+--- outbound channel=cli chat_id=1 bytes=298
+The LLM server refused the request with error 401, the API key is missing or wrong. The request was not sent again, because it would fail again. Your message and the results of the tools stay in the conversation. Write "continue" when the cause is removed, or send /new to start a new conversation.
+--- outbound channel=cli chat_id=1 bytes=348
+The LLM server refused the request with error 400, the request is not valid. The server wrote: "max_tokens: 9 is too large, key ...". The request was not sent again, because it would fail again. Your message and the results of the tools stay in the conversation. Write "continue" when the cause is removed, or send /new to start a new conversation.
+--- outbound channel=cli chat_id=1 bytes=12
+Whole again.
+--- outbound channel=cli chat_id=1 bytes=163
+The answer of the LLM had no text. The request was sent 2 times. Your message and the results of the tools stay in the conversation. Write "continue" to try again.
+--- outbound channel=cli chat_id=1 bytes=133
+One, two, thr
+
+[This answer is not complete. The LLM stopped, because it reached its output limit. Write "continue" to get the rest.]
+--- outbound channel=cli chat_id=1 bytes=19
+I send it in parts.

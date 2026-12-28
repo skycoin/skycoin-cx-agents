@@ -4,7 +4,7 @@ import "texts"
 
 // tuiAgentTurnRun runs one turn of cx-agent for a typed message: the message
 // goes into the user request order, so record and replay keep working, and
-// the ticks of the seven systems run until the turn ends. The round line is
+// the ticks of the eight systems run until the turn ends. The round line is
 // shown after each reply parse, while the reply is still live.
 func tuiAgentTurnRun(userRequest AgentChatUserRequestText) { global gTuiState, gAgentState, TuiTerminalEscapeDim
 	var state *AgentState = &gAgentState
@@ -30,6 +30,8 @@ func tuiAgentTurnRun(userRequest AgentChatUserRequestText) { global gTuiState, g
 			var turn *AgentChatTurnDef = state.chatTurnMgn.AgentChatTurnGet(state.chatTurnGid)
 			tuiModelRoundShow(state.llmReplyMgn.AgentLlmReplyGet(turn.llmReplyGid), &state.builtinToolCallMgn)
 		}
+		tuiAgentLlmRequestRepeatShow(state.chatTurnMgn.AgentChatTurnGet(state.chatTurnGid))
+		agentLlmHttpCallRepeatWaitSystemUpdate(state)
 		agentBuiltinToolCallRunSystemUpdate(state)
 		agentChatTurnEndSystemUpdate(state)
 		agentChatReplyPrintSystemUpdate(state)

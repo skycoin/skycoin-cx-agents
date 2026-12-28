@@ -1,0 +1,12 @@
+package main
+
+import "texts"
+
+// tuiAgentLlmRequestRepeatShow writes one line when the turn is about to
+// send its LLM request again, with the wait before it.
+func tuiAgentLlmRequestRepeatShow(turn *AgentChatTurnDef) { global TuiTerminalEscapeDim
+	if turn.phaseCode != AgentChatTurnPhaseLlmRequestRepeatWait {
+		return
+	}
+	tuiLinePrint(TuiTerminalEscapeDim, texts.Join([]str{"    the request is sent again in ", i32.str(turn.llmRequestRepeatWaitMilliseconds / 1000), " seconds"}))
+}

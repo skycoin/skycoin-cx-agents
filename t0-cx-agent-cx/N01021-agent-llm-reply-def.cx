@@ -8,6 +8,7 @@ package main
 // calls until a tool calls entry takes them. The three start times are
 // the timing of the call. inputTokenCount is the input that was neither read
 // from nor written to the prefix cache, as the Anthropic format counts it.
+// builtinToolCallsCut marks calls the LLM stopped in at its output limit.
 type AgentLlmReplyDef struct {
 	httpStatusCode i32
 	responseBodyJsonText AgentLlmHttpResponseBodyJsonText
@@ -25,4 +26,8 @@ type AgentLlmReplyDef struct {
 	outputTokenCount AgentLlmTokenCount
 	unchangedBeginningTokenCount AgentLlmTokenCount
 	prefixCacheMissed bool
+	builtinToolCallsCut bool
+	retryAfterSeconds i32
+	retryAfterPresent bool
+	httpErrorExcerptText AgentModelHttpErrorExcerptText
 }

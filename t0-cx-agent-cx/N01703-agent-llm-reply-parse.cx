@@ -13,9 +13,11 @@ import "sys/time"
 // block closes, where each is decoded once into the reply or into a tool
 // call allocated then. It clears the raw body, keeps the timing of the
 // call, and picks the next phase: tool calls to run, or the end of the
-// turn with the text or as failed. A body that is not valid JSON of the
-// expected shape fails the turn. The token counts of the usage object go into
-// the reply and the recording.
+// turn with the text or as failed, or a repeat of the request when
+// agentChatTurnLlmRequestRepeatSchedule allows one. A reply that reached the
+// output limit of the LLM may end in a cut tool call, so none of its calls
+// runs. The token counts of the usage object go into the reply and the
+// recording.
 func agentLlmReplyParseSystemUpdate(state *AgentState) {
 	if state.chatTurnGid.AgentChatTurnGidI64 == 0L {
 		return
@@ -28,6 +30,9 @@ func agentLlmReplyParseSystemUpdate(state *AgentState) {
 	var parsed bool = false
 	var firstFormat bool = state.hostCallRecording.formatCode < AgentHostCallRecordingFormatConversationKept
 	var llmContextFull bool = false
+	var builtinToolCallsTooMany bool = false
+	var repeatsKnown bool = state.hostCallRecording.formatCode >= AgentHostCallRecordingFormatRequestRepeats
+	agentLlmReplyRetryAfterRecord(state, reply)
 	if reply.httpStatusCode == 200 {
 		var body AgentLlmHttpResponseBodyJsonText = reply.responseBodyJsonText
 		var cursor AgentLlmReplyJsonParseCursor
@@ -114,6 +119,7 @@ func agentLlmReplyParseSystemUpdate(state *AgentState) {
 						} else if cursor.contentBlockKindCode == AgentLlmReplyContentBlockKindToolUse {
 							if reply.builtinToolCallCount >= AgentBuiltinToolCallsPerReplyLimit || state.builtinToolCallMgn.AgentBuiltinToolCallMgnFullRead() || (firstFormat && state.builtinToolCallMgn.AgentBuiltinToolCallMgnCountRead() >= AgentBuiltinToolCallFirstFormatCapacity) {
 								valid = false
+								builtinToolCallsTooMany = true
 							} else {
 								var callGid AgentBuiltinToolCallGid = state.builtinToolCallMgn.AgentBuiltinToolCallAllocate()
 								reply.builtinToolCallGids[reply.builtinToolCallCount] = callGid
@@ -213,20 +219,24 @@ func agentLlmReplyParseSystemUpdate(state *AgentState) {
 		var refusal str = reply.responseBodyJsonText.AgentLlmHttpResponseBodyJsonTextStr
 		llmContextFull = reply.httpStatusCode == 413 || string.ByteIndexOfFirstSubstring(refusal, "prompt is too long") >= 0 || string.ByteIndexOfFirstSubstring(refusal, "maximum context length") >= 0
 	}
-	reply.responseBodyJsonText.AgentLlmHttpResponseBodyJsonTextStr = ""
-	if state.llmHttpCallTimingMgn.AgentLlmHttpCallTimingMgnFullRead() {
-		run.Abort(&state.runState, "more model rounds than the timings hold")
+	if repeatsKnown && reply.httpStatusCode == AgentModelHttpStatusRequestInvalid {
+		reply.httpErrorExcerptText = agentLlmHttpErrorExcerptRead(&state.textsState, &reply.responseBodyJsonText)
 	}
+	reply.responseBodyJsonText.AgentLlmHttpResponseBodyJsonTextStr = ""
 	var decodeEnd i64 = time.UnixNano()
-	var timing *AgentLlmHttpCallTimingDef = state.llmHttpCallTimingMgn.AgentLlmHttpCallTimingGet(state.llmHttpCallTimingMgn.AgentLlmHttpCallTimingAllocate())
-	timing.encodeNanoseconds = reply.networkStartNanoseconds - reply.encodeStartNanoseconds
-	timing.networkNanoseconds = reply.decodeStartNanoseconds - reply.networkStartNanoseconds
-	timing.decodeNanoseconds = decodeEnd - reply.decodeStartNanoseconds
-	timing.idleBeforeNanoseconds = reply.encodeStartNanoseconds - state.llmHttpCallLastEndNanoseconds
+	// A full manager keeps no more timings, as a long run must not end for them.
+	if !state.llmHttpCallTimingMgn.AgentLlmHttpCallTimingMgnFullRead() {
+		var timing *AgentLlmHttpCallTimingDef = state.llmHttpCallTimingMgn.AgentLlmHttpCallTimingGet(state.llmHttpCallTimingMgn.AgentLlmHttpCallTimingAllocate())
+		timing.encodeNanoseconds = reply.networkStartNanoseconds - reply.encodeStartNanoseconds
+		timing.networkNanoseconds = reply.decodeStartNanoseconds - reply.networkStartNanoseconds
+		timing.decodeNanoseconds = decodeEnd - reply.decodeStartNanoseconds
+		timing.idleBeforeNanoseconds = reply.encodeStartNanoseconds - state.llmHttpCallLastEndNanoseconds
+	}
 	state.llmHttpCallLastEndNanoseconds = decodeEnd
 	var callCount i32 = reply.builtinToolCallCount
 	var entryIndex i32 = state.llmConversationEntryOrder.entryCount
-	if parsed && reply.stopReasonCode == AgentLlmReplyStopReasonToolUse && callCount > 0 {
+	reply.builtinToolCallsCut = repeatsKnown && parsed && reply.stopReasonCode == AgentLlmReplyStopReasonMaxTokens && callCount > 0
+	if (parsed && reply.stopReasonCode == AgentLlmReplyStopReasonToolUse && callCount > 0) || reply.builtinToolCallsCut {
 		if entryIndex >= AgentLlmConversationEntryCapacity || state.llmConversationEntryMgn.AgentLlmConversationEntryMgnFullRead() {
 			run.Abort(&state.runState, "the conversation is full")
 		}
@@ -241,6 +251,8 @@ func agentLlmReplyParseSystemUpdate(state *AgentState) {
 		}
 		entry.builtinToolCallCount = callCount
 		entry.contentBlocksEchoJsonText = reply.contentBlocksEchoJsonText
+		turn.llmRequestTemporaryErrorRepeatCount = 0
+		turn.llmRequestUnusableReplyRepeatCount = 0
 		turn.phaseCode = AgentChatTurnPhaseBuiltinToolCallRun
 		return
 	}
@@ -253,6 +265,14 @@ func agentLlmReplyParseSystemUpdate(state *AgentState) {
 		if llmContextFull {
 			turn.outcomeCode = AgentChatTurnOutcomeLlmContextFull
 		}
+		if repeatsKnown {
+			var failureCode i32 = agentChatTurnLlmFailureOutcomeResolve(reply.httpStatusCode, llmContextFull, parsed, builtinToolCallsTooMany)
+			turn.outcomeCode = AgentChatTurnOutcomeAnswered
+			if agentChatTurnLlmRequestRepeatSchedule(turn, reply, failureCode) {
+				return
+			}
+			turn.outcomeCode = failureCode
+		}
 	} else {
 		if entryIndex >= AgentLlmConversationEntryCapacity || state.llmConversationEntryMgn.AgentLlmConversationEntryMgnFullRead() {
 			run.Abort(&state.runState, "the conversation is full")
@@ -262,6 +282,9 @@ func agentLlmReplyParseSystemUpdate(state *AgentState) {
 		textEntry.roleCode = AgentLlmConversationEntryRoleAssistant
 		textEntry.kindCode = AgentLlmConversationEntryKindText
 		textEntry.assistantText = reply.outputText
+		if repeatsKnown && reply.stopReasonCode == AgentLlmReplyStopReasonMaxTokens {
+			turn.outcomeCode = AgentChatTurnOutcomeAnsweredIncomplete
+		}
 		state.llmConversationEntryOrder.entryGids[entryIndex] = textEntryGid
 		state.llmConversationEntryOrder.entryCount = entryIndex + 1
 	}

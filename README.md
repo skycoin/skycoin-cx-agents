@@ -198,9 +198,35 @@ their texts, and took 34,624 with the earlier capacities of 64 and 256. A
 recording holds each request whole and is written when the run ends, so
 recording a long conversation needs a larger `--heap-max`.
 
-The first line of a recording names its format, now 3. A recording without the
+The first line of a recording names its format, now 4. A recording without the
 line has format 1, and its replay drops a full conversation and a failed turn as
 the agent of that time did.
+
+A failed turn is a turn that ends without an answer of the LLM. cx-agent sends
+the same request again when that can help. It repeats only the request to the
+LLM, never a tool, and a repeat is not counted in the 20 requests of a turn.
+
+| Cause | Repeats | Wait before each repeat |
+|---|---|---|
+| no connection, no answer in 5 minutes, status 429, 500, 502, 503, 504 or 529 | 3 | 2, 10 and 30 seconds, or `Retry-After` up to 60 seconds |
+| broken JSON, no text, more than 16 tool calls | 1 | none |
+| any other status, a conversation that is too long for the LLM | 0 | |
+
+The person then reads the cause and what to do. The text of the server is shown
+only for status 400, on one line of at most 200 bytes and without words long
+enough to be a key. After 20 requests without an answer the turn ends, the
+results of the tools stay in the conversation, and `continue` goes on from there.
+
+A text that ends at the output limit of the LLM (`max_tokens`) is shown with a
+note that it is not complete. A tool call in such a reply may be cut, so none of
+its calls runs. The LLM reads that as their result and can send them again.
+
+From format 4 on the recording holds each attempt. `net-retry-after` holds the
+seconds the server asked for, and `net-request-repeat` the number of the repeat
+and its wait. A replay checks both and does not wait. A `net-reply` with status
+0, 1 or 2 has no HTTP status, as the connection failed, the 5 minutes passed or
+the request was not sent. The replay of an older recording ends the turn at the
+first failure, as that run did.
 
 The token counts that the LLM service reports are in the reply, in the terminal
 after each round, and from format 3 on in the recording. `net-token-count` holds
@@ -238,7 +264,7 @@ The methods of a type are its object operations, in a file named for the
 operations it holds, such as
 `N01106-agent-chat-turn-initialize-allocate-get-release.cx`, after the
 nouns of its hundred. The tick systems are the system operations, each in
-a file named for what it does, such as `N01702-agent-llm-reply-parse.cx`,
+a file named for what it does, such as `N01703-agent-llm-reply-parse.cx`,
 and the stages and `main` the project operations. portlayout checks all
 of it.
 
@@ -261,10 +287,11 @@ function with one short use is written in place.
 `main` in `N02101-agent-main.cx` runs the five stages itself: init, setup
 and load (`agentRunStageInit`, `agentRunStageSetup`, `agentRunStageLoad`),
 execute, one single threaded tick loop like a game loop until the requests
-run out, and finish (`agentRunStageFinish`). Each tick calls seven systems
+run out, and finish (`agentRunStageFinish`). Each tick calls eight systems
 in order, free update functions that hold no data: take a user request,
-build the LLM request, make the HTTP call, parse the reply, run the tool
-calls, end the turn, print the replies. Each acts only on a turn in its own
+build the LLM request, make the HTTP call, parse the reply, wait before a
+repeat of the request, run the tool calls, end the turn, print the
+replies. Each acts only on a turn in its own
 phase. There is no recursion, no callback and no interface; tools are
 dispatched on an integer kind.
 

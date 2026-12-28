@@ -6,5 +6,6 @@ const (
 	AgentHostCallRecordingFormatFirst = 1
 	AgentHostCallRecordingFormatConversationKept = 2
 	AgentHostCallRecordingFormatTokenCounts = 3
-	AgentHostCallRecordingFormatCurrent = 3
+	AgentHostCallRecordingFormatRequestRepeats = 4
+	AgentHostCallRecordingFormatCurrent = 4
 )

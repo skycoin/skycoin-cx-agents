@@ -18,5 +18,7 @@ const (
 	AgentHostCallKindRecordingFormat
 	AgentHostCallKindNetTokenCount
 	AgentHostCallKindNetPrefixCacheMiss
+	AgentHostCallKindNetRetryAfter
+	AgentHostCallKindNetRequestRepeat
 	AgentHostCallKindUnknown
 )

@@ -13,6 +13,7 @@ package cxprogramhost
 import (
 	"bytes"
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -163,6 +164,9 @@ func (answerer hostClientAnswerer) osprocAnswer(command []byte, _ int32, command
 		folder = filepath.Join(answerer.folder, folder)
 	}
 	output, err := answerer.hostClientOutput(ctx, folder, words[len(answerer.clientWords):])
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return fileopcodes.OsprocRunTimeout, 0, nil
+	}
 	if err != nil {
 		return 0, 1, []byte("cxprogramhost: " + err.Error() + "\n")
 	}

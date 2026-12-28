@@ -5,7 +5,9 @@ package main
 // no constant there, so these repeat them for the checks. A turn adds at
 // most a user entry, two entries per LLM call and a last answer. The first
 // format capacities are the ones a recording of the first format was made
-// with, which its replay needs.
+// with, which its replay needs. A request is repeated up to 3 times after a
+// temporary error, with a longer wait each time, and once after a reply that
+// cannot be used. Retry-After replaces a wait, up to the wait limit.
 const (
 	RecordingLineCapacity = 4096
 	AgentChatUserRequestCapacity = 64
@@ -20,4 +22,14 @@ const (
 	AgentChatTurnLlmHttpCallLimit = 20
 	AgentChatTurnConversationEntryLimit = 42
 	AgentChatTurnBuiltinToolCallLimit = 320
+	AgentLlmHttpCallTimeLimitMilliseconds = 300000
+	AgentLlmRequestTemporaryErrorRepeatLimit = 3
+	AgentLlmRequestUnusableReplyRepeatLimit = 1
+	AgentLlmRequestRepeatWaitFirstMilliseconds = 2000
+	AgentLlmRequestRepeatWaitSecondMilliseconds = 10000
+	AgentLlmRequestRepeatWaitThirdMilliseconds = 30000
+	AgentLlmRequestRepeatWaitLimitMilliseconds = 60000
+	AgentLlmRequestRepeatWaitSliceMilliseconds = 100
+	AgentModelHttpErrorExcerptLimitBytes = 200
+	AgentModelHttpErrorExcerptWordLimitBytes = 32
 )

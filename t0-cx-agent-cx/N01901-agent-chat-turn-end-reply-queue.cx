@@ -8,7 +8,9 @@ import "texts"
 // its last LLM reply. A failed turn keeps its entries, as they were sent. An
 // assistant entry after them marks it as failed, so the conversation stays an
 // alternation of user and assistant entries. The replay of a recording of the
-// first format releases the entries of a failed turn, as that run did.
+// first format releases the entries of a failed turn, as that run did. The
+// replay of a recording without repeats answers with the one error text of
+// those runs.
 func agentChatTurnEndSystemUpdate(state *AgentState) {
 	if state.chatTurnGid.AgentChatTurnGidI64 == 0L {
 		return
@@ -22,9 +24,16 @@ func agentChatTurnEndSystemUpdate(state *AgentState) {
 	var content AgentChatReplyText = AgentChatReplyText{AgentChatReplyTextStr: "Sorry, I encountered an error."}
 	var failureMark AgentLlmOutputText = AgentLlmOutputText{AgentLlmOutputTextStr: ""}
 	var failed bool = true
-	if turn.outcomeCode == AgentChatTurnOutcomeAnswered {
+	if turn.outcomeCode == AgentChatTurnOutcomeAnswered || turn.outcomeCode == AgentChatTurnOutcomeAnsweredIncomplete {
 		var llmReply *AgentLlmReplyDef = state.llmReplyMgn.AgentLlmReplyGet(turn.llmReplyGid)
 		content.AgentChatReplyTextStr = llmReply.outputText.AgentLlmOutputTextStr
+		if turn.outcomeCode == AgentChatTurnOutcomeAnsweredIncomplete {
+			var advice str = "Write \"continue\" to get the rest."
+			if state.settings.oneShot {
+				advice = "Send a smaller task to get a complete answer."
+			}
+			content.AgentChatReplyTextStr = texts.Join([]str{content.AgentChatReplyTextStr, "\n\n[This answer is not complete. The LLM stopped, because it reached its output limit. ", advice, "]"})
+		}
 		failed = false
 	} else if turn.outcomeCode == AgentChatTurnOutcomeConversationStarted {
 		content.AgentChatReplyTextStr = "A new conversation starts with your next message. The files stay as they are."
@@ -36,8 +45,18 @@ func agentChatTurnEndSystemUpdate(state *AgentState) {
 		failureMark.AgentLlmOutputTextStr = "[This turn failed and has no answer: the LLM service refused the request as too long.]"
 	} else if turn.outcomeCode == AgentChatTurnOutcomeLlmHttpCallLimitReached {
 		failureMark.AgentLlmOutputTextStr = "[This turn failed and has no answer: it reached the limit of LLM calls.]"
+		if state.hostCallRecording.formatCode >= AgentHostCallRecordingFormatRequestRepeats {
+			var limitAdvice str = "The results of the tools stay in the conversation. Write \"continue\" to go on."
+			if state.settings.oneShot {
+				limitAdvice = "The files stay as they are. Send what is left to do as a new message."
+			}
+			content.AgentChatReplyTextStr = texts.Join([]str{"The agent used all ", i32.str(AgentChatTurnLlmHttpCallLimit), " LLM requests that one message may use, and the work is not finished. ", limitAdvice})
+		}
 	} else {
 		failureMark.AgentLlmOutputTextStr = "[This turn failed and has no answer: the LLM service gave no usable reply.]"
+		if state.hostCallRecording.formatCode >= AgentHostCallRecordingFormatRequestRepeats {
+			content = agentChatTurnLlmFailureTextCompose(turn, state.llmReplyMgn.AgentLlmReplyGet(turn.llmReplyGid), state.settings.oneShot)
+		}
 	}
 	if failed && turn.outcomeCode != AgentChatTurnOutcomeConversationFull {
 		if state.hostCallRecording.formatCode < AgentHostCallRecordingFormatConversationKept {

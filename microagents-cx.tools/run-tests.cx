@@ -540,7 +540,7 @@ func agentTestRun(agent str, test str) (passed bool) {
 	}
 	if string.EqualityByByteValue(test, "before-after") {
 		passed = testBeforeAfter(agent, prefix, expected)
-	} else if string.EqualityByByteValue(test, "replay-determinism") || string.EqualityByByteValue(test, "replay-conversation-kept") || string.EqualityByByteValue(test, "replay-token-counts") {
+	} else if string.EqualityByByteValue(test, "replay-determinism") || string.EqualityByByteValue(test, "replay-conversation-kept") || string.EqualityByByteValue(test, "replay-token-counts") || string.EqualityByByteValue(test, "replay-request-repeats") {
 		passed = testReplayDeterminism(agent, prefix, expected)
 	} else if string.EqualityByByteValue(test, "replay-detects-divergence") {
 		passed = testReplayDetectsDivergence(agent, prefix, expected)
@@ -698,7 +698,7 @@ func cxAgentTestsRun() {
 			report(joinStrings([]str{"cx-agent/file-layout/", modules[m]}), testFolderLayout(joinStrings([]str{"t0-cx-agent-cx/", modules[m]})))
 		}
 	}
-	var tests []str = []str{"replay-determinism", "replay-conversation-kept", "replay-token-counts", "replay-detects-divergence", "executors"}
+	var tests []str = []str{"replay-determinism", "replay-conversation-kept", "replay-token-counts", "replay-request-repeats", "replay-detects-divergence", "executors"}
 	for i := 0; i < len(tests); i++ {
 		var name str = string.Concatenation("cx-agent/", tests[i])
 		if selected(name) {
@@ -707,6 +707,9 @@ func cxAgentTestsRun() {
 				passed = agentTestRun("cx-agent", tests[i])
 			} else if runClean() {
 				passed = testExecutors("t0-cx-agent-cx.test/replay-determinism", "t0-cx-agent-cx.test/replay-determinism.expected-output.txt")
+				if passed && runClean() {
+					passed = testExecutors("t0-cx-agent-cx.test/replay-request-repeats", "t0-cx-agent-cx.test/replay-request-repeats.expected-output.txt")
+				}
 			}
 			report(name, passed)
 		}

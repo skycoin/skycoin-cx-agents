@@ -43,7 +43,7 @@ var turnRunnerCases = []turnRunnerCase{
 		"Read /spiffs/notes/a.txt and tell me the time.",
 		`Edit and list. [[tool edit_file {"path":"/spiffs/notes/a.txt","old_string":"line two","new_string":"line 2"}]] [[tool list_dir {"prefix":"/spiffs/notes/"}]] [[then]] [[tool list_dir {}]] [[tool get_current_time {}]]`,
 		// A failed model request ends cx-agent with os.Exit(1).
-		"This one fails. [[status 502]]",
+		"This one fails. [[status 502 retry-after 0]]",
 	}},
 }
 
