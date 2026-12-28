@@ -3,6 +3,7 @@ package agentserver
 import (
 	"bytes"
 	"compress/gzip"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -15,6 +16,9 @@ import (
 // wants the same wasm each way.
 func TestIntegrationWebGUIWasmGzip(t *testing.T) {
 	packed, err := os.ReadFile("webgui/agent-server.wasm.gz")
+	if errors.Is(err, os.ErrNotExist) {
+		t.Skip("no webgui/agent-server.wasm.gz, run make webgui")
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,6 +71,32 @@ func TestIntegrationWebGUIWasmGzip(t *testing.T) {
 			if !bytes.Equal(body, plain) {
 				t.Fatalf("folder %q, %s: %d bytes differ from the wasm of %d bytes", webguiDir, acceptEncoding, len(body), len(plain))
 			}
+		}
+	}
+}
+
+// TestIntegrationWebGUIMissing serves a GUI folder without the wasm: the
+// page is still served, and the wasm is a 404, which loader.js explains.
+func TestIntegrationWebGUIMissing(t *testing.T) {
+	folder := t.TempDir()
+	for _, name := range []string{"index.html", "loader.js"} {
+		content, err := os.ReadFile(filepath.Join("webgui", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(folder, name), content, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, h := serverTest(t, cxFake(t), func(o *serverOptions) { o.webguiDir = folder })
+	for path, want := range map[string]int{"/": http.StatusOK, "/loader.js": http.StatusOK, "/agent-server.wasm": http.StatusNotFound} {
+		response, err := http.Get(h.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response.Body.Close()
+		if response.StatusCode != want {
+			t.Errorf("%s: status %d, want %d", path, response.StatusCode, want)
 		}
 	}
 }
