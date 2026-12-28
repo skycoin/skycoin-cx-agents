@@ -540,7 +540,7 @@ func agentTestRun(agent str, test str) (passed bool) {
 	}
 	if string.EqualityByByteValue(test, "before-after") {
 		passed = testBeforeAfter(agent, prefix, expected)
-	} else if string.EqualityByByteValue(test, "replay-determinism") {
+	} else if string.EqualityByByteValue(test, "replay-determinism") || string.EqualityByByteValue(test, "replay-conversation-kept") {
 		passed = testReplayDeterminism(agent, prefix, expected)
 	} else if string.EqualityByByteValue(test, "replay-detects-divergence") {
 		passed = testReplayDetectsDivergence(agent, prefix, expected)
@@ -693,7 +693,7 @@ func cxAgentTestsRun() {
 			report(joinStrings([]str{"cx-agent/file-layout/", modules[m]}), testFolderLayout(joinStrings([]str{"t0-cx-agent-cx/", modules[m]})))
 		}
 	}
-	var tests []str = []str{"replay-determinism", "replay-detects-divergence", "executors"}
+	var tests []str = []str{"replay-determinism", "replay-conversation-kept", "replay-detects-divergence", "executors"}
 	for i := 0; i < len(tests); i++ {
 		var name str = string.Concatenation("cx-agent/", tests[i])
 		if selected(name) {

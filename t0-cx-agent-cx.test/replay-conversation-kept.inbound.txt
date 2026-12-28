@@ -1,0 +1,7 @@
+cli	1	Read it. [[tool read_file {"path":"/spiffs/a.txt"}]]
+cli	1	This one fails. [[status 502]]
+cli	1	Cut in the middle. [[tool list_dir {}]] [[then]] [[raw 200 {"content":[{"type":"tool_use"]]
+cli	1	Go on.
+cli	1	Too long. [[raw 400 {"type":"error","error":{"type":"invalid_request_error","message":"prompt is too long: 200001 tokens > 200000 maximum"}}]]
+cli	1	/new
+cli	1	First again.

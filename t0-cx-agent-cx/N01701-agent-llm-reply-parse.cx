@@ -25,6 +25,8 @@ func agentLlmReplyParseSystemUpdate(state *AgentState) {
 	}
 	var reply *AgentLlmReplyDef = state.llmReplyMgn.AgentLlmReplyGet(turn.llmReplyGid)
 	var parsed bool = false
+	var firstFormat bool = state.hostCallRecording.formatCode < AgentHostCallRecordingFormatConversationKept
+	var llmContextFull bool = false
 	if reply.httpStatusCode == 200 {
 		var body AgentLlmHttpResponseBodyJsonText = reply.responseBodyJsonText
 		var cursor AgentLlmReplyJsonParseCursor
@@ -109,7 +111,7 @@ func agentLlmReplyParseSystemUpdate(state *AgentState) {
 								reply.outputText.AgentLlmOutputTextStr = string.Concatenation(reply.outputText.AgentLlmOutputTextStr, texts.JsonStringDecode(&state.textsState, body.AgentLlmHttpResponseBodyJsonTextStr, bytes, cursor.valueStarts[AgentLlmReplyJsonKeyText], cursor.valueEnds[AgentLlmReplyJsonKeyText]))
 							}
 						} else if cursor.contentBlockKindCode == AgentLlmReplyContentBlockKindToolUse {
-							if reply.builtinToolCallCount >= AgentBuiltinToolCallsPerReplyLimit || state.builtinToolCallMgn.AgentBuiltinToolCallMgnFullRead() {
+							if reply.builtinToolCallCount >= AgentBuiltinToolCallsPerReplyLimit || state.builtinToolCallMgn.AgentBuiltinToolCallMgnFullRead() || (firstFormat && state.builtinToolCallMgn.AgentBuiltinToolCallMgnCountRead() >= AgentBuiltinToolCallFirstFormatCapacity) {
 								valid = false
 							} else {
 								var callGid AgentBuiltinToolCallGid = state.builtinToolCallMgn.AgentBuiltinToolCallAllocate()
@@ -190,6 +192,11 @@ func agentLlmReplyParseSystemUpdate(state *AgentState) {
 		}
 		parsed = valid && rootSeen && depth == 0
 	}
+	if !firstFormat && (reply.httpStatusCode == 400 || reply.httpStatusCode == 413) {
+		// The texts of the Anthropic and the OpenAI format for a request above the context of the LLM.
+		var refusal str = reply.responseBodyJsonText.AgentLlmHttpResponseBodyJsonTextStr
+		llmContextFull = reply.httpStatusCode == 413 || string.ByteIndexOfFirstSubstring(refusal, "prompt is too long") >= 0 || string.ByteIndexOfFirstSubstring(refusal, "maximum context length") >= 0
+	}
 	reply.responseBodyJsonText.AgentLlmHttpResponseBodyJsonTextStr = ""
 	if state.llmHttpCallTimingMgn.AgentLlmHttpCallTimingMgnFullRead() {
 		run.Abort(&state.runState, "more model rounds than the timings hold")
@@ -226,7 +233,10 @@ func agentLlmReplyParseSystemUpdate(state *AgentState) {
 	}
 	reply.builtinToolCallCount = 0
 	if !parsed || string.ByteLength(reply.outputText.AgentLlmOutputTextStr) == 0 {
-		turn.failed = true
+		turn.outcomeCode = AgentChatTurnOutcomeLlmReplyUnusable
+		if llmContextFull {
+			turn.outcomeCode = AgentChatTurnOutcomeLlmContextFull
+		}
 	} else {
 		if entryIndex >= AgentLlmConversationEntryCapacity || state.llmConversationEntryMgn.AgentLlmConversationEntryMgnFullRead() {
 			run.Abort(&state.runState, "the conversation is full")

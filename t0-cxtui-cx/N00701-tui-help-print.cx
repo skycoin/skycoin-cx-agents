@@ -1,8 +1,14 @@
 package main
 
-// tuiHelpPrint lists what the TUI takes.
-func tuiHelpPrint() { global TuiTerminalEscapeDim
+import "sys/string"
+
+// tuiHelpPrint lists what the TUI takes. /new is a user request that only
+// cx-agent knows, so the other agents do not list it.
+func tuiHelpPrint() { global gTuiState, TuiTerminalEscapeDim
 	tuiLinePrint(TuiTerminalEscapeDim, "Enter a message for the agent, or a command:")
+	if string.EqualityByByteValue(gTuiState.agentName.TuiAgentNameStr, "cx-agent") {
+		tuiLinePrint(TuiTerminalEscapeDim, "  /new        start a new conversation, the files stay")
+	}
 	tuiLinePrint(TuiTerminalEscapeDim, "  /run FILE   compile and run the CX program in FILE")
 	tuiLinePrint(TuiTerminalEscapeDim, "  /programs   list the example programs, the files ending in .cx.txt")
 	tuiLinePrint(TuiTerminalEscapeDim, "  /cx         enter a CX program, then a line with a single . to run it")

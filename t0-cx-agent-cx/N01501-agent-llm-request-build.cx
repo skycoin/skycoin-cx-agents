@@ -19,7 +19,7 @@ func agentLlmRequestBuildSystemUpdate(state *AgentState) {
 		return
 	}
 	if turn.llmHttpCallCount >= AgentChatTurnLlmHttpCallLimit {
-		turn.failed = true
+		turn.outcomeCode = AgentChatTurnOutcomeLlmHttpCallLimitReached
 		turn.phaseCode = AgentChatTurnPhaseTurnEnd
 		return
 	}

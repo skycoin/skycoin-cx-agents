@@ -15,5 +15,6 @@ const (
 	AgentHostCallKindNetReply
 	AgentHostCallKindToolRun
 	AgentHostCallKindNetImage
+	AgentHostCallKindRecordingFormat
 	AgentHostCallKindUnknown
 )

@@ -7,12 +7,12 @@ import "run"
 // AgentLlmConversationEntryMgnInitialize empties the manager and keeps runState to
 // stop the run with. Slot 0 is the first one AgentLlmConversationEntryAllocate takes.
 func (mgn *AgentLlmConversationEntryMgn) AgentLlmConversationEntryMgnInitialize(runState run.State) {
-	for slot := 0; slot < 64; slot++ {
+	for slot := 0; slot < 1024; slot++ {
 		mgn.generations[slot] = AgentGidGenerationFirst
 		mgn.live[slot] = false
-		mgn.freeSlots[slot] = 64 - 1 - slot
+		mgn.freeSlots[slot] = 1024 - 1 - slot
 	}
-	mgn.freeCount = 64
+	mgn.freeCount = 1024
 	mgn.runState = runState
 }
 
@@ -35,7 +35,7 @@ func (mgn *AgentLlmConversationEntryMgn) AgentLlmConversationEntryAllocate() (gi
 // keep it in a local only, never across a AgentLlmConversationEntryRelease of gid.
 func (mgn *AgentLlmConversationEntryMgn) AgentLlmConversationEntryGet(gid AgentLlmConversationEntryGid) (object *AgentLlmConversationEntryDef) {
 	var slot i32 = i64.i32(gid.AgentLlmConversationEntryGidI64 & AgentGidIndexMask)
-	var valid bool = (gid.AgentLlmConversationEntryGidI64 >> AgentGidTypeTagShift) == AgentLlmConversationEntryGidTypeTag && slot >= 0 && slot < 64
+	var valid bool = (gid.AgentLlmConversationEntryGidI64 >> AgentGidTypeTagShift) == AgentLlmConversationEntryGidTypeTag && slot >= 0 && slot < 1024
 	if valid {
 		valid = mgn.live[slot] && i64.i32((gid.AgentLlmConversationEntryGidI64 >> AgentGidGenerationShift) & AgentGidGenerationMask) == mgn.generations[slot]
 	}
@@ -49,7 +49,7 @@ func (mgn *AgentLlmConversationEntryMgn) AgentLlmConversationEntryGet(gid AgentL
 // AgentLlmConversationEntryGet does.
 func (mgn *AgentLlmConversationEntryMgn) AgentLlmConversationEntryRelease(gid AgentLlmConversationEntryGid) {
 	var slot i32 = i64.i32(gid.AgentLlmConversationEntryGidI64 & AgentGidIndexMask)
-	var valid bool = (gid.AgentLlmConversationEntryGidI64 >> AgentGidTypeTagShift) == AgentLlmConversationEntryGidTypeTag && slot >= 0 && slot < 64
+	var valid bool = (gid.AgentLlmConversationEntryGidI64 >> AgentGidTypeTagShift) == AgentLlmConversationEntryGidTypeTag && slot >= 0 && slot < 1024
 	if valid {
 		valid = mgn.live[slot] && i64.i32((gid.AgentLlmConversationEntryGidI64 >> AgentGidGenerationShift) & AgentGidGenerationMask) == mgn.generations[slot]
 	}

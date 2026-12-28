@@ -1,0 +1,12 @@
+package main
+
+// AgentChatTurnOutcomeCode is how a turn ended, which picks its reply and,
+// for a failed turn, the mark it leaves in the conversation.
+const (
+	AgentChatTurnOutcomeAnswered = iota
+	AgentChatTurnOutcomeConversationStarted
+	AgentChatTurnOutcomeConversationFull
+	AgentChatTurnOutcomeLlmContextFull
+	AgentChatTurnOutcomeLlmReplyUnusable
+	AgentChatTurnOutcomeLlmHttpCallLimitReached
+)

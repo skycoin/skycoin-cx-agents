@@ -174,15 +174,33 @@ table lists one that nothing calls. `main` runs the init stage,
 |---|---|---|
 | `AgentChatUserRequest` | 64 | a request a person sent to the agent |
 | `AgentChatTurn` | 1 | the turn answering one request |
-| `AgentLlmConversationEntry` | 64 | one entry of the conversation, with the tool calls it names |
+| `AgentLlmConversationEntry` | 1024 | one entry of the conversation, with the tool calls it names |
 | `AgentBuiltinToolDefinition` | 8 | a built-in tool as the model sees it, append-only |
-| `AgentBuiltinToolCall` | 256 | a tool call, arguments decoded once |
+| `AgentBuiltinToolCall` | 2048 | a tool call, arguments decoded once |
 | `AgentLlmRequest` | 1 | one HTTP call to the LLM on its way out |
 | `AgentLlmReply` | 1 | the reply of that call |
 | `AgentLlmHttpCallTiming` | 1024 | the times of one call, append-only |
 | `AgentHostCallRecordingLine` | 4096 | one line of the recording, append-only |
 | `AgentClockOverride` | 256 | a stand-in time of `++clock-override-file`, append-only |
 | `AgentChatReply` | 64 | a reply of the agent |
+
+The conversation only grows. Each LLM request begins with the bytes of the one
+before it, up to the closing `]}`, the one place where the format does not allow
+it. A failed turn stays, and an assistant entry after it says that it failed. A
+turn starts only when 42 entries and 320 tool calls are free, the most one turn
+can need. Otherwise the person gets the reply that the conversation is full, and
+nothing is removed. The user request `/new` starts a new conversation, on the
+terminal and in an inbound file. The agent server starts a process for each
+message, so there each message, and each New chat, has its own conversation.
+
+On a 64 bit host the arrays of entries and tool calls take 369,664 bytes without
+their texts, and took 34,624 with the earlier capacities of 64 and 256. A
+recording holds each request whole and is written when the run ends, so
+recording a long conversation needs a larger `--heap-max`.
+
+The first line of a recording names its format, now 2. A recording without the
+line has format 1, and its replay drops a full conversation and a failed turn as
+the agent of that time did.
 
 `AgentChatUserRequestOrder`, `AgentLlmConversationEntryOrder` and
 `AgentChatReplyOrder` keep the Gids of requests, entries and replies in
@@ -208,7 +226,7 @@ Nouns and verbs never share a file (#27). A noun file declares a type,
 constants or a variable and no function, such as a Def, a Gid or a Mgn.
 The methods of a type are its object operations, in a file named for the
 operations it holds, such as
-`N01105-agent-chat-turn-initialize-allocate-get-release.cx`, after the
+`N01106-agent-chat-turn-initialize-allocate-get-release.cx`, after the
 nouns of its hundred. The tick systems are the system operations, each in
 a file named for what it does, such as `N01701-agent-llm-reply-parse.cx`,
 and the stages and `main` the project operations. portlayout checks all

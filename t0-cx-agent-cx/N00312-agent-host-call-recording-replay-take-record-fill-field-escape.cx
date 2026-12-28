@@ -8,6 +8,7 @@ import "sys/string"
 // runState to stop the run with.
 func (recording *AgentHostCallRecording) Init(runState run.State) {
 	recording.runState = runState
+	recording.formatCode = AgentHostCallRecordingFormatCurrent
 	recording.kindNames[AgentHostCallKindInbound].AgentHostCallKindNameStr = "inbound"
 	recording.kindNames[AgentHostCallKindInboundEnd].AgentHostCallKindNameStr = "inbound-end"
 	recording.kindNames[AgentHostCallKindFileRead].AgentHostCallKindNameStr = "file-read"
@@ -19,6 +20,7 @@ func (recording *AgentHostCallRecording) Init(runState run.State) {
 	recording.kindNames[AgentHostCallKindNetReply].AgentHostCallKindNameStr = "net-reply"
 	recording.kindNames[AgentHostCallKindToolRun].AgentHostCallKindNameStr = "tool-run"
 	recording.kindNames[AgentHostCallKindNetImage].AgentHostCallKindNameStr = "net-image"
+	recording.kindNames[AgentHostCallKindRecordingFormat].AgentHostCallKindNameStr = "recording-format"
 	recording.kindNames[AgentHostCallKindUnknown].AgentHostCallKindNameStr = "unknown"
 }
 

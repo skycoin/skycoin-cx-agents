@@ -104,6 +104,16 @@ func testSettings() (failed bool) {
 func testText() (failed bool) {
 	testExpectText(texts.ReplaceAll("a.b.c", ".", "--"), "a--b--c", "replace all")
 	testExpectText(texts.ReplaceAll("abc", "x", "y"), "abc", "replace none")
+	var long str = ""
+	var longReplaced str = ""
+	for repeat := 0; repeat < 3000; repeat++ {
+		long = string.Concatenation(long, "ab-")
+		longReplaced = string.Concatenation(longReplaced, "+-")
+	}
+	testExpect(string.EqualityByByteValue(texts.ReplaceAll(long, "ab", "+"), longReplaced), "replace across windows")
+	testExpect(string.EqualityByByteValue(texts.ReplaceAll(string.Concatenation("x", long), "ab", "+"), string.Concatenation("x", longReplaced)), "replace across windows, shifted")
+	testExpect(string.EqualityByByteValue(texts.ReplaceAll(string.Concatenation("xy", long), "ab", "+"), string.Concatenation("xy", longReplaced)), "replace across windows, shifted by two")
+	testExpect(texts.EqualsWithoutSurroundingSpaces(" /new\n", "/new") && !texts.EqualsWithoutSurroundingSpaces("/new x", "/new") && !texts.EqualsWithoutSurroundingSpaces("x/new", "/new") && !texts.EqualsWithoutSurroundingSpaces("new", "/new"), "a word without the spaces around it")
 	var recording AgentHostCallRecording
 	var raw str = "a\\b\tc\nd\re"
 	testExpectText(recording.FieldEscape(raw), "a\\\\b\\tc\\nd\\re", "recording field escape")
@@ -218,9 +228,11 @@ func testClockAndLoad() (failed bool) {
 	testExpectText(call1.outputText.AgentBuiltinToolCallOutputTextStr, "700101 000010 | epoch=10", "first value")
 	testExpectText(call2.outputText.AgentBuiltinToolCallOutputTextStr, "700101 000020 | epoch=20", "second value")
 	testExpectText(call3.outputText.AgentBuiltinToolCallOutputTextStr, "700101 000020 | epoch=20", "the last value again")
-	testExpectNumber(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineMgnCountRead(), 3, "clock records")
+	testExpectNumber(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineMgnCountRead(), 4, "the format and clock records")
 	testToolTurnFinish(state)
 	state.settings.hostCallMode = AgentHostCallModeReplay
+	// The first line is the recording format.
+	state.hostCallRecording.replayPosition = 1
 	reply = testToolTurnStart(state)
 	var replayed *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindGetCurrentTime, "get_current_time")
 	agentBuiltinToolCallRunSystemUpdate(state)
@@ -327,34 +339,6 @@ func testBuiltinTools() (failed bool) {
 	failed = testReport("tools", "the tool table of the setup stage, dispatch by kind, file tools and errors")
 }
 
-func testConversation() (failed bool) {
-	var state *AgentState = testStateStart(AgentHostCallModeLive)
-	for entryIndex := 0; entryIndex < 30; entryIndex++ {
-		var fillerGid AgentLlmConversationEntryGid = state.llmConversationEntryMgn.AgentLlmConversationEntryAllocate()
-		state.llmConversationEntryOrder.entryGids[entryIndex] = fillerGid
-		state.llmConversationEntryOrder.entryCount = entryIndex + 1
-	}
-	testUserRequestAppend(state, "x")
-	agentChatUserRequestTakeSystemUpdate(state)
-	testExpectNumber(state.llmConversationEntryOrder.entryCount, 1, "a full conversation starts over")
-	testExpectNumber((64 - state.llmConversationEntryMgn.freeCount), 1, "and releases its entries")
-	var turn *AgentChatTurnDef = state.chatTurnMgn.AgentChatTurnGet(state.chatTurnGid)
-	testExpectNumber(turn.conversationEntryFirstIndex, 0, "first entry of the turn")
-	var callsGid AgentLlmConversationEntryGid = state.llmConversationEntryMgn.AgentLlmConversationEntryAllocate()
-	var callsEntry *AgentLlmConversationEntryDef = state.llmConversationEntryMgn.AgentLlmConversationEntryGet(callsGid)
-	callsEntry.kindCode = AgentLlmConversationEntryKindBuiltinToolCalls
-	callsEntry.builtinToolCallGids[0] = state.builtinToolCallMgn.AgentBuiltinToolCallAllocate()
-	callsEntry.builtinToolCallCount = 1
-	state.llmConversationEntryOrder.entryGids[1] = callsGid
-	state.llmConversationEntryOrder.entryCount = 2
-	turn.failed = true
-	turn.phaseCode = AgentChatTurnPhaseTurnEnd
-	agentChatTurnEndSystemUpdate(state)
-	testExpectNumber(state.llmConversationEntryOrder.entryCount, 0, "rollback")
-	testExpectNumber((64 - state.llmConversationEntryMgn.freeCount), 0, "rollback releases the entries")
-	testExpectNumber((256 - state.builtinToolCallMgn.freeCount), 0, "and the calls they own")
-	failed = testReport("conversation", "start over when full, turn rollback releasing entries and calls")
-}
 
 // testDecodeExpect decodes the JSON string body encoded and wants decoded.
 func testDecodeExpect(textsState *texts.State, encoded str, decoded str, what str) {
@@ -458,6 +442,136 @@ func testLlmRequestJsonEncode() (failed bool) {
 	failed = testReport("llm-request-json-encode", "the bytes of origin/main's encode for every entry kind, images, control bytes and non-ASCII")
 }
 
+// testConversationTurnRun runs one turn of userRequest on scripted LLM replies.
+// Each request body must begin with previousStart, the start of the one before.
+func testConversationTurnRun(state *AgentState, userRequest str, statusCode i32, replyBodies []str, previousStart str) (requestStart str) {
+	requestStart = previousStart
+	testUserRequestAppend(state, userRequest)
+	agentChatUserRequestTakeSystemUpdate(state)
+	var turn *AgentChatTurnDef = state.chatTurnMgn.AgentChatTurnGet(state.chatTurnGid)
+	for replyIndex := 0; replyIndex < len(replyBodies) && turn.phaseCode != AgentChatTurnPhaseTurnEnd; replyIndex++ {
+		agentLlmRequestBuildSystemUpdate(state)
+		agentLlmHttpCallSystemUpdate(state)
+		var written AgentFileSystemFileContentText
+		var found bool
+		written, found = agentFileSystemFileContentRead(AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: "net-request.json"})
+		var body str = written.AgentFileSystemFileContentTextStr
+		var length i32 = string.ByteLength(body)
+		testExpect(found && string.EqualityByByteValue(string.SubstringByByteRange(body, length - 2, length), "]}"), "a request ends in the closing brackets")
+		testExpect(texts.StartsWith(body, requestStart), texts.Join([]str{"the request after '", userRequest, "' begins with the bytes of the one before"}))
+		requestStart = string.SubstringByByteRange(body, 0, length - 2)
+		var reply *AgentLlmReplyDef = state.llmReplyMgn.AgentLlmReplyGet(turn.llmReplyGid)
+		reply.httpStatusCode = statusCode
+		reply.responseBodyJsonText.AgentLlmHttpResponseBodyJsonTextStr = replyBodies[replyIndex]
+		agentLlmReplyParseSystemUpdate(state)
+		agentBuiltinToolCallRunSystemUpdate(state)
+	}
+	if turn.phaseCode != AgentChatTurnPhaseTurnEnd {
+		turn.llmHttpCallCount = AgentChatTurnLlmHttpCallLimit
+		agentLlmRequestBuildSystemUpdate(state)
+	}
+	agentChatTurnEndSystemUpdate(state)
+}
+
+// testChatReplyLastExpect checks the last queued reply and prints them all.
+func testChatReplyLastExpect(state *AgentState, start str, failed bool, what str) {
+	var last *AgentChatReplyDef = state.chatReplyMgn.AgentChatReplyGet(state.chatReplyOrder.replyGids[state.chatReplyOrder.replyCount - 1])
+	testExpect(texts.StartsWith(last.content.AgentChatReplyTextStr, start), texts.Join([]str{what, ", got '", last.content.AgentChatReplyTextStr, "'"}))
+	testExpect(last.failed == failed, string.Concatenation(what, ", failed"))
+	for replyIndex := 0; replyIndex < state.chatReplyOrder.replyCount; replyIndex++ {
+		state.chatReplyMgn.AgentChatReplyRelease(state.chatReplyOrder.replyGids[replyIndex])
+	}
+	state.chatReplyOrder.replyCount = 0
+}
+
+func testConversationAppendOnly() (failed bool) {
+	var state *AgentState = testStateStart(AgentHostCallModeLive)
+	state.settings.hostClientCommand.AgentHostCallCommandLineTextStr = "no-such-host-client"
+	var answer str = "{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":\"done\"}]}"
+	var call str = "{\"stop_reason\":\"tool_use\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"fly\",\"input\":{}}]}"
+	var start str = ""
+	for turnIndex := 0; turnIndex < 30; turnIndex++ {
+		start = testConversationTurnRun(state, i32.str(turnIndex), 200, []str{call, answer}, start)
+		testChatReplyLastExpect(state, "done", false, "answer")
+	}
+	start = testConversationTurnRun(state, "refused", 502, []str{"{\"type\":\"error\"}"}, start)
+	testChatReplyLastExpect(state, "Sorry, I encountered an error.", true, "status 502")
+	start = testConversationTurnRun(state, "without end", 200, []str{call}, start)
+	testChatReplyLastExpect(state, "Sorry, I encountered an error.", true, "the call limit")
+	start = testConversationTurnRun(state, "after the failures", 200, []str{answer}, start)
+	testChatReplyLastExpect(state, "done", false, "answer after the failures")
+	testExpect(string.ByteIndexOfFirstSubstring(start, ",{\"role\":\"user\",\"content\":\"refused\"},{\"role\":\"assistant\",\"content\":\"[This turn failed and has no answer: the LLM service gave no usable reply.]\"},{\"role\":\"user\",\"content\":\"without end\"},{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"fly\",\"input\":{}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_1\",\"content\":\"Error: unknown tool 'fly'\"}]},{\"role\":\"assistant\",\"content\":\"[This turn failed and has no answer: it reached the limit of LLM calls.]\"},{\"role\":\"user\",\"content\":\"after the failures\"}") >= 0, "a failed turn stays, with the output of each call and its mark")
+	start = testConversationTurnRun(state, "too long", 400, []str{"{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"prompt is too long: 200001 tokens > 200000 maximum\"}}"}, start)
+	testChatReplyLastExpect(state, "This conversation is full. It is longer than the LLM can read", true, "refused as too long")
+	failed = testReport("conversation-append-only", "each request begins with the bytes of the one before, over 34 turns with three failed ones")
+}
+
+func testConversationFull() (failed bool) {
+	var state *AgentState = testStateStart(AgentHostCallModeLive)
+	for state.llmConversationEntryOrder.entryCount <= AgentLlmConversationEntryCapacity - AgentChatTurnConversationEntryLimit {
+		var filler *AgentLlmConversationEntryDef = testEntryAppend(state, AgentLlmConversationEntryRoleUser, AgentLlmConversationEntryKindText)
+	}
+	var fullCount i32 = state.llmConversationEntryOrder.entryCount
+	testUserRequestAppend(state, "one more")
+	agentChatUserRequestTakeSystemUpdate(state)
+	agentChatTurnEndSystemUpdate(state)
+	testExpectNumber(state.llmConversationEntryOrder.entryCount, fullCount, "a full conversation keeps every entry")
+	testChatReplyLastExpect(state, "This conversation is full. It holds 983 of 1024 entries and 0 of 2048 tool calls, and one more message may need 42 entries and 320 tool calls. Your message was not sent, and nothing was removed. Send /new to start a new conversation, then send your message again.", true, "full")
+	testUserRequestAppend(state, " /new ")
+	agentChatUserRequestTakeSystemUpdate(state)
+	agentChatTurnEndSystemUpdate(state)
+	testExpectNumber(state.llmConversationEntryOrder.entryCount, 0, "/new empties the conversation")
+	testExpect(state.llmConversationEntryMgn.freeCount == AgentLlmConversationEntryCapacity, "and releases its entries")
+	testChatReplyLastExpect(state, "A new conversation starts", false, "/new")
+	testUserRequestAppend(state, "first again")
+	agentChatUserRequestTakeSystemUpdate(state)
+	var turn *AgentChatTurnDef = state.chatTurnMgn.AgentChatTurnGet(state.chatTurnGid)
+	testExpect(turn.phaseCode == AgentChatTurnPhaseLlmRequestBuild && state.llmConversationEntryOrder.entryCount == 1, "a turn starts after /new")
+	turn.outcomeCode = AgentChatTurnOutcomeLlmReplyUnusable
+	turn.phaseCode = AgentChatTurnPhaseTurnEnd
+	agentChatTurnEndSystemUpdate(state)
+	for callIndex := 0; callIndex <= AgentBuiltinToolCallCapacity - AgentChatTurnBuiltinToolCallLimit; callIndex++ {
+		var callGid AgentBuiltinToolCallGid = state.builtinToolCallMgn.AgentBuiltinToolCallAllocate()
+	}
+	testUserRequestAppend(state, "too many calls")
+	agentChatUserRequestTakeSystemUpdate(state)
+	agentChatTurnEndSystemUpdate(state)
+	testChatReplyLastExpect(state, "This conversation is full. It holds 2 of 1024 entries and 1729 of 2048 tool calls", true, "full of tool calls")
+	failed = testReport("conversation-full", "a full conversation is an answer and keeps its entries, /new starts a new one")
+}
+
+// testConversationFirstFormat: a replay of a recording of the first format
+// drops a full conversation and a failed turn, as that run did.
+func testConversationFirstFormat() (failed bool) {
+	var state *AgentState = testStateStart(AgentHostCallModeLive)
+	state.hostCallRecording.formatCode = AgentHostCallRecordingFormatFirst
+	for entryIndex := 0; entryIndex < 30; entryIndex++ {
+		var fillerGid AgentLlmConversationEntryGid = state.llmConversationEntryMgn.AgentLlmConversationEntryAllocate()
+		state.llmConversationEntryOrder.entryGids[entryIndex] = fillerGid
+		state.llmConversationEntryOrder.entryCount = entryIndex + 1
+	}
+	testUserRequestAppend(state, "x")
+	agentChatUserRequestTakeSystemUpdate(state)
+	testExpectNumber(state.llmConversationEntryOrder.entryCount, 1, "a full conversation starts over")
+	testExpectNumber((1024 - state.llmConversationEntryMgn.freeCount), 1, "and releases its entries")
+	var turn *AgentChatTurnDef = state.chatTurnMgn.AgentChatTurnGet(state.chatTurnGid)
+	testExpectNumber(turn.conversationEntryFirstIndex, 0, "first entry of the turn")
+	var callsGid AgentLlmConversationEntryGid = state.llmConversationEntryMgn.AgentLlmConversationEntryAllocate()
+	var callsEntry *AgentLlmConversationEntryDef = state.llmConversationEntryMgn.AgentLlmConversationEntryGet(callsGid)
+	callsEntry.kindCode = AgentLlmConversationEntryKindBuiltinToolCalls
+	callsEntry.builtinToolCallGids[0] = state.builtinToolCallMgn.AgentBuiltinToolCallAllocate()
+	callsEntry.builtinToolCallCount = 1
+	state.llmConversationEntryOrder.entryGids[1] = callsGid
+	state.llmConversationEntryOrder.entryCount = 2
+	turn.outcomeCode = AgentChatTurnOutcomeLlmReplyUnusable
+	turn.phaseCode = AgentChatTurnPhaseTurnEnd
+	agentChatTurnEndSystemUpdate(state)
+	testExpectNumber(state.llmConversationEntryOrder.entryCount, 0, "rollback")
+	testExpectNumber((1024 - state.llmConversationEntryMgn.freeCount), 0, "rollback releases the entries")
+	testExpectNumber(state.builtinToolCallMgn.AgentBuiltinToolCallMgnCountRead(), 0, "and the calls they own")
+	failed = testReport("conversation-first-format", "start over when full, turn rollback releasing entries and calls")
+}
+
 // testTurnStart appends a user request, takes it and builds the first LLM
 // request, then stands in for the HTTP call with status and body, so the
 // turn is in phase LlmReplyParse.
@@ -484,12 +598,12 @@ func testLlmHttpCallStandIn(state *AgentState, status i32, body str) {
 // testTurnParseFails wants the reply parse to fail the turn on status and
 // body, and ends the turn.
 func testTurnParseFails(state *AgentState, status i32, body str, what str) {
-	var callCountBefore i32 = (256 - state.builtinToolCallMgn.freeCount)
+	var callCountBefore i32 = state.builtinToolCallMgn.AgentBuiltinToolCallMgnCountRead()
 	testTurnStart(state, status, body)
 	agentLlmReplyParseSystemUpdate(state)
 	var turn *AgentChatTurnDef = state.chatTurnMgn.AgentChatTurnGet(state.chatTurnGid)
-	testExpect(turn.failed && turn.phaseCode == AgentChatTurnPhaseTurnEnd, what)
-	testExpectNumber((256 - state.builtinToolCallMgn.freeCount), callCountBefore, string.Concatenation(what, ": no call kept"))
+	testExpect(turn.outcomeCode == AgentChatTurnOutcomeLlmReplyUnusable && turn.phaseCode == AgentChatTurnPhaseTurnEnd, what)
+	testExpectNumber(state.builtinToolCallMgn.AgentBuiltinToolCallMgnCountRead(), callCountBefore, string.Concatenation(what, ": no call kept"))
 	agentChatTurnEndSystemUpdate(state)
 }
 func testTickSystems() (failed bool) {
@@ -540,7 +654,7 @@ func testTickSystems() (failed bool) {
 	agentLlmRequestBuildSystemUpdate(state)
 	testLlmHttpCallStandIn(state, 200, "{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":\"done\"}]}")
 	agentLlmReplyParseSystemUpdate(state)
-	testExpect(!turn.failed && turn.phaseCode == AgentChatTurnPhaseTurnEnd, "final text ends the turn")
+	testExpect(turn.outcomeCode == AgentChatTurnOutcomeAnswered && turn.phaseCode == AgentChatTurnPhaseTurnEnd, "final text ends the turn")
 	var textEntry *AgentLlmConversationEntryDef = state.llmConversationEntryMgn.AgentLlmConversationEntryGet(state.llmConversationEntryOrder.entryGids[3])
 	testExpectText(textEntry.assistantText.AgentLlmOutputTextStr, "done", "assistant text entry")
 	agentChatTurnEndSystemUpdate(state)
@@ -551,14 +665,14 @@ func testTickSystems() (failed bool) {
 	turn = state.chatTurnMgn.AgentChatTurnGet(state.chatTurnGid)
 	turn.llmHttpCallCount = AgentChatTurnLlmHttpCallLimit
 	agentLlmRequestBuildSystemUpdate(state)
-	testExpect(turn.failed && turn.phaseCode == AgentChatTurnPhaseTurnEnd, "the call limit fails the turn")
+	testExpect(turn.outcomeCode == AgentChatTurnOutcomeLlmHttpCallLimitReached && turn.phaseCode == AgentChatTurnPhaseTurnEnd, "the call limit fails the turn")
 	agentChatTurnEndSystemUpdate(state)
-	testExpectNumber(state.llmConversationEntryOrder.entryCount, 4, "a failed turn rolls back its entries")
+	testExpectNumber(state.llmConversationEntryOrder.entryCount, 6, "a failed turn keeps its entry and gets a mark")
 	testTurnParseFails(state, 200, "{\"content\":[{\"type\":\"text\",\"text\":\"cut", "unterminated string")
 	testTurnParseFails(state, 200, "{\"content\":[}", "mismatched bracket")
 	testTurnParseFails(state, 200, "{\"content\":[{\"type\":\"tool_use\",\"id\":\"a\",\"name\":\"read_file\",\"input\":{}},{\"type\":", "a call, then the body is cut")
 	testTurnParseFails(state, 502, "{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":\"x\"}]}", "status 502")
-	testExpectNumber(state.llmConversationEntryOrder.entryCount, 4, "failed parses leave no entry")
+	testExpectNumber(state.llmConversationEntryOrder.entryCount, 14, "each failed parse keeps the request and its mark")
 	testExpectNumber(state.chatReplyOrder.replyCount, 6, "six replies")
 	var failure *AgentChatReplyDef = state.chatReplyMgn.AgentChatReplyGet(state.chatReplyOrder.replyGids[1])
 	testExpect(failure.failed && string.EqualityByByteValue(failure.content.AgentChatReplyTextStr, "Sorry, I encountered an error."), "error reply")
@@ -572,13 +686,13 @@ func testTickSystems() (failed bool) {
 	testExpect(state.chatUserRequestsExhausted && state.chatTurnGid.AgentChatTurnGidI64 == 0L, "no request left ends the loop")
 	var last *AgentHostCallRecordingLineDef = state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGet(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGidCompose(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineMgnCountRead() - 1))
 	testExpectText(last.lineEscapedText.AgentHostCallRecordingEscapedTextStr, "inbound-end", "inbound-end record")
-	failed = testReport("tick-systems", "take, build, reply parse into typed calls, run, turn end, print, rollback, the call limit and failed parses")
+	failed = testReport("tick-systems", "take, build, reply parse into typed calls, run, turn end, print, the mark of a failed turn, the call limit and failed parses")
 }
 
 
 func main() {
 	var failures i32 = 0
-	var groups []bool = []bool{testManagers(), testSettings(), testText(), testRecording(), testClockAndLoad(), testWorkspace(), testBuiltinTools(), testConversation(), testLlmReplyJsonStringDecode(), testLlmRequestJsonEncode(), testTickSystems()}
+	var groups []bool = []bool{testManagers(), testSettings(), testText(), testRecording(), testClockAndLoad(), testWorkspace(), testBuiltinTools(), testConversationFull(), testConversationFirstFormat(), testConversationAppendOnly(), testLlmReplyJsonStringDecode(), testLlmRequestJsonEncode(), testTickSystems()}
 	for groupIndex := 0; groupIndex < len(groups); groupIndex++ {
 		if groups[groupIndex] {
 			failures++
