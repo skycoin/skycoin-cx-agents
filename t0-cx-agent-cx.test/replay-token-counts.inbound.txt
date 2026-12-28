@@ -1,0 +1,4 @@
+cli	1	An answer without cache counts.
+cli	1	Written. [[raw 200 {"type":"message","role":"assistant","content":[{"type":"text","text":"written"}],"stop_reason":"end_turn","usage":{"input_tokens":4,"cache_creation_input_tokens":1500,"cache_read_input_tokens":0,"output_tokens":7}}]]
+cli	1	Read. [[raw 200 {"type":"message","role":"assistant","content":[{"type":"text","text":"read"}],"stop_reason":"end_turn","usage":{"input_tokens":4,"cache_creation_input_tokens":40,"cache_read_input_tokens":1504,"output_tokens":7}}]]
+cli	1	Missed. [[raw 200 {"type":"message","role":"assistant","content":[{"type":"text","text":"missed"}],"stop_reason":"end_turn","usage":{"input_tokens":4,"cache_creation_input_tokens":80,"cache_read_input_tokens":1500,"output_tokens":7}}]]

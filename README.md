@@ -198,9 +198,19 @@ their texts, and took 34,624 with the earlier capacities of 64 and 256. A
 recording holds each request whole and is written when the run ends, so
 recording a long conversation needs a larger `--heap-max`.
 
-The first line of a recording names its format, now 2. A recording without the
+The first line of a recording names its format, now 3. A recording without the
 line has format 1, and its replay drops a full conversation and a failed turn as
 the agent of that time did.
+
+The token counts that the LLM service reports are in the reply, in the terminal
+after each round, and from format 3 on in the recording. `net-token-count` holds
+the input that was not cached, the cached input read and written, and the output.
+A count that the service leaves out reads `not reported`, so it differs from 0.
+The whole request before is the unchanged beginning of the next one. When the
+service reads fewer cached tokens than that, `net-prefix-cache-miss` records both
+numbers. Some OpenAI models round the cached count down to a multiple of 128, so
+they show small misses. The Anthropic API looks back 20 blocks for a cached
+beginning, so a round with more blocks than that also misses.
 
 `AgentChatUserRequestOrder`, `AgentLlmConversationEntryOrder` and
 `AgentChatReplyOrder` keep the Gids of requests, entries and replies in
@@ -228,7 +238,7 @@ The methods of a type are its object operations, in a file named for the
 operations it holds, such as
 `N01106-agent-chat-turn-initialize-allocate-get-release.cx`, after the
 nouns of its hundred. The tick systems are the system operations, each in
-a file named for what it does, such as `N01701-agent-llm-reply-parse.cx`,
+a file named for what it does, such as `N01702-agent-llm-reply-parse.cx`,
 and the stages and `main` the project operations. portlayout checks all
 of it.
 

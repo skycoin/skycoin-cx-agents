@@ -76,50 +76,113 @@ func RequestModelSet(body []byte, model string) ([]byte, error) {
 	return json.Marshal(fields)
 }
 
+// cacheBreakpointsPerRequestLimit is the most breakpoints the Anthropic API
+// takes in one request, the automatic one included.
+const cacheBreakpointsPerRequestLimit = 4
+
 // RequestCacheMark returns the request with a cache breakpoint on its system
-// prompt, so the tools and the system prompt are cached as one prefix
+// prompt and one at the end of its messages, so the next request reads this
+// one from the prefix cache. The second is the cache_control of the request
+// itself, which the API applies to the last block
 // (https://platform.claude.com/docs/en/build-with-claude/prompt-caching).
-// A system string becomes one text block, and a block array gets the mark
-// on its last block. A request with no system prompt is returned as it is.
+// A request that marks these places, or has no breakpoint left, keeps its own.
 func RequestCacheMark(body []byte) ([]byte, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(body, &fields); err != nil {
 		return nil, err
 	}
-	system, found := fields["system"]
-	if !found {
-		return body, nil
-	}
-	mark := json.RawMessage(`{"type":"ephemeral"}`)
-	var text string
-	if json.Unmarshal(system, &text) == nil {
-		if text == "" {
-			return body, nil
-		}
-		blocks, err := json.Marshal([]map[string]any{{"type": "text", "text": text, "cache_control": mark}})
+	count, messagesEndMarked := cacheBreakpointsCount(fields)
+	changed := false
+	if system, found := fields["system"]; found && count < cacheBreakpointsPerRequestLimit {
+		marked, ok, err := systemCacheMark(system)
 		if err != nil {
 			return nil, err
 		}
-		fields["system"] = blocks
-		return json.Marshal(fields)
+		if ok {
+			fields["system"], changed = marked, true
+			count++
+		}
+	}
+	var turns []json.RawMessage
+	json.Unmarshal(fields["messages"], &turns)
+	if _, found := fields["cache_control"]; !found && !messagesEndMarked && len(turns) > 0 && count < cacheBreakpointsPerRequestLimit {
+		fields["cache_control"], changed = json.RawMessage(cacheMarkEphemeral), true
+	}
+	if !changed {
+		return body, nil
+	}
+	return json.Marshal(fields)
+}
+
+const cacheMarkEphemeral = `{"type":"ephemeral"}`
+
+// systemCacheMark marks the last block of system. A string becomes one text
+// block. ok is false when system is empty or already marked.
+func systemCacheMark(system json.RawMessage) (marked json.RawMessage, ok bool, err error) {
+	var text string
+	if json.Unmarshal(system, &text) == nil {
+		if text == "" {
+			return nil, false, nil
+		}
+		marked, err = json.Marshal([]map[string]any{{"type": "text", "text": text, "cache_control": json.RawMessage(cacheMarkEphemeral)}})
+		return marked, err == nil, err
 	}
 	var blocks []map[string]json.RawMessage
 	if err := json.Unmarshal(system, &blocks); err != nil {
-		return nil, fmt.Errorf("system is neither a string nor a block array: %w", err)
+		return nil, false, fmt.Errorf("system is neither a string nor a block array: %w", err)
 	}
 	if len(blocks) == 0 {
-		return body, nil
+		return nil, false, nil
 	}
-	if _, marked := blocks[len(blocks)-1]["cache_control"]; marked {
-		return body, nil
+	if _, found := blocks[len(blocks)-1]["cache_control"]; found {
+		return nil, false, nil
 	}
-	blocks[len(blocks)-1]["cache_control"] = mark
-	encoded, err := json.Marshal(blocks)
-	if err != nil {
-		return nil, err
+	blocks[len(blocks)-1]["cache_control"] = json.RawMessage(cacheMarkEphemeral)
+	marked, err = json.Marshal(blocks)
+	return marked, err == nil, err
+}
+
+// cacheMarkedBlock is a tool, a system block or a content block, whose own
+// content may hold marked blocks too.
+type cacheMarkedBlock struct {
+	CacheControl json.RawMessage `json:"cache_control"`
+	Content      json.RawMessage `json:"content"`
+}
+
+// cacheBreakpointsCount counts the breakpoints of a request. messagesEndMarked
+// reports one on the last block of the messages.
+func cacheBreakpointsCount(fields map[string]json.RawMessage) (count int, messagesEndMarked bool) {
+	var blocksCount func(encoded json.RawMessage) (count int, endMarked bool)
+	blocksCount = func(encoded json.RawMessage) (count int, endMarked bool) {
+		var blocks []cacheMarkedBlock
+		if json.Unmarshal(encoded, &blocks) != nil {
+			return 0, false
+		}
+		for _, block := range blocks {
+			inner, _ := blocksCount(block.Content)
+			count += inner
+			if endMarked = len(block.CacheControl) > 0; endMarked {
+				count++
+			}
+		}
+		return count, endMarked
 	}
-	fields["system"] = encoded
-	return json.Marshal(fields)
+	tools, _ := blocksCount(fields["tools"])
+	system, _ := blocksCount(fields["system"])
+	count = tools + system
+	if _, found := fields["cache_control"]; found {
+		count++
+	}
+	var turns []struct {
+		Content json.RawMessage `json:"content"`
+	}
+	json.Unmarshal(fields["messages"], &turns)
+	for _, turn := range turns {
+		var inTurn int
+		inTurn, messagesEndMarked = blocksCount(turn.Content)
+		count += inTurn
+	}
+	return count, messagesEndMarked
 }
 
 // Forward sends an Anthropic request body to the provider at
@@ -244,9 +307,57 @@ func (s *anthropicSystemText) UnmarshalJSON(jsonBytes []byte) error {
 	return nil
 }
 
+// anthropicUsage counts the input in three parts that do not overlap. A cache
+// count the service did not report is nil.
 type anthropicUsage struct {
-	InputTokens  int `json:"input_tokens"`
-	OutputTokens int `json:"output_tokens"`
+	InputTokens              int  `json:"input_tokens"`
+	CacheReadInputTokens     *int `json:"cache_read_input_tokens,omitempty"`
+	CacheCreationInputTokens *int `json:"cache_creation_input_tokens,omitempty"`
+	OutputTokens             int  `json:"output_tokens"`
+}
+
+// openAIUsage counts the cached tokens inside prompt_tokens. OpenAI reports
+// cached_tokens (https://platform.openai.com/docs/guides/prompt-caching) and
+// OpenRouter also cache_write_tokens.
+type openAIUsage struct {
+	PromptTokens        int                       `json:"prompt_tokens"`
+	CompletionTokens    int                       `json:"completion_tokens"`
+	PromptTokensDetails *openAIPromptTokensDetail `json:"prompt_tokens_details,omitempty"`
+}
+
+type openAIPromptTokensDetail struct {
+	CachedTokens     *int `json:"cached_tokens,omitempty"`
+	CacheWriteTokens *int `json:"cache_write_tokens,omitempty"`
+}
+
+// anthropicUsageFromOpenAI takes the cached tokens out of the prompt tokens.
+func anthropicUsageFromOpenAI(in openAIUsage) *anthropicUsage {
+	out := &anthropicUsage{InputTokens: in.PromptTokens, OutputTokens: in.CompletionTokens}
+	if in.PromptTokensDetails != nil {
+		out.CacheReadInputTokens = in.PromptTokensDetails.CachedTokens
+		out.CacheCreationInputTokens = in.PromptTokensDetails.CacheWriteTokens
+	}
+	for _, cached := range []*int{out.CacheReadInputTokens, out.CacheCreationInputTokens} {
+		if cached != nil {
+			out.InputTokens = max(0, out.InputTokens-*cached)
+		}
+	}
+	return out
+}
+
+// openAIUsageFromAnthropic is the reverse of anthropicUsageFromOpenAI.
+func openAIUsageFromAnthropic(in anthropicUsage) openAIUsage {
+	out := openAIUsage{PromptTokens: in.InputTokens, CompletionTokens: in.OutputTokens}
+	if in.CacheReadInputTokens == nil && in.CacheCreationInputTokens == nil {
+		return out
+	}
+	out.PromptTokensDetails = &openAIPromptTokensDetail{CachedTokens: in.CacheReadInputTokens, CacheWriteTokens: in.CacheCreationInputTokens}
+	for _, cached := range []*int{in.CacheReadInputTokens, in.CacheCreationInputTokens} {
+		if cached != nil {
+			out.PromptTokens += *cached
+		}
+	}
+	return out
 }
 
 type anthropicReply struct {
@@ -348,10 +459,7 @@ type openAIReply struct {
 		Turn         openAITurn `json:"message"`
 		FinishReason string     `json:"finish_reason"`
 	} `json:"choices"`
-	Usage *struct {
-		PromptTokens     int `json:"prompt_tokens"`
-		CompletionTokens int `json:"completion_tokens"`
-	} `json:"usage,omitempty"`
+	Usage *openAIUsage `json:"usage,omitempty"`
 	Error *struct {
 		ErrorText string `json:"message"`
 		Type      string `json:"type"`
@@ -507,7 +615,7 @@ func AnthropicReplyFromOpenAI(status int, body []byte) (int, []byte, error) {
 		out.StopReason = "tool_use"
 	}
 	if in.Usage != nil {
-		out.Usage = &anthropicUsage{InputTokens: in.Usage.PromptTokens, OutputTokens: in.Usage.CompletionTokens}
+		out.Usage = anthropicUsageFromOpenAI(*in.Usage)
 	}
 	reply, err := json.Marshal(out)
 	return status, reply, err
@@ -635,7 +743,7 @@ func AnthropicReplyToOpenAIConvert(status int, body []byte) (int, []byte, error)
 		"choices": []map[string]any{{"index": 0, "message": turn, "finish_reason": finish}},
 	}
 	if in.Usage != nil {
-		out["usage"] = map[string]int{"prompt_tokens": in.Usage.InputTokens, "completion_tokens": in.Usage.OutputTokens}
+		out["usage"] = openAIUsageFromAnthropic(*in.Usage)
 	}
 	reply, err := json.Marshal(out)
 	return status, reply, err

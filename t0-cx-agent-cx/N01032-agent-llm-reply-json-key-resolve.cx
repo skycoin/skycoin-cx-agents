@@ -3,12 +3,12 @@ package main
 import "sys/string"
 
 // agentLlmReplyJsonKeyResolve resolves the key from start to end at depth to a AgentLlmReplyJsonKey id.
-// Only the keys of the reply, of a content block and of a tool input are
+// Only the keys of the reply, its usage, a content block and a tool input are
 // told apart; any other key is AgentLlmReplyJsonKeyOther without a compare.
 func agentLlmReplyJsonKeyResolve(body *AgentLlmHttpResponseBodyJsonText, start i32, end i32, depth i32, inInput bool) (key i32) {
 	key = AgentLlmReplyJsonKeyOther
 	var length i32 = end - start
-	if depth != 1 && depth != 3 && !inInput {
+	if depth > 3 && !inInput {
 		return
 	}
 	// string on hot path: a key is compared once as it is read, and is an id after that
@@ -18,6 +18,18 @@ func agentLlmReplyJsonKeyResolve(body *AgentLlmHttpResponseBodyJsonText, start i
 			key = AgentLlmReplyJsonKeyContent
 		} else if length == 11 && string.EqualityByByteValue(name, "stop_reason") {
 			key = AgentLlmReplyJsonKeyStopReason
+		} else if length == 5 && string.EqualityByByteValue(name, "usage") {
+			key = AgentLlmReplyJsonKeyUsage
+		}
+	} else if depth == 2 {
+		if length == 12 && string.EqualityByByteValue(name, "input_tokens") {
+			key = AgentLlmReplyJsonKeyInputTokens
+		} else if length == 13 && string.EqualityByByteValue(name, "output_tokens") {
+			key = AgentLlmReplyJsonKeyOutputTokens
+		} else if length == 23 && string.EqualityByByteValue(name, "cache_read_input_tokens") {
+			key = AgentLlmReplyJsonKeyCacheReadInputTokens
+		} else if length == 27 && string.EqualityByByteValue(name, "cache_creation_input_tokens") {
+			key = AgentLlmReplyJsonKeyCacheCreationInputTokens
 		}
 	} else if depth == 3 {
 		if length == 4 {

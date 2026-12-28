@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -169,5 +170,66 @@ func TestFunctionalStoreKeyTakesTheLimits(t *testing.T) {
 	old := sha256.Sum256(append([]byte("backendstore key 2\x00anthropic\x00a\x00"), body...))
 	if plain != hex.EncodeToString(old[:]) {
 		t.Fatal("with no limits the key is not the one stores were recorded with")
+	}
+}
+
+func TestFunctionalRequestCacheMarkMessagesEnd(t *testing.T) {
+	const mark = `"cache_control":{"type":"ephemeral"}`
+	const turn = `{"role":"user","content":"hi"}`
+	const markedText = `{"type":"text","text":"a",` + mark + `}`
+	cases := []struct {
+		name, request string
+		wantMark      bool
+		wantSystem    string
+	}{
+		{"plain", `{"system":"s","messages":[` + turn + `]}`, true, `[{"cache_control":{"type":"ephemeral"},"text":"s","type":"text"}]`},
+		{"no system", `{"messages":[` + turn + `]}`, true, ``},
+		{"no messages", `{"messages":[]}`, false, ``},
+		{"end marked", `{"messages":[{"role":"user","content":[` + markedText + `]}]}`, false, ``},
+		{"earlier turn marked", `{"messages":[{"role":"user","content":[` + markedText + `]},` + turn + `]}`, true, ``},
+		{"one breakpoint left", `{"system":"s","tools":[{"name":"t",` + mark + `}],"messages":[{"role":"user","content":[` + markedText + `,` + markedText + `]},` + turn + `]}`, false, `[{"cache_control":{"type":"ephemeral"},"text":"s","type":"text"}]`},
+		{"none left", `{"system":"s","messages":[{"role":"user","content":[` + markedText + `,` + markedText + `,{"type":"tool_result","content":[` + markedText + `,` + markedText + `]}]},` + turn + `]}`, false, `"s"`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got, err := RequestCacheMark([]byte(c.request))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var before, after map[string]json.RawMessage
+			if err := errors.Join(json.Unmarshal([]byte(c.request), &before), json.Unmarshal(got, &after)); err != nil {
+				t.Fatal(err)
+			}
+			if marked := string(after["cache_control"]) == `{"type":"ephemeral"}`; marked != c.wantMark {
+				t.Errorf("mark at the end %v, want %v: %s", marked, c.wantMark, got)
+			}
+			if string(after["system"]) != c.wantSystem {
+				t.Errorf("system %s, want %s", after["system"], c.wantSystem)
+			}
+			if string(after["messages"]) != string(before["messages"]) {
+				t.Errorf("the messages changed: %s", after["messages"])
+			}
+		})
+	}
+}
+
+func TestFunctionalUsageCachedTokensTranslate(t *testing.T) {
+	cases := []struct{ name, openAI, anthropic string }{
+		{"not reported", `{"prompt_tokens":10,"completion_tokens":2}`, `{"input_tokens":10,"output_tokens":2}`},
+		{"zero", `{"prompt_tokens":10,"completion_tokens":2,"prompt_tokens_details":{"cached_tokens":0}}`, `{"input_tokens":10,"cache_read_input_tokens":0,"output_tokens":2}`},
+		{"cached", `{"prompt_tokens":1000,"completion_tokens":2,"prompt_tokens_details":{"cached_tokens":896}}`, `{"input_tokens":104,"cache_read_input_tokens":896,"output_tokens":2}`},
+		{"written", `{"prompt_tokens":1000,"completion_tokens":2,"prompt_tokens_details":{"cached_tokens":600,"cache_write_tokens":300}}`, `{"input_tokens":100,"cache_read_input_tokens":600,"cache_creation_input_tokens":300,"output_tokens":2}`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, reply, err := AnthropicReplyFromOpenAI(200, []byte(`{"id":"x","model":"m","choices":[{"message":{"role":"assistant","content":"hi"},"finish_reason":"stop"}],"usage":`+c.openAI+`}`))
+			if err != nil || !strings.Contains(string(reply), `"usage":`+c.anthropic) {
+				t.Errorf("reply %s, %v, want usage %s", reply, err, c.anthropic)
+			}
+			_, reply, err = AnthropicReplyToOpenAIConvert(200, reply)
+			if err != nil || !strings.Contains(string(reply), `"usage":`+c.openAI) {
+				t.Errorf("reply %s, %v, want usage %s", reply, err, c.openAI)
+			}
+		})
 	}
 }

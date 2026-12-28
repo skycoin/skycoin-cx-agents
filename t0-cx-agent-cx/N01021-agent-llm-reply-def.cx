@@ -6,7 +6,8 @@ package main
 // text, its content blocks as it sent them, which the next request echoes
 // back, and the tool calls it asked for, in order. The reply owns its
 // calls until a tool calls entry takes them. The three start times are
-// the timing of the call.
+// the timing of the call. inputTokenCount is the input that was neither read
+// from nor written to the prefix cache, as the Anthropic format counts it.
 type AgentLlmReplyDef struct {
 	httpStatusCode i32
 	responseBodyJsonText AgentLlmHttpResponseBodyJsonText
@@ -18,4 +19,10 @@ type AgentLlmReplyDef struct {
 	encodeStartNanoseconds i64
 	networkStartNanoseconds i64
 	decodeStartNanoseconds i64
+	inputTokenCount AgentLlmTokenCount
+	cachedReadTokenCount AgentLlmTokenCount
+	cachedWrittenTokenCount AgentLlmTokenCount
+	outputTokenCount AgentLlmTokenCount
+	unchangedBeginningTokenCount AgentLlmTokenCount
+	prefixCacheMissed bool
 }

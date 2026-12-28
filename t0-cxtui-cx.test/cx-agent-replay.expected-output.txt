@@ -1,9 +1,11 @@
 [1mcx-tui, chatting with cx-agent[0m
 [2menter a message, or /help[0m
 [1m[32myou>[0m [36m  . model round 1: status 200, tool_use[0m
+[36m    tokens: input 561, cached read not reported, cached written not reported, output 60[0m
 [36m    tool get_current_time {}[0m
 [36m    tool read_file {"path":"/spiffs/notes/a.txt"}[0m
 [36m  . model round 2: status 200, end_turn[0m
+[36m    tokens: input 687, cached read not reported, cached written not reported, output 35[0m
 --- outbound channel=cli chat_id=1 bytes=108
 Stub 70f27d86cb56: the tools returned 2 result(s):
 261202 160000 | epoch=1796227200
@@ -13,10 +15,13 @@ line two
 
 [2mturn 1 done after 2 model rounds[0m
 [1m[32myou>[0m [36m  . model round 1: status 200, tool_use[0m
+[36m    tokens: input 797, cached read not reported, cached written not reported, output 67[0m
 [36m    tool write_file {"path":"/spiffs/notes/b.txt","content":"tab\there \"quoted\" back\\slash é ✓ \u001b esc \ud83d\ude00\nfor i \u003...[0m
 [36m  . model round 2: status 200, tool_use[0m
+[36m    tokens: input 907, cached read not reported, cached written not reported, output 36[0m
 [36m    tool read_file {"path":"/spiffs/notes/b.txt"}[0m
 [36m  . model round 3: status 200, end_turn[0m
+[36m    tokens: input 996, cached read not reported, cached written not reported, output 45[0m
 --- outbound channel=cli chat_id=1 bytes=118
 Stub 798ea0fa5038: the tools returned 1 result(s):
 tab	here "quoted" back\slash é ✓  esc 😀
@@ -24,12 +29,15 @@ for i < 10 && j > 2
 
 [2mturn 2 done after 3 model rounds[0m
 [1m[32myou>[0m [36m  . model round 1: status 200, tool_use[0m
+[36m    tokens: input 1102, cached read not reported, cached written not reported, output 74[0m
 [36m    tool edit_file {"path":"/spiffs/notes/a.txt","old_string":"line two","new_string":"line 2"}[0m
 [36m    tool list_dir {"prefix":"/spiffs/notes/"}[0m
 [36m  . model round 2: status 200, tool_use[0m
+[36m    tokens: input 1253, cached read not reported, cached written not reported, output 50[0m
 [36m    tool list_dir {}[0m
 [36m    tool get_current_time {}[0m
 [36m  . model round 3: status 200, end_turn[0m
+[36m    tokens: input 1377, cached read not reported, cached written not reported, output 45[0m
 --- outbound channel=cli chat_id=1 bytes=144
 Stub 2bb0b491ff91: the tools returned 2 result(s):
 /spiffs/main.cx
@@ -40,13 +48,16 @@ Stub 2bb0b491ff91: the tools returned 2 result(s):
 261202 170000 | epoch=1796230800
 [2mturn 3 done after 3 model rounds[0m
 [1m[32myou>[0m [36m  . model round 1: status 200, tool_use[0m
+[36m    tokens: input 1503, cached read not reported, cached written not reported, output 91[0m
 [36m    tool read_file {"path":"/etc/passwd"}[0m
 [36m    tool edit_file {"path":"/spiffs/notes/a.txt","old_string":"absent","new_string":"x"}[0m
 [36m    tool no_such_tool {}[0m
 [36m  . model round 2: status 200, tool_use[0m
+[36m    tokens: input 1700, cached read not reported, cached written not reported, output 61[0m
 [36m    tool write_file {"path":"/spiffs/c.txt"}[0m
 [36m    tool read_file {"path":"/spiffs/missing.txt"}[0m
 [36m  . model round 3: status 200, end_turn[0m
+[36m    tokens: input 1830, cached read not reported, cached written not reported, output 40[0m
 --- outbound channel=cli chat_id=1 bytes=128
 Stub 6a67155460fb: the tools returned 2 result(s):
 Error: missing 'content' field
@@ -58,10 +69,12 @@ Error: file not found: /spiffs/missing.txt
 Sorry, I encountered an error.
 [2mturn 5 done after 1 model rounds[0m
 [1m[32myou>[0m [36m  . model round 1: status 200, end_turn[0m
+[36m    tokens: input 1898, cached read not reported, cached written not reported, output 20[0m
 --- outbound channel=cli chat_id=2 bytes=48
 All done.\nTwo lines, a "quote" and a tab\there.
 [2mturn 6 done after 1 model rounds[0m
 [1m[32myou>[0m [36m  . model round 1: status 200, end_turn[0m
+[36m    tokens: input 557, cached read not reported, cached written not reported, output 33[0m
 --- outbound channel=cli chat_id=2 bytes=101
 Stub 6a0abe93c8f0: you said "Just echo this plain message.". I see 1 message(s) in this conversation.
 [2mturn 7 done after 1 model rounds[0m

@@ -1,0 +1,8 @@
+--- outbound channel=cli chat_id=1 bytes=103
+Stub c6177e03b080: you said "An answer without cache counts.". I see 1 message(s) in this conversation.
+--- outbound channel=cli chat_id=1 bytes=7
+written
+--- outbound channel=cli chat_id=1 bytes=4
+read
+--- outbound channel=cli chat_id=1 bytes=6
+missed

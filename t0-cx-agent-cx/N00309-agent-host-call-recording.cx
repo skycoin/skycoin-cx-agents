@@ -16,6 +16,6 @@ import "run"
 type AgentHostCallRecording struct {
 	replayPosition i32
 	formatCode i32
-	kindNames [13]AgentHostCallKindName
+	kindNames [15]AgentHostCallKindName
 	runState run.State
 }

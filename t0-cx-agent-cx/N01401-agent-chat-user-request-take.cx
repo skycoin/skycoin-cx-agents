@@ -100,6 +100,7 @@ func agentChatUserRequestTakeSystemUpdate(state *AgentState) {
 	turn.conversationEntryFirstIndex = order.entryCount
 	if conversationStarted {
 		turn.outcomeCode = AgentChatTurnOutcomeConversationStarted
+		state.llmRequestLastTokenCount.reported = false
 		turn.phaseCode = AgentChatTurnPhaseTurnEnd
 		return
 	}

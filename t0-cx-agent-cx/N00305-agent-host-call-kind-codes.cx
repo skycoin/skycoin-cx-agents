@@ -16,5 +16,7 @@ const (
 	AgentHostCallKindToolRun
 	AgentHostCallKindNetImage
 	AgentHostCallKindRecordingFormat
+	AgentHostCallKindNetTokenCount
+	AgentHostCallKindNetPrefixCacheMiss
 	AgentHostCallKindUnknown
 )

@@ -15,7 +15,7 @@ const (
 	AgentBuiltinToolCallFirstFormatCapacity = 256
 	AgentBuiltinToolCallsPerReplyLimit = 16
 	AgentLlmReplyJsonDepthLimit = 32
-	AgentLlmReplyJsonKeyCount = 13
+	AgentLlmReplyJsonKeyCount = 18
 	AgentChatReplyCapacity = 64
 	AgentChatTurnLlmHttpCallLimit = 20
 	AgentChatTurnConversationEntryLimit = 42

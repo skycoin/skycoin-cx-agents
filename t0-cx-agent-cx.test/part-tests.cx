@@ -540,6 +540,48 @@ func testConversationFull() (failed bool) {
 	failed = testReport("conversation-full", "a full conversation is an answer and keeps its entries, /new starts a new one")
 }
 
+// testTokenRound parses one reply with usage, the JSON of its usage object.
+func testTokenRound(state *AgentState, usage str) (reply *AgentLlmReplyDef) {
+	testUserRequestAppend(state, "count")
+	agentChatUserRequestTakeSystemUpdate(state)
+	var turn *AgentChatTurnDef = state.chatTurnMgn.AgentChatTurnGet(state.chatTurnGid)
+	turn.llmReplyGid = state.llmReplyMgn.AgentLlmReplyAllocate()
+	turn.phaseCode = AgentChatTurnPhaseLlmReplyParse
+	reply = state.llmReplyMgn.AgentLlmReplyGet(turn.llmReplyGid)
+	reply.httpStatusCode = 200
+	reply.responseBodyJsonText.AgentLlmHttpResponseBodyJsonTextStr = texts.Join([]str{"{\"content\":[{\"type\":\"text\",\"text\":\"done\"}],\"stop_reason\":\"end_turn\"", usage, "}"})
+	agentLlmReplyParseSystemUpdate(state)
+	agentChatTurnEndSystemUpdate(state)
+	testChatReplyLastExpect(state, "done", false, "a reply with counts")
+}
+
+// testLineLastExpect checks the last line of the recording.
+func testLineLastExpect(state *AgentState, want str) {
+	var lines *AgentHostCallRecordingLineMgn = &state.hostCallRecordingLineMgn
+	var last *AgentHostCallRecordingLineDef = lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineGidCompose(lines.AgentHostCallRecordingLineMgnCountRead() - 1))
+	testExpect(string.EqualityByByteValue(last.lineEscapedText.AgentHostCallRecordingEscapedTextStr, want), texts.Join([]str{"line '", last.lineEscapedText.AgentHostCallRecordingEscapedTextStr, "', want '", want, "'"}))
+}
+
+func testTokenCounts() (failed bool) {
+	var state *AgentState = testStateStart(AgentHostCallModeRecord)
+	var reply *AgentLlmReplyDef = testTokenRound(state, "")
+	testLineLastExpect(state, "net-token-count\tinput=not reported\tcached-read=not reported\tcached-written=not reported\toutput=not reported")
+	reply = testTokenRound(state, ",\"usage\":{\"input_tokens\":10,\"cache_read_input_tokens\":0,\"cache_creation_input_tokens\":90,\"cache_creation\":{\"input_tokens\":7},\"output_tokens\":5}")
+	testLineLastExpect(state, "net-token-count\tinput=10\tcached-read=0\tcached-written=90\toutput=5")
+	reply = testTokenRound(state, ",\"usage\":{\"cache_read_input_tokens\":100,\"input_tokens\":20,\"cache_creation_input_tokens\":null,\"output_tokens\":6}")
+	testLineLastExpect(state, "net-token-count\tinput=20\tcached-read=100\tcached-written=not reported\toutput=6")
+	reply = testTokenRound(state, ",\"usage\":{\"input_tokens\":81,\"cache_read_input_tokens\":119,\"output_tokens\":6}")
+	testLineLastExpect(state, "net-prefix-cache-miss\tunchanged=120\tcached-read=119")
+	reply = testTokenRound(state, ",\"usage\":{\"input_tokens\":300,\"output_tokens\":6}")
+	testLineLastExpect(state, "net-token-count\tinput=300\tcached-read=not reported\tcached-written=not reported\toutput=6")
+	testUserRequestAppend(state, "/new")
+	agentChatUserRequestTakeSystemUpdate(state)
+	agentChatTurnEndSystemUpdate(state)
+	reply = testTokenRound(state, ",\"usage\":{\"input_tokens\":300,\"cache_read_input_tokens\":0,\"output_tokens\":6}")
+	testLineLastExpect(state, "net-token-count\tinput=300\tcached-read=0\tcached-written=not reported\toutput=6")
+	failed = testReport("token-counts", "each count or not reported, a miss below the request before, none after /new")
+}
+
 // testConversationFirstFormat: a replay of a recording of the first format
 // drops a full conversation and a failed turn, as that run did.
 func testConversationFirstFormat() (failed bool) {
@@ -692,7 +734,7 @@ func testTickSystems() (failed bool) {
 
 func main() {
 	var failures i32 = 0
-	var groups []bool = []bool{testManagers(), testSettings(), testText(), testRecording(), testClockAndLoad(), testWorkspace(), testBuiltinTools(), testConversationFull(), testConversationFirstFormat(), testConversationAppendOnly(), testLlmReplyJsonStringDecode(), testLlmRequestJsonEncode(), testTickSystems()}
+	var groups []bool = []bool{testManagers(), testSettings(), testText(), testRecording(), testClockAndLoad(), testWorkspace(), testBuiltinTools(), testConversationFull(), testConversationFirstFormat(), testConversationAppendOnly(), testTokenCounts(), testLlmReplyJsonStringDecode(), testLlmRequestJsonEncode(), testTickSystems()}
 	for groupIndex := 0; groupIndex < len(groups); groupIndex++ {
 		if groups[groupIndex] {
 			failures++

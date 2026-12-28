@@ -4,7 +4,7 @@ import "texts"
 import "sys/string"
 
 // tuiModelRoundShow writes one line about the last model round from the
-// typed reply: its status, the reason the model stopped and each tool it
+// typed reply: its status, the reason the model stopped, its token counts and each tool it
 // asked for. tuiAgentTurnRun calls it after every round, live or replayed.
 func tuiModelRoundShow(reply *AgentLlmReplyDef, calls *AgentBuiltinToolCallMgn) { global gTuiState, TuiTerminalEscapeColorCyan
 	gTuiState.modelRoundCount = gTuiState.modelRoundCount + 1
@@ -24,6 +24,11 @@ func tuiModelRoundShow(reply *AgentLlmReplyDef, calls *AgentBuiltinToolCallMgn) 
 		stopReasonWord = "max_tokens"
 	}
 	tuiLinePrint(TuiTerminalEscapeColorCyan, texts.Join([]str{roundLine, ", ", stopReasonWord}))
+	var tokenLine str = texts.Join([]str{"    tokens: input ", reply.inputTokenCount.TextFormat(), ", cached read ", reply.cachedReadTokenCount.TextFormat(), ", cached written ", reply.cachedWrittenTokenCount.TextFormat(), ", output ", reply.outputTokenCount.TextFormat()})
+	if reply.prefixCacheMissed {
+		tokenLine = texts.Join([]str{tokenLine, ", cache miss: ", reply.unchangedBeginningTokenCount.TextFormat(), " were unchanged"})
+	}
+	tuiLinePrint(TuiTerminalEscapeColorCyan, tokenLine)
 	if stopReason != AgentLlmReplyStopReasonToolUse {
 		return
 	}
