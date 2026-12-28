@@ -35,9 +35,9 @@ func TestIntegrationBackendProxy(t *testing.T) {
 	if backend == nil {
 		t.Fatalf("backends %v have no modelkey", s.backendNames)
 	}
-	status, reply, err := s.backendForward(backend, api.Run{}, []byte(`{"model":"claude-test","messages":[]}`))
-	if err != nil || status != http.StatusOK || string(reply) != `{"proxied":true}` {
-		t.Fatalf("forward: %d %s %v", status, reply, err)
+	forwarded, err := s.backendForward(backend, api.Run{}, []byte(`{"model":"claude-test","messages":[]}`))
+	if err != nil || forwarded.Status != http.StatusOK || string(forwarded.Reply) != `{"proxied":true}` {
+		t.Fatalf("forward: %d %s %v", forwarded.Status, forwarded.Reply, err)
 	}
 	if _, err := backendsParse([]byte("backend x\nprovider anthropic\nmodel m\nproxy ftp://host\n")); err == nil {
 		t.Fatal("a proxy that is not socks5 or http was taken")

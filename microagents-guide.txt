@@ -108,6 +108,10 @@ Step 3. The model backend (backendstore).
        [[tool NAME JSON]]   make it call that tool
        [[then]]             next step, after the tool result comes back
        [[status 502]]       make it answer with that HTTP status
+       [[status 529 retry-after 5]]  the same, with a Retry-After header
+       [[drop connection]]  close the connection without an answer
+       [[raw 200 BODY]]     answer with BODY as it is, such as broken JSON
+       [[next attempt]]     what follows answers the same request sent again
      Otherwise it just echoes what you said.
 
   b) Live model, Anthropic:

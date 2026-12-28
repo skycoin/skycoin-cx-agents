@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"net/http"
 
@@ -10,10 +11,12 @@ import (
 
 // modelStandInTransport answers every request with modelstub, so the agent
 // runs with no model, no key and no network.
-type modelStandInTransport struct{}
+type modelStandInTransport struct {
+	attemptCounter *modelstub.RequestAttemptCounter
+}
 
 // RoundTrip answers request as backendstore stub does.
-func (modelStandInTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+func (transport modelStandInTransport) RoundTrip(request *http.Request) (*http.Response, error) {
 	var body []byte
 	if request.Body != nil {
 		var err error
@@ -23,18 +26,25 @@ func (modelStandInTransport) RoundTrip(request *http.Request) (*http.Response, e
 			return nil, err
 		}
 	}
-	status, reply, err := modelstub.ReplyFor(body)
+	reply, err := modelstub.ReplyForAttempt(body, transport.attemptCounter.AttemptCountNext("", body))
 	if err != nil {
 		return nil, err
 	}
+	if reply.ConnectionDropped {
+		return nil, errors.New("the model stand in dropped the connection")
+	}
+	header := http.Header{"Content-Type": {"application/json"}}
+	if reply.RetryAfterText != "" {
+		header.Set("Retry-After", reply.RetryAfterText)
+	}
 	return &http.Response{
-		Status:     http.StatusText(status),
-		StatusCode: status,
+		Status:     http.StatusText(reply.Status),
+		StatusCode: reply.Status,
 		Proto:      "HTTP/1.1",
 		ProtoMajor: 1,
 		ProtoMinor: 1,
-		Header:     http.Header{"Content-Type": {"application/json"}},
-		Body:       io.NopCloser(bytes.NewReader(reply)),
+		Header:     header,
+		Body:       io.NopCloser(bytes.NewReader(reply.Body)),
 		Request:    request,
 	}, nil
 }

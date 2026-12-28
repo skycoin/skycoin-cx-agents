@@ -14,6 +14,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	modelstub "github.com/skycoin/skycoin-cx-agents/modelstub-go"
 )
@@ -185,28 +186,37 @@ func cacheBreakpointsCount(fields map[string]json.RawMessage) (count int, messag
 	return count, messagesEndMarked
 }
 
+// ProviderReply is the reply of the provider to a forwarded request.
+type ProviderReply struct {
+	Status int
+	Reply  []byte
+	// RetryAfterSecondsText is how long the provider asks to wait, empty
+	// when it does not say.
+	RetryAfterSecondsText string
+}
+
 // Forward sends an Anthropic request body to the provider at
 // upstream and returns the reply as an Anthropic reply.
-func Forward(provider, upstream, apiKey, apiVersion string, body []byte) (int, []byte, error) {
+func Forward(provider, upstream, apiKey, apiVersion string, body []byte) (ProviderReply, error) {
 	return ForwardThrough(http.DefaultClient, provider, upstream, apiKey, apiVersion, body)
 }
 
 // ForwardThrough is Forward with client, such as one whose transport goes
 // through a proxy to an upstream only the proxy can resolve.
-func ForwardThrough(client *http.Client, provider, upstream, apiKey, apiVersion string, body []byte) (int, []byte, error) {
+func ForwardThrough(client *http.Client, provider, upstream, apiKey, apiVersion string, body []byte) (ProviderReply, error) {
 	if upstream == "" {
-		return 0, nil, errors.New("a live request with no upstream")
+		return ProviderReply{}, errors.New("a live request with no upstream")
 	}
 	outgoing := body
 	if ProviderOpenAIFormat(provider) {
 		var err error
 		if outgoing, err = AnthropicRequestToOpenAIConvert(body); err != nil {
-			return 0, nil, err
+			return ProviderReply{}, err
 		}
 	}
 	req, err := http.NewRequest(http.MethodPost, upstream, bytes.NewReader(outgoing))
 	if err != nil {
-		return 0, nil, err
+		return ProviderReply{}, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	switch provider {
@@ -220,7 +230,7 @@ func ForwardThrough(client *http.Client, provider, upstream, apiKey, apiVersion 
 			req.Header.Set("Authorization", "Bearer "+apiKey)
 		}
 	default:
-		return 0, nil, fmt.Errorf("unknown provider %q", provider)
+		return ProviderReply{}, fmt.Errorf("unknown provider %q", provider)
 	}
 	// Go keeps a custom header such as x-api-key on a redirect to another
 	// host, so the key would follow it. A provider call follows no redirect.
@@ -230,17 +240,18 @@ func ForwardThrough(client *http.Client, provider, upstream, apiKey, apiVersion 
 	}
 	resp, err := noRedirectClient.Do(req)
 	if err != nil {
-		return 0, nil, err
+		return ProviderReply{}, err
 	}
 	defer resp.Body.Close()
 	reply, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return 0, nil, err
+		return ProviderReply{}, err
 	}
+	forwarded := ProviderReply{Status: resp.StatusCode, Reply: reply, RetryAfterSecondsText: RetryAfterSecondsTextRead(resp.Header.Get("Retry-After"), time.Now())}
 	if ProviderOpenAIFormat(provider) {
-		return AnthropicReplyFromOpenAI(resp.StatusCode, reply)
+		forwarded.Status, forwarded.Reply, err = AnthropicReplyFromOpenAI(resp.StatusCode, reply)
 	}
-	return resp.StatusCode, reply, nil
+	return forwarded, err
 }
 
 type anthropicBlock struct {
@@ -611,7 +622,9 @@ func AnthropicReplyFromOpenAI(status int, body []byte) (int, []byte, error) {
 		}
 		out.Content = append(out.Content, anthropicBlock{Type: "tool_use", Identifier: call.Identifier, ToolName: call.Function.ToolName, Input: input})
 	}
-	if len(choice.Turn.ToolCalls) > 0 {
+	// A reply that ran into its length limit may hold a cut tool call, so it
+	// keeps the stop reason max_tokens, as the Anthropic API gives it.
+	if len(choice.Turn.ToolCalls) > 0 && choice.FinishReason != "length" {
 		out.StopReason = "tool_use"
 	}
 	if in.Usage != nil {
@@ -737,6 +750,8 @@ func AnthropicReplyToOpenAIConvert(status int, body []byte) (int, []byte, error)
 	finish := "stop"
 	if in.StopReason == "tool_use" {
 		finish = "tool_calls"
+	} else if in.StopReason == "max_tokens" {
+		finish = "length"
 	}
 	out := map[string]any{
 		"id": "chatcmpl-" + in.Identifier, "object": "chat.completion", "model": in.Model,
@@ -749,22 +764,23 @@ func AnthropicReplyToOpenAIConvert(status int, body []byte) (int, []byte, error)
 	return status, reply, err
 }
 
-// StubReplyInFormat answers a request in the format of a provider: an
-// OpenAI request is translated to the Anthropic request the stub reads, and
+// StubReplyInFormat answers attempt attemptIndex of a request, from 1, in the
+// format of a provider: an OpenAI request is translated to the Anthropic request the stub reads, and
 // the stub's reply back to an OpenAI reply.
-func StubReplyInFormat(format string, body []byte) (int, []byte, error) {
+func StubReplyInFormat(format string, body []byte, attemptIndex int) (modelstub.RequestAttemptReply, error) {
 	if !ProviderOpenAIFormat(format) {
-		return modelstub.ReplyFor(body)
+		return modelstub.ReplyForAttempt(body, attemptIndex)
 	}
 	request, err := AnthropicRequestFromOpenAI(body)
 	if err != nil {
-		return 0, nil, err
+		return modelstub.RequestAttemptReply{}, err
 	}
-	status, reply, err := modelstub.ReplyFor(request)
-	if err != nil {
-		return 0, nil, err
+	reply, err := modelstub.ReplyForAttempt(request, attemptIndex)
+	if err != nil || reply.ConnectionDropped {
+		return reply, err
 	}
-	return AnthropicReplyToOpenAIConvert(status, reply)
+	reply.Status, reply.Body, err = AnthropicReplyToOpenAIConvert(reply.Status, reply.Body)
+	return reply, err
 }
 
 // ProviderOpenAIFormat reports whether provider speaks OpenAI chat

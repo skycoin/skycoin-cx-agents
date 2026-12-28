@@ -119,21 +119,21 @@ type memoServer struct {
 // forward sends a request to the provider, with the model of -model when
 // one is set and the cache breakpoints of RequestCacheMark with -cache. Only
 // this copy changes, the store and the tape keep the port's request.
-func (s *memoServer) forward(body []byte) (int, []byte, error) {
+func (s *memoServer) forward(body []byte) (modelbackend.ProviderReply, error) {
 	var err error
 	if s.model != "" {
 		if body, err = modelbackend.RequestModelSet(body, s.model); err != nil {
-			return 0, nil, err
+			return modelbackend.ProviderReply{}, err
 		}
 	}
 	if s.maxTokens > 0 || s.reasoning != nil {
 		if body, err = modelbackend.RequestLimitsSet(body, s.maxTokens, s.reasoning); err != nil {
-			return 0, nil, err
+			return modelbackend.ProviderReply{}, err
 		}
 	}
 	if s.cache && s.provider == modelbackend.ProviderAnthropic {
 		if body, err = modelbackend.RequestCacheMark(body); err != nil {
-			return 0, nil, err
+			return modelbackend.ProviderReply{}, err
 		}
 	}
 	return modelbackend.Forward(s.provider, s.upstream, s.apiKey, s.apiVersion, body)
@@ -166,11 +166,12 @@ func (s *memoServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	status, response, errStatus, err := s.answer(body)
+	forwarded, errStatus, err := s.answer(body)
 	if err != nil {
 		http.Error(w, err.Error(), errStatus)
 		return
 	}
+	status, response := forwarded.Status, forwarded.Reply
 	if err := s.trace.exchangeWrite("http://"+r.Host+r.URL.Path, body, status, response, arrival); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -185,6 +186,9 @@ func (s *memoServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		err = anthropicReplyEventsWrite(w, response)
 	} else {
 		w.Header().Set("Content-Type", "application/json")
+		if forwarded.RetryAfterSecondsText != "" {
+			w.Header().Set("Retry-After", forwarded.RetryAfterSecondsText)
+		}
 		w.WriteHeader(status)
 		_, err = w.Write(response)
 	}
@@ -193,33 +197,36 @@ func (s *memoServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // answer is the reply to a request, from the store or the provider, or the
 // HTTP status of the error that kept it from one.
-func (s *memoServer) answer(body []byte) (int, []byte, int, error) {
+func (s *memoServer) answer(body []byte) (modelbackend.ProviderReply, int, error) {
 	if !s.memo {
-		status, response, err := s.forward(body)
-		return status, response, http.StatusBadGateway, err
+		forwarded, err := s.forward(body)
+		return forwarded, http.StatusBadGateway, err
 	}
 	key := s.keyOf(body)
 	status, response, found, err := s.lookup(key)
 	if err != nil {
-		return 0, nil, http.StatusInternalServerError, err
+		return modelbackend.ProviderReply{}, http.StatusInternalServerError, err
 	}
-	if found {
-		return status, response, 0, nil
+	// A record run whose stored reply was unusable asks the provider again, since
+	// the agent repeats that request.
+	if found && (s.replay || modelbackend.ProviderReplyUsable(status, response)) {
+		return modelbackend.ProviderReply{Status: status, Reply: response}, 0, nil
 	}
 	if s.replay {
 		s.missMu.Lock()
 		s.missedKeys = append(s.missedKeys, key)
 		s.missMu.Unlock()
 		fmt.Fprintf(os.Stderr, "backendstore: replay miss %s (%d request bytes)\n", key, len(body))
-		return 0, nil, http.StatusBadGateway, errors.New("backendstore: replay miss " + key)
+		return modelbackend.ProviderReply{}, http.StatusBadGateway, errors.New("backendstore: replay miss " + key)
 	}
-	if status, response, err = s.forward(body); err != nil {
-		return 0, nil, http.StatusBadGateway, err
+	forwarded, err := s.forward(body)
+	if err != nil {
+		return modelbackend.ProviderReply{}, http.StatusBadGateway, err
 	}
-	if err := s.store(key, body, status, response); err != nil {
-		return 0, nil, http.StatusInternalServerError, err
+	if err := s.store(key, body, forwarded.Status, forwarded.Reply); err != nil {
+		return modelbackend.ProviderReply{}, http.StatusInternalServerError, err
 	}
-	return status, response, 0, nil
+	return forwarded, 0, nil
 }
 
 func (s *memoServer) lookup(key string) (int, []byte, bool, error) {
@@ -437,7 +444,7 @@ func runPost(args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Println(modelbackend.ImageStatusLine(resp.StatusCode, images))
+	fmt.Println(modelbackend.ProviderReplyStatusLine(resp.StatusCode, images, modelbackend.RetryAfterSecondsTextRead(resp.Header.Get("Retry-After"), time.Now())))
 	os.Stdout.Write(response)
 	return nil
 }
@@ -511,10 +518,11 @@ func runList(args []string) error {
 
 // stubServer serves the stub in the request and reply format of a provider.
 type stubServer struct {
-	format      string
-	headFile    string
-	trace       *serveTrace
-	stopChannel chan struct{}
+	format         string
+	headFile       string
+	attemptCounter modelstub.RequestAttemptCounter
+	trace          *serveTrace
+	stopChannel    chan struct{}
 }
 
 func (s *stubServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -535,16 +543,23 @@ func (s *stubServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	status, reply, err := modelbackend.StubReplyInFormat(s.format, body)
+	answer, err := modelbackend.StubReplyInFormat(s.format, body, s.attemptCounter.AttemptCountNext("", body))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	if answer.ConnectionDropped {
+		panic(http.ErrAbortHandler)
+	}
+	status, reply := answer.Status, answer.Body
 	if err := s.trace.exchangeWrite("http://"+r.Host+r.URL.Path, body, status, reply, arrival); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if answer.RetryAfterText != "" {
+		w.Header().Set("Retry-After", answer.RetryAfterText)
+	}
 	w.WriteHeader(status)
 	w.Write(reply)
 }

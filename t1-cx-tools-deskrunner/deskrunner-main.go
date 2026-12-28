@@ -29,6 +29,7 @@ import (
 	"github.com/0magnet/bottle/vnet"
 
 	"github.com/skycoin/skycoin-cx-agents/cxprogramhost-go"
+	modelstub "github.com/skycoin/skycoin-cx-agents/modelstub-go"
 )
 
 // proxyDialTimeoutSeconds bounds a dial to the proxy.
@@ -59,7 +60,7 @@ func programRun(arguments []string, stdout, stderr io.Writer, client *http.Clien
 			}
 			options.RunOptionsCodeToolRun = link.CodeToolRun
 		} else if arguments[0] == "--model-stand-in" {
-			options.RunOptionsHTTPClient = &http.Client{Transport: modelStandInTransport{}}
+			options.RunOptionsHTTPClient = &http.Client{Transport: modelStandInTransport{attemptCounter: &modelstub.RequestAttemptCounter{}}}
 		} else {
 			break
 		}

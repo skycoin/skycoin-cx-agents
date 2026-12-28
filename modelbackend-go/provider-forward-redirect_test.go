@@ -29,11 +29,11 @@ func TestIntegrationForwardRedirectRefused(t *testing.T) {
 			http.Redirect(w, r, target, status)
 		}))
 		for _, provider := range []string{ProviderAnthropic, ProviderOpenAI} {
-			if _, _, err := Forward(provider, upstream.URL, syntheticKey, "2023-06-01", []byte(providerTestRequest)); err == nil || !strings.Contains(err.Error(), "follows no redirect") {
+			if _, err := Forward(provider, upstream.URL, syntheticKey, "2023-06-01", []byte(providerTestRequest)); err == nil || !strings.Contains(err.Error(), "follows no redirect") {
 				t.Errorf("%s %d: error %v, want the redirect refused", provider, status, err)
 			}
 			client := &http.Client{Transport: &http.Transport{}}
-			if _, _, err := ForwardThrough(client, provider, upstream.URL, syntheticKey, "2023-06-01", []byte(providerTestRequest)); err == nil || !strings.Contains(err.Error(), "follows no redirect") {
+			if _, err := ForwardThrough(client, provider, upstream.URL, syntheticKey, "2023-06-01", []byte(providerTestRequest)); err == nil || !strings.Contains(err.Error(), "follows no redirect") {
 				t.Errorf("%s %d through a client: error %v, want the redirect refused", provider, status, err)
 			}
 			if client.CheckRedirect != nil {

@@ -265,7 +265,7 @@ func (answerer hostClientAnswerer) hostClientPost(ctx context.Context, requestUR
 	if err != nil {
 		return nil, err
 	}
-	answer := fmt.Appendln(nil, modelbackend.ImageStatusLine(response.StatusCode, images))
+	answer := fmt.Appendln(nil, modelbackend.ProviderReplyStatusLine(response.StatusCode, images, modelbackend.RetryAfterSecondsTextRead(response.Header.Get("Retry-After"), time.Now())))
 	return append(answer, reply...), nil
 }
 

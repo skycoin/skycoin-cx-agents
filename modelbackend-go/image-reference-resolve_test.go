@@ -57,14 +57,14 @@ func TestFunctionalImageReferencesResolve(t *testing.T) {
 	if len(images) != 1 || images[0] != (Image{Path: "/spiffs/images/a.png", SHA256: hexSHA256(data), Bytes: len(data), MediaType: "image/png"}) {
 		t.Fatalf("images %+v", images)
 	}
-	if line := ImageStatusLine(200, images); line != "200\tnet-image\t/spiffs/images/a.png\t"+hexSHA256(data)+"\t"+strconv.Itoa(len(data))+"\timage/png" {
+	if line := ProviderReplyStatusLine(200, images, ""); line != "200\tnet-image\t/spiffs/images/a.png\t"+hexSHA256(data)+"\t"+strconv.Itoa(len(data))+"\timage/png" {
 		t.Fatalf("status line %q", line)
 	}
 	plain := []byte(`{"model":"m","messages":[{"role":"user","content":"hi"}]}`)
 	if ImageReferenceHas(plain) {
 		t.Fatal("a request without images has a reference")
 	}
-	if line := ImageStatusLine(200, nil); line != "200" {
+	if line := ProviderReplyStatusLine(200, nil, ""); line != "200" {
 		t.Fatalf("status line without images %q", line)
 	}
 }

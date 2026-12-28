@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -31,13 +32,13 @@ func upstreamCounting(t *testing.T, format string, count *int64, seen *[]byte) *
 		if seen != nil {
 			*seen = body
 		}
-		status, reply, err := modelbackend.StubReplyInFormat(format, body)
+		reply, err := modelbackend.StubReplyInFormat(format, body, 1)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		w.WriteHeader(status)
-		w.Write(reply)
+		w.WriteHeader(reply.Status)
+		w.Write(reply.Body)
 	}))
 	t.Cleanup(server.Close)
 	return server
@@ -148,5 +149,34 @@ func TestIntegrationServeCacheMarksOnlyTheUpstreamCopy(t *testing.T) {
 	})
 	if string(stored) != providerTestRequest {
 		t.Fatalf("the store holds %s, want the port's request", stored)
+	}
+}
+
+// TestIntegrationServeRecordRepeatedRequest sends the same request twice to a
+// stub that is overloaded once. The store must not answer the repeat with the
+// error, and Retry-After must reach the agent.
+func TestIntegrationServeRecordRepeatedRequest(t *testing.T) {
+	stub := httptest.NewServer(&stubServer{format: modelbackend.ProviderAnthropic, stopChannel: make(chan struct{})})
+	defer stub.Close()
+	db, err := bolt.Open(filepath.Join(t.TempDir(), "store.bolt"), 0o600, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	serve := httptest.NewServer(&memoServer{db: db, memo: true, provider: modelbackend.ProviderAnthropic, upstream: stub.URL})
+	defer serve.Close()
+	request := `{"model":"m","messages":[{"role":"user","content":"[[status 529 retry-after 3]] [[next attempt]] [[say done]]"}]}`
+	for _, want := range []struct {
+		status     int
+		retryAfter string
+	}{{529, "3"}, {200, ""}, {200, ""}} {
+		resp, err := http.Post(serve.URL, "application/json", strings.NewReader(request))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != want.status || resp.Header.Get("Retry-After") != want.retryAfter {
+			t.Fatalf("status %d, Retry-After %q, want %+v", resp.StatusCode, resp.Header.Get("Retry-After"), want)
+		}
 	}
 }
