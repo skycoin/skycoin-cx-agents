@@ -1,0 +1,11 @@
+cli	1	A failure after a write. [[tool write_file {"path":"/spiffs/once.txt","content":"written once\\n"}]] [[then]] [[status 503 retry-after 0]] [[next attempt]] [[status 503 retry-after 0]] [[next attempt]] [[status 503 retry-after 0]] [[next attempt]] [[status 503 retry-after 0]] [[next attempt]] [[status 503 retry-after 0]] [[next attempt]] [[status 503 retry-after 0]] [[next attempt]] [[status 503 retry-after 0]] [[next attempt]] [[status 503 retry-after 0]] [[next attempt]] [[say Answered in the third turn.]]
+cli	1	/llm-request-failed-repeat
+cli	1	/llm-request-failed-repeat
+cli	1	/llm-request-failed-repeat
+cli	1	A wrong key. [[status 401]]
+cli	1	continue
+cli	1	/llm-request-failed-repeat
+cli	1	No text twice. [[raw 200 {"content":[],"stop_reason":"end_turn"}]]
+cli	1	/new
+cli	1	/llm-request-failed-repeat
+cli	1	A new conversation. [[say Hello again.]]

@@ -1,0 +1,64 @@
+package main
+
+import "texts"
+import "sys/string"
+
+// agentChatTurnFailureCauseTextCompose returns why the LLM gave no answer and
+// how often the last request was sent, from the event of the failed turn.
+// Of the text of the server only the excerpt of an invalid request is shown.
+func agentChatTurnFailureCauseTextCompose(event *AgentChatTurnFailureEventDef) (cause str) {
+	cause = ""
+	var statusText str = i32.str(event.llmHttpStatusCode)
+	if event.outcomeCode == AgentChatTurnOutcomeLlmConnectionFailed {
+		cause = "The connection to the LLM server failed."
+	} else if event.outcomeCode == AgentChatTurnOutcomeLlmTimeLimitPassed {
+		cause = texts.Join([]str{"The LLM server did not answer within ", i32.str(AgentLlmHttpCallTimeLimitMilliseconds / 60000), " minutes."})
+	} else if event.outcomeCode == AgentChatTurnOutcomeLlmRequestNotSent {
+		cause = "The agent could not send the request to the LLM server. It could not write the request file or start the program that sends it."
+	} else if event.outcomeCode == AgentChatTurnOutcomeLlmServerErrorTemporary {
+		var temporaryCause str = "the server failed"
+		if event.llmHttpStatusCode == AgentModelHttpStatusRequestsTooMany {
+			temporaryCause = "too many requests"
+		} else if event.llmHttpStatusCode == AgentModelHttpStatusGatewayFailed {
+			temporaryCause = "a gateway got no valid answer from the LLM server"
+		} else if event.llmHttpStatusCode == AgentModelHttpStatusServiceUnavailable {
+			temporaryCause = "the service is not available"
+		} else if event.llmHttpStatusCode == AgentModelHttpStatusGatewayTimeLimitPassed {
+			temporaryCause = "a gateway waited too long for the LLM server"
+		} else if event.llmHttpStatusCode == AgentModelHttpStatusServerOverloaded {
+			temporaryCause = "the server is overloaded"
+		}
+		cause = texts.Join([]str{"The LLM server answered with the temporary error ", statusText, ", ", temporaryCause, "."})
+	} else if event.outcomeCode == AgentChatTurnOutcomeLlmReplyJsonInvalid {
+		cause = "The agent could not read the answer of the LLM server, because it was not valid JSON."
+	} else if event.outcomeCode == AgentChatTurnOutcomeLlmReplyTextMissing {
+		cause = "The answer of the LLM had no text."
+		if event.llmOutputLimitReached {
+			cause = "The LLM reached its output limit before it wrote any text."
+		}
+	} else if event.outcomeCode == AgentChatTurnOutcomeLlmReplyBuiltinToolCallsTooMany {
+		cause = texts.Join([]str{"The LLM asked for more than ", i32.str(AgentBuiltinToolCallsPerReplyLimit), " tool calls at once, which is more than the agent takes. None of them was run."})
+	} else {
+		var lastingCause str = ""
+		if event.llmHttpStatusCode == AgentModelHttpStatusRequestInvalid {
+			lastingCause = ", the request is not valid"
+		} else if event.llmHttpStatusCode == AgentModelHttpStatusKeyInvalid {
+			lastingCause = ", the API key is missing or wrong"
+		} else if event.llmHttpStatusCode == AgentModelHttpStatusPaymentRequired {
+			lastingCause = ", the account needs a payment"
+		} else if event.llmHttpStatusCode == AgentModelHttpStatusAccessForbidden {
+			lastingCause = ", the API key has no access to this LLM"
+		} else if event.llmHttpStatusCode == AgentModelHttpStatusAddressNotFound {
+			lastingCause = ", the address or the name of the LLM is wrong"
+		}
+		cause = texts.Join([]str{"The LLM server refused the request with error ", statusText, lastingCause, "."})
+		if string.ByteLength(event.llmHttpErrorExcerptText.AgentModelHttpErrorExcerptTextStr) > 0 {
+			cause = texts.Join([]str{cause, " The server wrote: \"", event.llmHttpErrorExcerptText.AgentModelHttpErrorExcerptTextStr, "\"."})
+		}
+		cause = string.Concatenation(cause, " The request was not sent again, because it would fail again.")
+	}
+	var sentCount i32 = 1 + event.llmRequestRepeatCount
+	if sentCount > 1 {
+		cause = texts.Join([]str{cause, " The request was sent ", i32.str(sentCount), " times."})
+	}
+}

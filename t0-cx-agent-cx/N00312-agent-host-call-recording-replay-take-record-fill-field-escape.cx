@@ -25,6 +25,7 @@ func (recording *AgentHostCallRecording) Init(runState run.State) {
 	recording.kindNames[AgentHostCallKindNetPrefixCacheMiss].AgentHostCallKindNameStr = "net-prefix-cache-miss"
 	recording.kindNames[AgentHostCallKindNetRetryAfter].AgentHostCallKindNameStr = "net-retry-after"
 	recording.kindNames[AgentHostCallKindNetRequestRepeat].AgentHostCallKindNameStr = "net-request-repeat"
+	recording.kindNames[AgentHostCallKindChatTurnFailureEvent].AgentHostCallKindNameStr = "chat-turn-failure-event"
 	recording.kindNames[AgentHostCallKindUnknown].AgentHostCallKindNameStr = "unknown"
 }
 

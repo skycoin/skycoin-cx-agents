@@ -1,0 +1,21 @@
+package main
+
+// AgentChatTurnFailureEventDef is the event that one turn failed. It is kept
+// outside of the conversation and is never sent to the LLM. chatTurnIndex
+// counts the turns of the run from 0. llmRequestFailed tells that an LLM
+// request failed, which can be sent again. It is false when the turn ended
+// before a request, at a full conversation or at the limit of LLM requests.
+// llmHttpStatusCode is 0 without an HTTP status. llmRequestSentCount counts
+// every request the turn sent, and llmRequestRepeatCount those that repeated
+// its last request. unixSeconds is the time the turn failed.
+type AgentChatTurnFailureEventDef struct {
+	chatTurnIndex i32
+	outcomeCode i32
+	llmRequestFailed bool
+	llmHttpStatusCode i32
+	llmRequestSentCount i32
+	llmRequestRepeatCount i32
+	llmOutputLimitReached bool
+	llmHttpErrorExcerptText AgentModelHttpErrorExcerptText
+	unixSeconds i64
+}

@@ -2,12 +2,15 @@ package main
 
 import "sys/string"
 
-// tuiHelpPrint lists what the TUI takes. /new is a user request that only
-// cx-agent knows, so the other agents do not list it.
+// tuiHelpPrint lists what the TUI takes. /new and /llm-request-failed-repeat
+// are user requests that only cx-agent knows, so the other agents do not list
+// them.
 func tuiHelpPrint() { global gTuiState, TuiTerminalEscapeDim
 	tuiLinePrint(TuiTerminalEscapeDim, "Enter a message for the agent, or a command:")
 	if string.EqualityByByteValue(gTuiState.agentName.TuiAgentNameStr, "cx-agent") {
 		tuiLinePrint(TuiTerminalEscapeDim, "  /new        start a new conversation, the files stay")
+		tuiLinePrint(TuiTerminalEscapeDim, "  /llm-request-failed-repeat")
+		tuiLinePrint(TuiTerminalEscapeDim, "              send the failed LLM request of the last turn again")
 	}
 	tuiLinePrint(TuiTerminalEscapeDim, "  /run FILE   compile and run the CX program in FILE")
 	tuiLinePrint(TuiTerminalEscapeDim, "  /programs   list the example programs, the files ending in .cx.txt")

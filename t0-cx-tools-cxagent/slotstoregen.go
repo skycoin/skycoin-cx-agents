@@ -63,7 +63,7 @@ func (kind slotStoreKind) Emits(operation string) bool {
 var slotStoreKinds = []slotStoreKind{
 	{"AgentChatUserRequest", 0x01, 64, false, "N00605-agent-chat-user-request-gid.cx", "N00607-agent-chat-user-request-mgn.cx", "N00613-agent-chat-user-request-initialize-allocate-get-release-full-read.cx",
 		[]string{operationInitialize, operationAllocate, operationGet, operationRelease, operationFullRead}},
-	{"AgentChatTurn", 0x02, 1, false, "N01102-agent-chat-turn-gid.cx", "N01104-agent-chat-turn-mgn.cx", "N01106-agent-chat-turn-initialize-allocate-get-release.cx",
+	{"AgentChatTurn", 0x02, 1, false, "N01102-agent-chat-turn-gid.cx", "N01104-agent-chat-turn-mgn.cx", "N01109-agent-chat-turn-initialize-allocate-get-release.cx",
 		[]string{operationInitialize, operationAllocate, operationGet, operationRelease}},
 	{"AgentLlmConversationEntry", 0x03, 1024, false, "N01012-agent-llm-conversation-entry-gid.cx", "N01014-agent-llm-conversation-entry-mgn.cx", "N01027-agent-llm-conversation-entry-initialize-allocate-get-release-full-read.cx",
 		[]string{operationInitialize, operationAllocate, operationGet, operationRelease, operationFullRead}},
@@ -83,6 +83,8 @@ var slotStoreKinds = []slotStoreKind{
 		[]string{operationInitialize, operationAllocate, operationGet, operationGidCompose, operationCountRead, operationFullRead}},
 	{"AgentChatReply", 0x0C, 64, false, "N00609-agent-chat-reply-gid.cx", "N00611-agent-chat-reply-mgn.cx", "N00614-agent-chat-reply-initialize-allocate-get-release-full-read.cx",
 		[]string{operationInitialize, operationAllocate, operationGet, operationRelease, operationFullRead}},
+	{"AgentChatTurnFailureEvent", 0x0D, 256, true, "N01106-agent-chat-turn-failure-event-gid.cx", "N01108-agent-chat-turn-failure-event-mgn.cx", "N01110-agent-chat-turn-failure-event-initialize-allocate-get-full-read.cx",
+		[]string{operationInitialize, operationAllocate, operationGet, operationFullRead}},
 }
 
 const typeTagFile = "N00202-agent-gid-type-tags.cx"

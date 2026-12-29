@@ -534,7 +534,7 @@ func testConversationTurnRun(state *AgentState, userRequest str, statusCode i32,
 	testUserRequestAppend(state, userRequest)
 	agentChatUserRequestTakeSystemUpdate(state)
 	var turn *AgentChatTurnDef = state.chatTurnMgn.AgentChatTurnGet(state.chatTurnGid)
-	var repeated bool = false
+	var repeated bool = string.EqualityByByteValue(userRequest, "/llm-request-failed-repeat")
 	for replyIndex := 0; replyIndex < len(replyBodies) && turn.phaseCode != AgentChatTurnPhaseTurnEnd; replyIndex++ {
 		agentLlmRequestBuildSystemUpdate(state)
 		agentLlmHttpCallSystemUpdate(state)
@@ -590,10 +590,10 @@ func testConversationAppendOnly() (failed bool) {
 	start = testConversationTurnRun(state, "refused", 502, []str{"{\"type\":\"error\"}"}, start)
 	testChatReplyLastExpect(state, "The LLM server answered with the temporary error 502, a gateway got no valid answer from the LLM server. The request was sent 4 times.", true, "status 502")
 	start = testConversationTurnRun(state, "without end", 200, []str{call}, start)
-	testChatReplyLastExpect(state, "The agent used all 20 LLM requests that one message may use, and the work is not finished. The results of the tools stay in the conversation. Write \"continue\" to go on.", true, "the call limit")
+	testChatReplyLastExpect(state, "The agent used all 20 LLM requests that one message may use, and the work is not finished. The results of the tools stay in the conversation. Send a new user message that asks for the rest of the work.", true, "the call limit")
 	start = testConversationTurnRun(state, "after the failures", 200, []str{answer}, start)
 	testChatReplyLastExpect(state, "done", false, "answer after the failures")
-	testExpect(string.ByteIndexOfFirstSubstring(start, ",{\"role\":\"user\",\"content\":\"refused\"},{\"role\":\"assistant\",\"content\":\"[This turn failed and has no answer: the LLM service gave no usable reply.]\"},{\"role\":\"user\",\"content\":\"without end\"},{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"fly\",\"input\":{}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_1\",\"content\":\"Error: unknown tool 'fly'\"}]},{\"role\":\"assistant\",\"content\":\"[This turn failed and has no answer: it reached the limit of LLM calls.]\"},{\"role\":\"user\",\"content\":\"after the failures\"}") >= 0, "a failed turn stays, with the output of each call and its mark")
+	testExpect(string.ByteIndexOfFirstSubstring(start, ",{\"role\":\"user\",\"content\":\"refused\"},{\"role\":\"user\",\"content\":\"without end\"},{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"fly\",\"input\":{}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_1\",\"content\":\"Error: unknown tool 'fly'\"}]},{\"role\":\"user\",\"content\":\"after the failures\"}") >= 0, "a failed turn stays, with the output of each call and nothing else")
 	start = testConversationTurnRun(state, "too long", 400, []str{"{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"prompt is too long: 200001 tokens > 200000 maximum\"}}"}, start)
 	testChatReplyLastExpect(state, "This conversation is full. It is longer than the LLM can read", true, "refused as too long")
 	failed = testReport("conversation-append-only", "each request begins with the bytes of the one before, over 34 turns with three failed ones")
@@ -629,7 +629,7 @@ func testConversationFull() (failed bool) {
 	testUserRequestAppend(state, "too many calls")
 	agentChatUserRequestTakeSystemUpdate(state)
 	agentChatTurnEndSystemUpdate(state)
-	testChatReplyLastExpect(state, "This conversation is full. It holds 2 of 1024 entries and 1729 of 2048 tool calls", true, "full of tool calls")
+	testChatReplyLastExpect(state, "This conversation is full. It holds 1 of 1024 entries and 1729 of 2048 tool calls", true, "full of tool calls")
 	failed = testReport("conversation-full", "a full conversation is an answer and keeps its entries, /new starts a new one")
 }
 
@@ -744,6 +744,7 @@ func testLlmRequestRepeat(state *AgentState, status i32, body str) {
 // testTurnParseFails wants the turn to fail with outcomeCode when the LLM
 // answers each of sentCount requests with status and body, and ends the turn.
 func testTurnParseFails(state *AgentState, status i32, body str, outcomeCode i32, sentCount i32, what str) {
+	var entryCountBefore i32 = state.llmConversationEntryOrder.entryCount
 	var callCountBefore i32 = state.builtinToolCallMgn.AgentBuiltinToolCallMgnCountRead()
 	testTurnStart(state, status, body)
 	agentLlmReplyParseSystemUpdate(state)
@@ -757,6 +758,7 @@ func testTurnParseFails(state *AgentState, status i32, body str, outcomeCode i32
 	testExpectNumber(turn.llmHttpCallCount, 1, string.Concatenation(what, ": a repeat is no new call"))
 	testExpectNumber(state.builtinToolCallMgn.AgentBuiltinToolCallMgnCountRead(), callCountBefore, string.Concatenation(what, ": no call kept"))
 	agentChatTurnEndSystemUpdate(state)
+	testExpectNumber(state.llmConversationEntryOrder.entryCount, entryCountBefore + 1, string.Concatenation(what, ": the conversation holds only the user message more"))
 }
 func testTickSystems() (failed bool) {
 	var state *AgentState = testStateStart(AgentHostCallModeRecord)
@@ -819,12 +821,12 @@ func testTickSystems() (failed bool) {
 	agentLlmRequestBuildSystemUpdate(state)
 	testExpect(turn.outcomeCode == AgentChatTurnOutcomeLlmHttpCallLimitReached && turn.phaseCode == AgentChatTurnPhaseTurnEnd, "the call limit fails the turn")
 	agentChatTurnEndSystemUpdate(state)
-	testExpectNumber(state.llmConversationEntryOrder.entryCount, 6, "a failed turn keeps its entry and gets a mark")
+	testExpectNumber(state.llmConversationEntryOrder.entryCount, 5, "a failed turn keeps its entry and adds none")
 	testTurnParseFails(state, 200, "{\"content\":[{\"type\":\"text\",\"text\":\"cut", AgentChatTurnOutcomeLlmReplyJsonInvalid, 2, "unterminated string")
 	testTurnParseFails(state, 200, "{\"content\":[}", AgentChatTurnOutcomeLlmReplyJsonInvalid, 2, "mismatched bracket")
 	testTurnParseFails(state, 200, "{\"content\":[{\"type\":\"tool_use\",\"id\":\"a\",\"name\":\"read_file\",\"input\":{}},{\"type\":", AgentChatTurnOutcomeLlmReplyJsonInvalid, 2, "a call, then the body is cut")
 	testTurnParseFails(state, 502, "{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":\"x\"}]}", AgentChatTurnOutcomeLlmServerErrorTemporary, 4, "status 502")
-	testExpectNumber(state.llmConversationEntryOrder.entryCount, 14, "each failed parse keeps the request and its mark")
+	testExpectNumber(state.llmConversationEntryOrder.entryCount, 9, "each failed parse keeps the request and adds nothing")
 	testExpectNumber(state.chatReplyOrder.replyCount, 6, "six replies")
 	var failure *AgentChatReplyDef = state.chatReplyMgn.AgentChatReplyGet(state.chatReplyOrder.replyGids[1])
 	testExpect(failure.failed && texts.StartsWith(failure.content.AgentChatReplyTextStr, "The agent used all 20 LLM requests"), "error reply")
@@ -838,7 +840,7 @@ func testTickSystems() (failed bool) {
 	testExpect(state.chatUserRequestsExhausted && state.chatTurnGid.AgentChatTurnGidI64 == 0L, "no request left ends the loop")
 	var last *AgentHostCallRecordingLineDef = state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGet(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGidCompose(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineMgnCountRead() - 1))
 	testExpectText(last.lineEscapedText.AgentHostCallRecordingEscapedTextStr, "inbound-end", "inbound-end record")
-	failed = testReport("tick-systems", "take, build, reply parse into typed calls, run, turn end, print, the mark of a failed turn, the call limit and failed parses")
+	failed = testReport("tick-systems", "take, build, reply parse into typed calls, run, turn end, print, the call limit and failed parses")
 }
 
 
@@ -906,13 +908,13 @@ func testLlmFailureText(state *AgentState, status i32, body str, outcomeCode i32
 
 func testLlmFailureTexts() (failed bool) {
 	var state *AgentState = testStateStart(AgentHostCallModeLive)
-	var again str = " Your message and the results of the tools stay in the conversation. Write \"continue\" to try again."
-	var removed str = " Your message and the results of the tools stay in the conversation. Write \"continue\" when the cause is removed, or send /new to start a new conversation."
+	var again str = " Your message and the results of the tools stay in the conversation. Send /llm-request-failed-repeat to send the failed request again, or send a new user message."
+	var kept str = " Your message and the results of the tools stay in the conversation."
 	testExpectText(testLlmFailureText(state, 0, "", AgentChatTurnOutcomeLlmConnectionFailed, 4), string.Concatenation("The connection to the LLM server failed. The request was sent 4 times.", again), "connection")
 	testExpectText(testLlmFailureText(state, 1, "", AgentChatTurnOutcomeLlmTimeLimitPassed, 4), string.Concatenation("The LLM server did not answer within 5 minutes. The request was sent 4 times.", again), "time limit")
 	testExpectText(testLlmFailureText(state, 529, "secret", AgentChatTurnOutcomeLlmServerErrorTemporary, 4), string.Concatenation("The LLM server answered with the temporary error 529, the server is overloaded. The request was sent 4 times.", again), "overloaded")
-	testExpectText(testLlmFailureText(state, 401, "{\"error\":{\"message\":\"Incorrect API key provided: sk-123\"}}", AgentChatTurnOutcomeLlmServerErrorLasting, 1), string.Concatenation("The LLM server refused the request with error 401, the API key is missing or wrong. The request was not sent again, because it would fail again.", removed), "no server text with a wrong key")
-	testExpectText(testLlmFailureText(state, 400, "{\"error\":{\"message\": \"max_tokens:\\n is 9 0123456789abcdef0123456789abcdef caf\\u00e9\"}}", AgentChatTurnOutcomeLlmServerErrorLasting, 1), string.Concatenation("The LLM server refused the request with error 400, the request is not valid. The server wrote: \"max_tokens: is 9 ... ...\". The request was not sent again, because it would fail again.", removed), "an excerpt without the key")
+	testExpectText(testLlmFailureText(state, 401, "{\"error\":{\"message\":\"Incorrect API key provided: sk-123\"}}", AgentChatTurnOutcomeLlmServerErrorLasting, 1), string.Concatenation("The LLM server refused the request with error 401, the API key is missing or wrong. The request was not sent again, because it would fail again.", string.Concatenation(kept, " Set a valid API key for the LLM server, then send a new user message.")), "no server text with a wrong key")
+	testExpectText(testLlmFailureText(state, 400, "{\"error\":{\"message\": \"max_tokens:\\n is 9 0123456789abcdef0123456789abcdef caf\\u00e9\"}}", AgentChatTurnOutcomeLlmServerErrorLasting, 1), string.Concatenation("The LLM server refused the request with error 400, the request is not valid. The server wrote: \"max_tokens: is 9 ... ...\". The request was not sent again, because it would fail again.", string.Concatenation(kept, " Correct the setting that the server names. If it refuses the conversation itself, send /new to start a new conversation.")), "an excerpt without the key")
 	testExpectText(testLlmFailureText(state, 200, "{", AgentChatTurnOutcomeLlmReplyJsonInvalid, 2), string.Concatenation("The agent could not read the answer of the LLM server, because it was not valid JSON. The request was sent 2 times.", again), "broken JSON")
 	var long str = ""
 	for wordIndex := 0; wordIndex < 100; wordIndex++ {
@@ -921,7 +923,7 @@ func testLlmFailureTexts() (failed bool) {
 	var body AgentLlmHttpResponseBodyJsonText = AgentLlmHttpResponseBodyJsonText{AgentLlmHttpResponseBodyJsonTextStr: texts.Join([]str{"{\"message\":\"", long, "\"}"})}
 	testExpect(string.ByteLength(agentLlmHttpErrorExcerptRead(&state.textsState, &body).AgentModelHttpErrorExcerptTextStr) <= AgentModelHttpErrorExcerptLimitBytes + 4, "a long server text is cut")
 	state.settings.oneShot = true
-	testExpectText(testLlmFailureText(state, 200, "{\"content\":[],\"stop_reason\":\"max_tokens\"}", AgentChatTurnOutcomeLlmReplyTextMissing, 2), "The LLM reached its output limit before it wrote any text. The request was sent 2 times. The files stay as they are. Send your message again to try again.", "one-shot")
+	testExpectText(testLlmFailureText(state, 200, "{\"content\":[],\"stop_reason\":\"max_tokens\"}", AgentChatTurnOutcomeLlmReplyTextMissing, 2), "The LLM reached its output limit before it wrote any text. The request was sent 2 times. The files stay as they are. Send your message again as a new user message.", "one-shot")
 	failed = testReport("llm-failure-texts", "the cause, how often the request was sent and what to do, no key and no long server text")
 }
 
@@ -933,7 +935,7 @@ func testLlmOutputLimit() (failed bool) {
 	agentLlmReplyParseSystemUpdate(state)
 	agentChatTurnEndSystemUpdate(state)
 	var last *AgentChatReplyDef = state.chatReplyMgn.AgentChatReplyGet(state.chatReplyOrder.replyGids[0])
-	testExpectText(last.content.AgentChatReplyTextStr, "One, two\n\n[This answer is not complete. The LLM stopped, because it reached its output limit. Write \"continue\" to get the rest.]", "a cut text")
+	testExpectText(last.content.AgentChatReplyTextStr, "One, two\n\n[This answer is not complete. The LLM stopped, because it reached its output limit. Send a new user message that asks for the rest.]", "a cut text")
 	testExpect(!last.failed, "a cut text is an answer")
 	var entry *AgentLlmConversationEntryDef = state.llmConversationEntryMgn.AgentLlmConversationEntryGet(state.llmConversationEntryOrder.entryGids[1])
 	testExpectText(entry.assistantText.AgentLlmOutputTextStr, "One, two", "the conversation keeps the text as the LLM wrote it")
@@ -951,9 +953,174 @@ func testLlmOutputLimit() (failed bool) {
 	failed = testReport("llm-output-limit", "a cut text is marked, a cut tool call does not run and the LLM reads why")
 }
 
+// testLlmRequestStartRead is the next LLM request, as the conversation stands,
+// up to its closing brackets. It sends nothing and leaves a live turn as it is.
+func testLlmRequestStartRead(state *AgentState) (requestStart str) {
+	var mode i32 = state.settings.hostCallMode
+	var turnLive bool = state.chatTurnGid.AgentChatTurnGidI64 != 0L
+	state.settings.hostCallMode = AgentHostCallModeLive
+	state.settings.hostClientCommand.AgentHostCallCommandLineTextStr = "no-such-host-client"
+	if !turnLive {
+		state.chatTurnGid = state.chatTurnMgn.AgentChatTurnAllocate()
+	}
+	var turn *AgentChatTurnDef = state.chatTurnMgn.AgentChatTurnGet(state.chatTurnGid)
+	var turnBefore AgentChatTurnDef = *turn
+	turn.phaseCode = AgentChatTurnPhaseLlmRequestBuild
+	agentLlmRequestBuildSystemUpdate(state)
+	agentLlmHttpCallSystemUpdate(state)
+	state.llmReplyMgn.AgentLlmReplyRelease(turn.llmReplyGid)
+	*turn = turnBefore
+	if !turnLive {
+		state.chatTurnMgn.AgentChatTurnRelease(state.chatTurnGid)
+		state.chatTurnGid.AgentChatTurnGidI64 = 0L
+	}
+	state.settings.hostCallMode = mode
+	var written AgentFileSystemFileContentText
+	var found bool
+	written, found = agentFileSystemFileContentRead(AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: "net-request.json"})
+	testExpect(found, "net-request.json written")
+	requestStart = string.SubstringByByteRange(written.AgentFileSystemFileContentTextStr, 0, string.ByteLength(written.AgentFileSystemFileContentTextStr) - 2)
+}
+
+// testChatTurnFailureEvents fails a turn for each cause and compares the bytes
+// of the conversation before and after the event.
+func testChatTurnFailureEvents() (failed bool) {
+	var state *AgentState = testStateStart(AgentHostCallModeRecord)
+	var tooManyCalls str = "{\"type\":\"tool_use\",\"id\":\"a\",\"name\":\"fly\",\"input\":{}}"
+	for callIndex := 1; callIndex <= 16; callIndex++ {
+		tooManyCalls = string.Concatenation(tooManyCalls, ",{\"type\":\"tool_use\",\"id\":\"a\",\"name\":\"fly\",\"input\":{}}")
+	}
+	var statuses []i32 = []i32{0, 1, 2, 503, 401, 400, 200, 200, 200}
+	var bodies []str = []str{"", "", "", "{}", "{}", "{\"error\":{\"type\":\"invalid_request_error\",\"message\":\"prompt is too long: 200001 tokens > 200000 maximum\"}}", "{", "{\"content\":[]}", texts.Join([]str{"{\"content\":[", tooManyCalls, "],\"stop_reason\":\"tool_use\"}"})}
+	var outcomes []i32 = []i32{AgentChatTurnOutcomeLlmConnectionFailed, AgentChatTurnOutcomeLlmTimeLimitPassed, AgentChatTurnOutcomeLlmRequestNotSent, AgentChatTurnOutcomeLlmServerErrorTemporary, AgentChatTurnOutcomeLlmServerErrorLasting, AgentChatTurnOutcomeLlmContextFull, AgentChatTurnOutcomeLlmReplyJsonInvalid, AgentChatTurnOutcomeLlmReplyTextMissing, AgentChatTurnOutcomeLlmReplyBuiltinToolCallsTooMany}
+	for causeIndex := 0; causeIndex < len(statuses); causeIndex++ {
+		testUserRequestAppend(state, "first\tline")
+		agentChatUserRequestTakeSystemUpdate(state)
+		var before str = testLlmRequestStartRead(state)
+		agentLlmRequestBuildSystemUpdate(state)
+		testLlmHttpCallStandIn(state, statuses[causeIndex], bodies[causeIndex])
+		agentLlmReplyParseSystemUpdate(state)
+		var turn *AgentChatTurnDef = state.chatTurnMgn.AgentChatTurnGet(state.chatTurnGid)
+		for turn.phaseCode == AgentChatTurnPhaseLlmRequestRepeatWait {
+			testLlmRequestRepeat(state, statuses[causeIndex], bodies[causeIndex])
+		}
+		agentChatTurnEndSystemUpdate(state)
+		testExpectText(testLlmRequestStartRead(state), before, "a failed turn changes no byte of the conversation")
+		testExpectNumber(state.chatTurnFailureEventMgn.count, causeIndex + 1, "one event for each failed turn")
+		var event *AgentChatTurnFailureEventDef = &state.chatTurnFailureEventMgn.objects[causeIndex]
+		testExpect(event.chatTurnIndex == causeIndex && event.llmRequestFailed, "the event names its turn")
+		testExpectNumber(event.outcomeCode, outcomes[causeIndex], "the outcome of the event")
+		var status i32 = statuses[causeIndex]
+		if status < 200 {
+			status = 0
+		}
+		testExpectNumber(event.llmHttpStatusCode, status, "the HTTP status of the event")
+		testExpect(event.unixSeconds > 1700000000L, "the time of the event")
+		testChatReplyLastExpect(state, "", true, "a failure")
+	}
+	testUserRequestAppend(state, "continue")
+	var beforeUserMessage str = testLlmRequestStartRead(state)
+	agentChatUserRequestTakeSystemUpdate(state)
+	testExpectText(testLlmRequestStartRead(state), string.Concatenation(beforeUserMessage, ",{\"role\":\"user\",\"content\":\"continue\"}"), "a new user message is added to the kept ones, whatever it says")
+	// The turn ends at the limit of LLM requests, more often than the list holds events.
+	for eventIndex := 0; eventIndex < 256; eventIndex++ {
+		var limitTurn *AgentChatTurnDef = state.chatTurnMgn.AgentChatTurnGet(state.chatTurnGid)
+		limitTurn.outcomeCode = AgentChatTurnOutcomeLlmHttpCallLimitReached
+		limitTurn.phaseCode = AgentChatTurnPhaseTurnEnd
+		var beforeLimit str = testLlmRequestStartRead(state)
+		agentChatTurnEndSystemUpdate(state)
+		testExpectText(testLlmRequestStartRead(state), beforeLimit, "the limit of LLM requests changes no byte of the conversation")
+		testChatReplyLastExpect(state, "The agent used all 20 LLM requests", true, "the limit of LLM requests, with a full list too")
+		testUserRequestAppendAgain(state)
+		agentChatUserRequestTakeSystemUpdate(state)
+	}
+	testExpect(state.chatTurnFailureEventMgn.AgentChatTurnFailureEventMgnFullRead(), "the list of events is full")
+	failed = testReport("turn-failure-events", "one event for each cause, no byte of the conversation changed, a full list stops nothing")
+}
+
+// testUserRequestAppendAgain empties the order of user requests first, which
+// holds fewer than the list of events.
+func testUserRequestAppendAgain(state *AgentState) {
+	state.chatUserRequestOrder.userRequestCount = 0
+	state.chatUserRequestOrder.nextIndex = 0
+	testUserRequestAppend(state, "again")
+}
+
+func testLlmRequestFailedRepeat() (failed bool) {
+	var state *AgentState = testStateStart(AgentHostCallModeLive)
+	state.settings.hostClientCommand.AgentHostCallCommandLineTextStr = "no-such-host-client"
+	var answer str = "{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":\"done\"}]}"
+	var command str = "/llm-request-failed-repeat"
+	var refusedNotFailed str = "No LLM request was sent, because the last turn did not end with a failed LLM request."
+	var start str = testConversationTurnRun(state, command, 200, []str{}, "")
+	testChatReplyLastExpect(state, refusedNotFailed, true, "no turn before")
+	start = testConversationTurnRun(state, "first", 503, []str{"{}"}, start)
+	testChatReplyLastExpect(state, "The LLM server answered with the temporary error 503", true, "the first failure")
+	var entryCount i32 = state.llmConversationEntryOrder.entryCount
+	start = testConversationTurnRun(state, command, 503, []str{"{}"}, start)
+	testChatReplyLastExpect(state, "The LLM server answered with the temporary error 503", true, "the same request fails again")
+	testExpectNumber(state.llmConversationEntryOrder.entryCount, entryCount, "the repeated request adds no entry")
+	testExpectNumber(state.chatTurnFailureEventMgn.count, 2, "one more event")
+	start = testConversationTurnRun(state, command, 200, []str{answer}, start)
+	testChatReplyLastExpect(state, "done", false, "the same request is answered")
+	testExpectNumber(state.llmConversationEntryOrder.entryCount, entryCount + 1, "only the answer is added")
+	start = testConversationTurnRun(state, command, 200, []str{}, start)
+	testChatReplyLastExpect(state, refusedNotFailed, true, "the last turn is answered")
+	start = testConversationTurnRun(state, "second", 503, []str{"{}"}, start)
+	start = testConversationTurnRun(state, "third", 200, []str{answer}, start)
+	start = testConversationTurnRun(state, command, 200, []str{}, start)
+	testChatReplyLastExpect(state, "No LLM request was sent, because a new user message came after the failed LLM request.", true, "a new user message came after it")
+	start = testConversationTurnRun(state, "fourth", 503, []str{"{}"}, start)
+	testUserRequestAppend(state, "/new")
+	agentChatUserRequestTakeSystemUpdate(state)
+	agentChatTurnEndSystemUpdate(state)
+	testUserRequestAppend(state, command)
+	agentChatUserRequestTakeSystemUpdate(state)
+	agentChatTurnEndSystemUpdate(state)
+	testChatReplyLastExpect(state, refusedNotFailed, true, "after /new")
+	testExpectNumber(state.llmConversationEntryOrder.entryCount, 0, "a refused repeat adds no entry")
+	testExpectNumber(state.chatTurnFailureEventMgn.count, 4, "a refused repeat makes no event")
+	// The turn that sends the request again goes on with the count of LLM requests.
+	start = testConversationTurnRun(state, "fifth", 503, []str{"{}"}, "")
+	state.chatTurnLastLlmHttpCallCount = AgentChatTurnLlmHttpCallLimit
+	testUserRequestAppend(state, command)
+	agentChatUserRequestTakeSystemUpdate(state)
+	agentLlmRequestBuildSystemUpdate(state)
+	var turn *AgentChatTurnDef = state.chatTurnMgn.AgentChatTurnGet(state.chatTurnGid)
+	testExpect(turn.phaseCode == AgentChatTurnPhaseLlmHttpCall && turn.llmHttpCallCount == AgentChatTurnLlmHttpCallLimit, "the last request the turn may send is sent again")
+	failed = testReport("llm-request-failed-repeat", "the same bytes, no new entry, refused without a failed request and after a new user message")
+}
+
+// testChatTurnFailureEventReplay replays a line of the host call log, which
+// gives the time, and an earlier format, which has no line.
+func testChatTurnFailureEventReplay() (failed bool) {
+	var state *AgentState = testStateStart(AgentHostCallModeRecord)
+	testTurnParseFails(state, 401, "{}", AgentChatTurnOutcomeLlmServerErrorLasting, 1, "a wrong key")
+	var recorded i64 = state.chatTurnFailureEventMgn.objects[0].unixSeconds
+	var line str = texts.Join([]str{"chat-turn-failure-event\tturn-index=0\toutcome-code=11\tllm-request-failed=1\thttp-status=401\tllm-requests-sent=0\tlast-llm-request-repeats=0\toutput-limit-reached=0\tserver-text=\tunix-seconds=", i64.str(recorded)})
+	testLineLastExpect(state, line)
+	state = testStateStart(AgentHostCallModeReplay)
+	var lineEscapedText AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "inbound\tcli\t7\tfirst\\tline"}
+	state.hostCallRecording.LineWrite(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGet(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineAllocate()), AgentHostCallKindInbound, lineEscapedText, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""})
+	lineEscapedText.AgentHostCallRecordingEscapedTextStr = "chat-turn-failure-event\tturn-index=0\toutcome-code=11\tllm-request-failed=1\thttp-status=401\tllm-requests-sent=0\tlast-llm-request-repeats=0\toutput-limit-reached=0\tserver-text=\tunix-seconds=5"
+	state.hostCallRecording.LineWrite(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGet(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineAllocate()), AgentHostCallKindChatTurnFailureEvent, lineEscapedText, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""})
+	testTurnParseFails(state, 401, "{}", AgentChatTurnOutcomeLlmServerErrorLasting, 1, "the replay of a wrong key")
+	testExpect(state.chatTurnFailureEventMgn.objects[0].unixSeconds == 5L, "the replay takes the time from the line")
+	testExpectNumber(state.hostCallRecording.replayPosition, 2, "the replay read the line")
+	state = testStateStart(AgentHostCallModeRecord)
+	state.hostCallRecording.formatCode = AgentHostCallRecordingFormatRequestRepeats
+	testTurnStart(state, 401, "{}")
+	agentLlmReplyParseSystemUpdate(state)
+	var lineCount i32 = state.hostCallRecordingLineMgn.AgentHostCallRecordingLineMgnCountRead()
+	agentChatTurnEndSystemUpdate(state)
+	testExpectNumber(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineMgnCountRead(), lineCount, "format 4 has no line of the event")
+	testExpectNumber(state.llmConversationEntryOrder.entryCount, 2, "format 4 marks the failed turn in the conversation")
+	failed = testReport("turn-failure-event-replay", "the line of the event is compared and gives the time, format 4 keeps its mark")
+}
+
 func main() {
 	var failures i32 = 0
-	var groups []bool = []bool{testManagers(), testSettings(), testText(), testRecording(), testClockAndLoad(), testWorkspace(), testWorkspaceNestedWrite(), testWorkspaceRefusedWrite(), testWorkspaceNestedReplay(), testBuiltinTools(), testConversationFull(), testConversationFirstFormat(), testConversationAppendOnly(), testTokenCounts(), testLlmReplyJsonStringDecode(), testLlmRequestJsonEncode(), testTickSystems(), testLlmRequestRepeats(), testLlmFailureTexts(), testLlmOutputLimit()}
+	var groups []bool = []bool{testManagers(), testSettings(), testText(), testRecording(), testClockAndLoad(), testWorkspace(), testWorkspaceNestedWrite(), testWorkspaceRefusedWrite(), testWorkspaceNestedReplay(), testBuiltinTools(), testConversationFull(), testConversationFirstFormat(), testConversationAppendOnly(), testTokenCounts(), testLlmReplyJsonStringDecode(), testLlmRequestJsonEncode(), testTickSystems(), testLlmRequestRepeats(), testLlmFailureTexts(), testLlmOutputLimit(), testChatTurnFailureEvents(), testLlmRequestFailedRepeat(), testChatTurnFailureEventReplay()}
 	for groupIndex := 0; groupIndex < len(groups); groupIndex++ {
 		if groups[groupIndex] {
 			failures++

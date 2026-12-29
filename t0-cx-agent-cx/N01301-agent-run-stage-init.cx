@@ -20,7 +20,12 @@ func agentRunStageInit(state *AgentState) {
 	state.hostCallRecordingLineMgn.AgentHostCallRecordingLineMgnInitialize(state.runState)
 	state.clockOverrideMgn.AgentClockOverrideMgnInitialize(state.runState)
 	state.chatReplyMgn.AgentChatReplyMgnInitialize(state.runState)
+	state.chatTurnFailureEventMgn.AgentChatTurnFailureEventMgnInitialize(state.runState)
 	state.chatUserRequestsExhausted = false
 	state.chatTurnGid.AgentChatTurnGidI64 = 0L
+	state.chatTurnCount = 0
+	state.chatTurnLastLlmRequestFailed = false
+	state.chatTurnLastLlmHttpCallCount = 0
+	state.llmRequestFailedOutdated = false
 	state.clockOverrideNextIndex = 0
 }

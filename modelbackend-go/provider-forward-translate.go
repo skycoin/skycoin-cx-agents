@@ -493,7 +493,8 @@ func anthropicBlocks(content json.RawMessage) ([]anthropicBlock, error) {
 // AnthropicRequestToOpenAIConvert translates an Anthropic Messages request into
 // an OpenAI chat completions request. The system prompt becomes the first
 // message, a tool_use block a tool call of the assistant message and a
-// tool_result block a message of role tool.
+// tool_result block a message of role tool. User messages that follow each other
+// become one, because the chat templates of some local LLMs refuse two in a row.
 func AnthropicRequestToOpenAIConvert(body []byte) ([]byte, error) {
 	var in anthropicRequest
 	if err := json.Unmarshal(body, &in); err != nil {
@@ -543,14 +544,14 @@ func AnthropicRequestToOpenAIConvert(body []byte) ([]byte, error) {
 				return nil, fmt.Errorf("an image in a %s message has no translation", m.Role)
 			}
 			turn.Parts = parts
-			out.Messages = append(out.Messages, turn)
+			out.Messages = openAIUserTurnAppend(out.Messages, turn)
 			continue
 		}
 		if text.Len() > 0 || len(turn.ToolCalls) > 0 {
 			if text.Len() > 0 || m.Role != "assistant" {
 				turn.Content = stringPointer(text.String())
 			}
-			out.Messages = append(out.Messages, turn)
+			out.Messages = openAIUserTurnAppend(out.Messages, turn)
 		}
 	}
 	for _, t := range in.Tools {
@@ -561,6 +562,33 @@ func AnthropicRequestToOpenAIConvert(body []byte) ([]byte, error) {
 		out.Tools = append(out.Tools, toolDefinition)
 	}
 	return json.Marshal(out)
+}
+
+// openAIUserTextSeparator stands between two user messages joined into one.
+const openAIUserTextSeparator = "\n\n"
+
+// openAIUserTurnAppend adds turn to turns. A user turn right after a user turn
+// goes to the end of that one, so its bytes stay the beginning of the request.
+func openAIUserTurnAppend(turns []openAITurn, turn openAITurn) []openAITurn {
+	if turn.Role != "user" || len(turns) == 0 || turns[len(turns)-1].Role != "user" {
+		return append(turns, turn)
+	}
+	last := &turns[len(turns)-1]
+	if last.Content != nil && turn.Content != nil {
+		last.Content = stringPointer(*last.Content + openAIUserTextSeparator + *turn.Content)
+		return turns
+	}
+	last.Parts = append(last.contentParts(), turn.contentParts()...)
+	last.Content = nil
+	return turns
+}
+
+// contentParts is the content of the turn as a list of parts.
+func (turn openAITurn) contentParts() []openAIPart {
+	if turn.Content != nil {
+		return []openAIPart{{Type: "text", Text: *turn.Content}}
+	}
+	return turn.Parts
 }
 
 // openAIImagePart is an Anthropic base64 image source as an OpenAI image part
@@ -764,6 +792,27 @@ func AnthropicReplyToOpenAIConvert(status int, body []byte) (int, []byte, error)
 	return status, reply, err
 }
 
+// openAIUserTurnLastTextKeep drops the user texts that openAIUserTurnAppend put
+// before the last one, so the stub plays the script of the last user text only.
+func openAIUserTurnLastTextKeep(body []byte) []byte {
+	var request openAIRequest
+	if json.Unmarshal(body, &request) != nil {
+		return body
+	}
+	for i := range request.Messages {
+		turn := &request.Messages[i]
+		if turn.Role == "user" && turn.Content != nil {
+			texts := strings.Split(*turn.Content, openAIUserTextSeparator)
+			turn.Content = &texts[len(texts)-1]
+		}
+	}
+	kept, err := json.Marshal(request)
+	if err != nil {
+		return body
+	}
+	return kept
+}
+
 // StubReplyInFormat answers attempt attemptIndex of a request, from 1, in the
 // format of a provider: an OpenAI request is translated to the Anthropic request the stub reads, and
 // the stub's reply back to an OpenAI reply.
@@ -771,7 +820,7 @@ func StubReplyInFormat(format string, body []byte, attemptIndex int) (modelstub.
 	if !ProviderOpenAIFormat(format) {
 		return modelstub.ReplyForAttempt(body, attemptIndex)
 	}
-	request, err := AnthropicRequestFromOpenAI(body)
+	request, err := AnthropicRequestFromOpenAI(openAIUserTurnLastTextKeep(body))
 	if err != nil {
 		return modelstub.RequestAttemptReply{}, err
 	}

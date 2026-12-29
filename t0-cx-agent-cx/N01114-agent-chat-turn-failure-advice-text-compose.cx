@@ -1,0 +1,48 @@
+package main
+
+import "sys/string"
+
+// agentChatTurnFailureAdviceTextCompose returns what a person can do after a
+// failed LLM request: send the failed request again, or send a new user
+// message. When the same request would fail again it names what helps instead.
+// A one-shot run ends after its message, so it can only be started with a new
+// user message. The replay of a host call log before
+// AgentHostCallRecordingFormatTurnFailureEvents gives the text of those runs.
+func agentChatTurnFailureAdviceTextCompose(event *AgentChatTurnFailureEventDef, formatCode i32, oneShot bool) (advice str) {
+	var lasting bool = event.outcomeCode == AgentChatTurnOutcomeLlmServerErrorLasting
+	if formatCode < AgentHostCallRecordingFormatTurnFailureEvents {
+		advice = " Your message and the results of the tools stay in the conversation. Write \"continue\" to try again."
+		if lasting || event.outcomeCode == AgentChatTurnOutcomeLlmRequestNotSent {
+			advice = " Your message and the results of the tools stay in the conversation. Write \"continue\" when the cause is removed, or send /new to start a new conversation."
+		}
+		if oneShot {
+			advice = " The files stay as they are. Send your message again to try again."
+		}
+		return
+	}
+	var kept str = " Your message and the results of the tools stay in the conversation."
+	var action str = " Send /llm-request-failed-repeat to send the failed request again, or send a new user message."
+	if oneShot {
+		kept = " The files stay as they are."
+		action = " Send your message again as a new user message."
+	}
+	if lasting {
+		if event.llmHttpStatusCode == AgentModelHttpStatusRequestInvalid {
+			action = " Correct the setting that the server names. If it refuses the conversation itself, send /new to start a new conversation."
+			if oneShot {
+				action = " Correct the setting or the message that the server refuses, then send a new user message."
+			}
+		} else if event.llmHttpStatusCode == AgentModelHttpStatusKeyInvalid {
+			action = " Set a valid API key for the LLM server, then send a new user message."
+		} else if event.llmHttpStatusCode == AgentModelHttpStatusPaymentRequired {
+			action = " Pay for the account of the API key, then send a new user message."
+		} else if event.llmHttpStatusCode == AgentModelHttpStatusAccessForbidden {
+			action = " Set an API key that has access to this LLM, then send a new user message."
+		} else if event.llmHttpStatusCode == AgentModelHttpStatusAddressNotFound {
+			action = " Correct the address or the name of the LLM, then send a new user message."
+		} else {
+			action = " Find the cause of this error at the LLM server, then send a new user message."
+		}
+	}
+	advice = string.Concatenation(kept, action)
+}

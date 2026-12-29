@@ -240,3 +240,43 @@ func TestFunctionalUsageReadReported(t *testing.T) {
 		t.Errorf("usage %+v, %v", usage, found)
 	}
 }
+
+// After a failed turn a user message follows a user message or tool results.
+func TestFunctionalAnthropicRequestToOpenAIConvertUserMessagesJoined(t *testing.T) {
+	image := `{"type":"image","source":{"type":"base64","media_type":"image/png","data":"AA=="}}`
+	for _, conversation := range []struct{ failed, next, want string }{
+		{`{"role":"user","content":"one"}`, `,{"role":"user","content":"two"}`,
+			`{"role":"user","content":"one\n\ntwo"}`},
+		{`{"role":"user","content":[` + image + `,{"type":"text","text":"one"}]}`, `,{"role":"user","content":"two"}`,
+			`{"role":"user","content":[{"type":"image_url","image_url":{"url":"data:image/png;base64,AA=="}},{"type":"text","text":"one"},{"type":"text","text":"two"}]}`},
+		{`{"role":"user","content":"one"},{"role":"assistant","content":[{"type":"tool_use","id":"t","name":"f","input":{}}]},{"role":"user","content":[{"type":"tool_result","tool_use_id":"t","content":"r"}]}`, `,{"role":"user","content":"two"}`,
+			`{"role":"user","content":"one"},{"role":"assistant","content":null,"tool_calls":[{"id":"t","type":"function","function":{"name":"f","arguments":"{}"}}]},{"role":"tool","content":"r","tool_call_id":"t"},{"role":"user","content":"two"}`},
+	} {
+		failed, err := AnthropicRequestToOpenAIConvert([]byte(`{"model":"m","messages":[` + conversation.failed + `]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		next, err := AnthropicRequestToOpenAIConvert([]byte(`{"model":"m","messages":[` + conversation.failed + conversation.next + `]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := `{"model":"m","messages":[` + conversation.want + `]}`; string(next) != want {
+			t.Errorf("got\n%s\nwant\n%s", next, want)
+		}
+		if start := strings.TrimRight(string(failed), `"}]`); !strings.HasPrefix(string(next), start) {
+			t.Errorf("%s\ndoes not begin with the failed request\n%s", next, start)
+		}
+	}
+}
+
+// The stub plays the script of the last user message, also of a joined one.
+func TestFunctionalStubReplyInFormatPlaysTheLastUserMessage(t *testing.T) {
+	joined, err := AnthropicRequestToOpenAIConvert([]byte(`{"model":"m","messages":[{"role":"user","content":"fails [[status 529]]"},{"role":"user","content":"again [[say Hello.]]"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reply, err := StubReplyInFormat(ProviderOpenAI, joined, 1)
+	if err != nil || reply.Status != 200 || !strings.Contains(string(reply.Body), "Hello.") {
+		t.Fatalf("status %d, %v\n%s", reply.Status, err, reply.Body)
+	}
+}

@@ -6,7 +6,10 @@ package main
 // in the conversation order, and the HTTP-out and HTTP-in objects of its
 // current call while they are live. The repeat counts are those of the
 // current request, and a repeat is no new call in llmHttpCallCount.
+// llmRequestSentCount counts every request sent, repeats included. A turn that
+// sends a failed request again starts with the llmHttpCallCount before it.
 type AgentChatTurnDef struct {
+	chatTurnIndex i32
 	phaseCode i32
 	userRequestGid AgentChatUserRequestGid
 	llmHttpCallCount i32
@@ -17,4 +20,5 @@ type AgentChatTurnDef struct {
 	llmRequestTemporaryErrorRepeatCount i32
 	llmRequestUnusableReplyRepeatCount i32
 	llmRequestRepeatWaitMilliseconds i32
+	llmRequestSentCount i32
 }

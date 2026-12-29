@@ -1,0 +1,74 @@
+package main
+
+import "run"
+import "texts"
+import "sys/string"
+import "sys/time"
+
+// agentChatTurnEndFailureEventAppend makes the event of the failed turn, puts it
+// at the end of the list of events and writes it into the host call log. It
+// changes nothing in the conversation. A replay makes the event again from
+// the logged reply of the LLM and compares it with its line, which gives only
+// the time. Host call logs of an earlier format have no such line. A full
+// list keeps the events it has, and the person still reads this one.
+func agentChatTurnEndFailureEventAppend(state *AgentState, turn *AgentChatTurnDef) (event AgentChatTurnFailureEventDef) {
+	event.chatTurnIndex = turn.chatTurnIndex
+	event.outcomeCode = turn.outcomeCode
+	event.llmRequestSentCount = turn.llmRequestSentCount
+	event.llmRequestRepeatCount = turn.llmRequestTemporaryErrorRepeatCount + turn.llmRequestUnusableReplyRepeatCount
+	event.llmRequestFailed = turn.llmReplyGid.AgentLlmReplyGidI64 != 0L
+	if event.llmRequestFailed {
+		var reply *AgentLlmReplyDef = state.llmReplyMgn.AgentLlmReplyGet(turn.llmReplyGid)
+		if reply.httpStatusCode > AgentModelHttpStatusRequestNotSent {
+			event.llmHttpStatusCode = reply.httpStatusCode
+		}
+		event.llmOutputLimitReached = reply.httpStatusCode == AgentModelHttpStatusSucceeded && reply.stopReasonCode == AgentLlmReplyStopReasonMaxTokens
+		event.llmHttpErrorExcerptText = reply.httpErrorExcerptText
+	}
+	var mode i32 = state.settings.hostCallMode
+	if mode != AgentHostCallModeReplay {
+		// The time is that of ++clock-override-file, whose next value stays unread.
+		event.unixSeconds = time.UnixMilli() / 1000L
+		var overrideCount i32 = state.clockOverrideMgn.AgentClockOverrideMgnCountRead()
+		if overrideCount > 0 {
+			var overrideIndex i32 = state.clockOverrideNextIndex
+			if overrideIndex >= overrideCount {
+				overrideIndex = overrideCount - 1
+			}
+			var override *AgentClockOverrideDef = state.clockOverrideMgn.AgentClockOverrideGet(state.clockOverrideMgn.AgentClockOverrideGidCompose(overrideIndex))
+			event.unixSeconds = override.unixSeconds
+		}
+	}
+	if mode != AgentHostCallModeLive && state.hostCallRecording.formatCode >= AgentHostCallRecordingFormatTurnFailureEvents {
+		var lines *AgentHostCallRecordingLineMgn = &state.hostCallRecordingLineMgn
+		var hostCallLog *AgentHostCallRecording = &state.hostCallRecording
+		var statusText str = "none"
+		if event.llmHttpStatusCode > 0 {
+			statusText = i32.str(event.llmHttpStatusCode)
+		}
+		var requestFailedText str = "0"
+		if event.llmRequestFailed {
+			requestFailedText = "1"
+		}
+		var outputLimitText str = "0"
+		if event.llmOutputLimitReached {
+			outputLimitText = "1"
+		}
+		var expected AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: texts.Join([]str{hostCallLog.kindNames[AgentHostCallKindChatTurnFailureEvent].AgentHostCallKindNameStr, "\tturn-index=", i32.str(event.chatTurnIndex), "\toutcome-code=", i32.str(event.outcomeCode), "\tllm-request-failed=", requestFailedText, "\thttp-status=", statusText, "\tllm-requests-sent=", i32.str(event.llmRequestSentCount), "\tlast-llm-request-repeats=", i32.str(event.llmRequestRepeatCount), "\toutput-limit-reached=", outputLimitText, "\tserver-text=", hostCallLog.FieldEscape(event.llmHttpErrorExcerptText.AgentModelHttpErrorExcerptTextStr), "\tunix-seconds="})}
+		if mode == AgentHostCallModeRecord {
+			hostCallLog.AppendFullCheck(lines.AgentHostCallRecordingLineMgnFullRead())
+			hostCallLog.LineWrite(lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineAllocate()), AgentHostCallKindChatTurnFailureEvent, expected, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: i64.str(event.unixSeconds)})
+		} else {
+			hostCallLog.AgentHostCallRecordingReplayLineRemainingCheck(lines.AgentHostCallRecordingLineMgnCountRead(), AgentHostCallKindChatTurnFailureEvent)
+			var secondsText AgentHostCallRecordingEscapedText = hostCallLog.AgentHostCallRecordingReplayLineTake(lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineGidCompose(hostCallLog.replayPosition)), AgentHostCallKindChatTurnFailureEvent, expected)
+			if string.ByteLength(secondsText.AgentHostCallRecordingEscapedTextStr) == 0 {
+				run.Abort(&state.runState, "a chat-turn-failure-event line needs its time")
+			}
+			event.unixSeconds = string.ParseDecimalI64(secondsText.AgentHostCallRecordingEscapedTextStr)
+		}
+	}
+	if !state.chatTurnFailureEventMgn.AgentChatTurnFailureEventMgnFullRead() {
+		var kept *AgentChatTurnFailureEventDef = state.chatTurnFailureEventMgn.AgentChatTurnFailureEventGet(state.chatTurnFailureEventMgn.AgentChatTurnFailureEventAllocate())
+		*kept = event
+	}
+}

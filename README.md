@@ -183,10 +183,11 @@ table lists one that nothing calls. `main` runs the init stage,
 | `AgentHostCallRecordingLine` | 4096 | one line of the recording, append-only |
 | `AgentClockOverride` | 256 | a stand-in time of `++clock-override-file`, append-only |
 | `AgentChatReply` | 64 | a reply of the agent |
+| `AgentChatTurnFailureEvent` | 256 | the event that a turn failed, append-only |
 
 The conversation only grows. Each LLM request begins with the bytes of the one
 before it, up to the closing `]}`, the one place where the format does not allow
-it. A failed turn stays, and an assistant entry after it says that it failed. A
+it. A failed turn changes nothing in the conversation (see Failed turns). A
 turn starts only when 42 entries and 320 tool calls are free, the most one turn
 can need. Otherwise the person gets the reply that the conversation is full, and
 nothing is removed. The user request `/new` starts a new conversation, on the
@@ -198,9 +199,12 @@ their texts, and took 34,624 with the earlier capacities of 64 and 256. A
 recording holds each request whole and is written when the run ends, so
 recording a long conversation needs a larger `--heap-max`.
 
-The first line of a recording names its format, now 4. A recording without the
-line has format 1, and its replay drops a full conversation and a failed turn as
-the agent of that time did.
+The host call log is a text file with one host call or the result of one per
+line, in the order they happened. Its first line names the format, now 5. A log
+without that line has format 1, and its replay drops a full conversation and a
+failed turn as the agent of that time did.
+
+### Failed turns
 
 A failed turn is a turn that ends without an answer of the LLM. cx-agent sends
 the same request again when that can help. It repeats only the request to the
@@ -212,10 +216,52 @@ LLM, never a tool, and a repeat is not counted in the 20 requests of a turn.
 | broken JSON, no text, more than 16 tool calls | 1 | none |
 | any other status, a conversation that is too long for the LLM | 0 | |
 
-The person then reads the cause and what to do. The text of the server is shown
-only for status 400, on one line of at most 200 bytes and without words long
-enough to be a key. After 20 requests without an answer the turn ends, the
-results of the tools stay in the conversation, and `continue` goes on from there.
+Then the turn has failed. That is an event, an `AgentChatTurnFailureEvent` in a
+list of its own. It holds the turn, the cause, the HTTP status where there is
+one, how many LLM requests the turn sent and the time. The LLM never reads it,
+and it changes nothing in the conversation: the message of the person and the
+results of the tools stay, and the next LLM request begins with the bytes of the
+failed one. When the list is full, an event is no longer kept there, but it is
+still shown and logged.
+
+The person reads the cause from the event and can do one of two things.
+
+- `/llm-request-failed-repeat`, on the terminal and in an inbound file, sends the
+  failed LLM request again, with the same bytes. No tool runs again and no
+  message is added. The agent refuses it when the last turn did not end with a
+  failed LLM request, or when a new user message came after the failed one.
+- A new user message is added to the conversation and starts a new LLM request.
+  No word in it has a special meaning.
+
+When the same request would fail again, the reply says what helps instead, such
+as a valid API key or `/new`. The text of the server is shown only for status
+400, on one line of at most 200 bytes and without words long enough to be a key.
+After 20 requests without an answer the turn ends too. No LLM request failed
+then, so only a new user message goes on with the work.
+
+From format 5 on the host call log has one `chat-turn-failure-event` line for
+each event. It is no host call. A replay makes the event again from the logged
+reply of the LLM and compares it with the line, which gives only the time. The
+`outcome-code` of the line is one of these.
+
+| Code | Cause |
+|---|---|
+| 2 | the conversation holds no more turns |
+| 3 | the conversation is too long for the LLM |
+| 5 | the 20 LLM requests of a turn are used |
+| 7 | no connection to the LLM server |
+| 8 | no answer within 5 minutes |
+| 9 | the request was not sent |
+| 10 | a temporary error of the LLM server |
+| 11 | a lasting error of the LLM server |
+| 12 | an answer that is not valid JSON |
+| 13 | an answer without text |
+| 14 | an answer with more than 16 tool calls |
+
+After a failed turn two user messages can follow each other. The Anthropic
+Messages API joins them itself. In the OpenAI format `backendstore` joins them
+into one message, because the chat templates of some local LLMs refuse two in a
+row.
 
 A text that ends at the output limit of the LLM (`max_tokens`) is shown with a
 note that it is not complete. A tool call in such a reply may be cut, so none of
@@ -262,7 +308,7 @@ Nouns and verbs never share a file (#27). A noun file declares a type,
 constants or a variable and no function, such as a Def, a Gid or a Mgn.
 The methods of a type are its object operations, in a file named for the
 operations it holds, such as
-`N01106-agent-chat-turn-initialize-allocate-get-release.cx`, after the
+`N01109-agent-chat-turn-initialize-allocate-get-release.cx`, after the
 nouns of its hundred. The tick systems are the system operations, each in
 a file named for what it does, such as `N01703-agent-llm-reply-parse.cx`,
 and the stages and `main` the project operations. portlayout checks all

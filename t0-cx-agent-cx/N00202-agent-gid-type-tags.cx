@@ -16,4 +16,5 @@ const (
 	AgentHostCallRecordingLineGidTypeTag = 9L
 	AgentClockOverrideGidTypeTag = 10L
 	AgentChatReplyGidTypeTag = 12L
+	AgentChatTurnFailureEventGidTypeTag = 13L
 )

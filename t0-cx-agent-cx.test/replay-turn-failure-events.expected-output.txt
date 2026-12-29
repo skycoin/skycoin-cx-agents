@@ -1,0 +1,22 @@
+--- outbound channel=cli chat_id=1 bytes=275
+The LLM server answered with the temporary error 503, the service is not available. The request was sent 4 times. Your message and the results of the tools stay in the conversation. Send /llm-request-failed-repeat to send the failed request again, or send a new user message.
+--- outbound channel=cli chat_id=1 bytes=275
+The LLM server answered with the temporary error 503, the service is not available. The request was sent 4 times. Your message and the results of the tools stay in the conversation. Send /llm-request-failed-repeat to send the failed request again, or send a new user message.
+--- outbound channel=cli chat_id=1 bytes=27
+Answered in the third turn.
+--- outbound channel=cli chat_id=1 bytes=85
+No LLM request was sent, because the last turn did not end with a failed LLM request.
+--- outbound channel=cli chat_id=1 bytes=282
+The LLM server refused the request with error 401, the API key is missing or wrong. The request was not sent again, because it would fail again. Your message and the results of the tools stay in the conversation. Set a valid API key for the LLM server, then send a new user message.
+--- outbound channel=cli chat_id=1 bytes=80
+Stub 2bacf8eda856: you said "continue". I see 6 message(s) in this conversation.
+--- outbound channel=cli chat_id=1 bytes=86
+No LLM request was sent, because a new user message came after the failed LLM request.
+--- outbound channel=cli chat_id=1 bytes=226
+The answer of the LLM had no text. The request was sent 2 times. Your message and the results of the tools stay in the conversation. Send /llm-request-failed-repeat to send the failed request again, or send a new user message.
+--- outbound channel=cli chat_id=1 bytes=77
+A new conversation starts with your next message. The files stay as they are.
+--- outbound channel=cli chat_id=1 bytes=85
+No LLM request was sent, because the last turn did not end with a failed LLM request.
+--- outbound channel=cli chat_id=1 bytes=12
+Hello again.

@@ -10,7 +10,11 @@ import "sys/string"
 // may not fit, the turn ends at once with the reply that the conversation is
 // full, and only the user request /new starts a new conversation. A recording
 // of the first format released the full conversation, and its replay does so
-// too. With no request left it sets chatUserRequestsExhausted, which ends
+// too. The user request /llm-request-failed-repeat sends the failed LLM
+// request of the last turn again. It adds no entry, so the request has the
+// same bytes, and it goes on with the count of LLM requests of that turn, for
+// which the conversation has room. With no request left it sets
+// chatUserRequestsExhausted, which ends
 // the tick loop. A replay allocates the request from its inbound line, and
 // with ++task checks that the recorded request is the same.
 func agentChatUserRequestTakeSystemUpdate(state *AgentState) {
@@ -77,6 +81,7 @@ func agentChatUserRequestTakeSystemUpdate(state *AgentState) {
 	var request *AgentChatUserRequestDef = state.chatUserRequestMgn.AgentChatUserRequestGet(userRequestGid)
 	var firstFormat bool = state.hostCallRecording.formatCode < AgentHostCallRecordingFormatConversationKept
 	var conversationStarted bool = !firstFormat && texts.EqualsWithoutSurroundingSpaces(request.content.AgentChatUserRequestTextStr, "/new")
+	var failedRequestRepeat bool = state.hostCallRecording.formatCode >= AgentHostCallRecordingFormatTurnFailureEvents && texts.EqualsWithoutSurroundingSpaces(request.content.AgentChatUserRequestTextStr, "/llm-request-failed-repeat")
 	if conversationStarted || (firstFormat && order.entryCount + AgentChatTurnConversationEntryLimit > AgentLlmConversationEntryFirstFormatCapacity) {
 		var count i32 = order.entryCount
 		for entryIndex := 0; entryIndex < count; entryIndex++ {
@@ -98,6 +103,20 @@ func agentChatUserRequestTakeSystemUpdate(state *AgentState) {
 	turn.userRequestGid = userRequestGid
 	turn.llmHttpCallCount = 0
 	turn.conversationEntryFirstIndex = order.entryCount
+	turn.chatTurnIndex = state.chatTurnCount
+	state.chatTurnCount = state.chatTurnCount + 1
+	if failedRequestRepeat {
+		if !state.chatTurnLastLlmRequestFailed {
+			turn.outcomeCode = AgentChatTurnOutcomeLlmRequestFailedRepeatRefused
+			turn.phaseCode = AgentChatTurnPhaseTurnEnd
+			return
+		}
+		turn.llmHttpCallCount = state.chatTurnLastLlmHttpCallCount - 1
+		state.chatTurnLastLlmRequestFailed = false
+		return
+	}
+	state.llmRequestFailedOutdated = !conversationStarted && (state.llmRequestFailedOutdated || state.chatTurnLastLlmRequestFailed)
+	state.chatTurnLastLlmRequestFailed = false
 	if conversationStarted {
 		turn.outcomeCode = AgentChatTurnOutcomeConversationStarted
 		state.llmRequestLastTokenCount.reported = false

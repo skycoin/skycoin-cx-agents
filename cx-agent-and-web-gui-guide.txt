@@ -459,6 +459,9 @@ then the answer:
 Commands you can type:
 
   /new         starts a new conversation, the files stay
+  /llm-request-failed-repeat
+               sends the failed LLM request of the last turn again,
+               with the same bytes
   /help        lists the commands
   /run FILE    runs a CX program
   /programs    lists the example programs

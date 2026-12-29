@@ -181,6 +181,9 @@ func agentLlmHttpCallSystemUpdate(state *AgentState) {
 			state.hostCallRecording.LineWrite(lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineAllocate()), AgentHostCallKindNetReply, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: string.Concatenation(state.hostCallRecording.kindNames[AgentHostCallKindNetReply].AgentHostCallKindNameStr, "\t")}, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: texts.Join([]str{i32.str(status), "\t", state.hostCallRecording.FieldEscape(responseBody.AgentLlmHttpResponseBodyJsonTextStr)})})
 		}
 	}
+	if status != AgentModelHttpStatusRequestNotSent {
+		turn.llmRequestSentCount = turn.llmRequestSentCount + 1
+	}
 	turn.llmReplyGid = state.llmReplyMgn.AgentLlmReplyAllocate()
 	var reply *AgentLlmReplyDef = state.llmReplyMgn.AgentLlmReplyGet(turn.llmReplyGid)
 	reply.httpStatusCode = status
