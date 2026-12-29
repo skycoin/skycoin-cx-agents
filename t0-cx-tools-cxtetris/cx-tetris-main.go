@@ -6,7 +6,7 @@ package main
 import (
 	cxsound "github.com/skycoin/cx-sound"
 	cxtcell "github.com/skycoin/cx-tcell"
-	cx "github.com/skycoin/skycoin-cx/t11-cx-command-cx"
+	cx "github.com/skycoin/skycoin-cx/t8-cx-command-cx"
 )
 
 func main() { cx.MainWithLibraries(cxtcell.Library(), cxsound.Library()) }

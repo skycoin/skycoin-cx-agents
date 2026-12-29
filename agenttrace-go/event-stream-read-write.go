@@ -9,7 +9,7 @@
 // request and reply that a host sends for the agent, backendstore serve or
 // a page, into an llm event and its tool events. TextEventsRead turns the
 // text trace of the cx host commands, which cx --trace writes and
-// skycoin-cx t1-cx-runtime-hosttrace makes, into file and proc events.
+// skycoin-cx t1-cx-core-hosttrace makes, into file and proc events.
 // TapeEventsRead turns the tape of a recorded run into the same events, so
 // a recording can be shown and a new run compared with it.
 package agenttrace
