@@ -9,7 +9,7 @@ require (
 	github.com/gdamore/tcell/v3 v3.6.0
 	github.com/skycoin/cx-sound v0.0.0-20261229001410-ab10c3ebff95
 	github.com/skycoin/cx-tcell v0.0.0-20261229001404-442b88ed8765
-	github.com/skycoin/skycoin-cx v0.9.0-alpha2.0.20261229000151-f2e6de247c03
+	github.com/skycoin/skycoin-cx v0.9.0-alpha2.0.20261229035913-ca1bb769f0f1
 	go.etcd.io/bbolt v1.5.0
 	golang.org/x/image v0.49.0
 )
