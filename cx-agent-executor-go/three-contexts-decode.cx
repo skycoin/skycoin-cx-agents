@@ -1,0 +1,66 @@
+package main
+
+import "sys/string"
+import "sys/os"
+import "sys/cx_host_abi_llm_context"
+import "sys/cx_host_abi_llm_asynchronous"
+
+// Gives three contexts to an LLM at once and reads the answers in its own order. The
+// output is the same whichever answer arrives first. See docs/CxHostAbiLlm.md of
+// skycoin-cx. A token is one byte of text here.
+
+func contextDecodeStart(text str) (decode i64) {
+	global cx_host_abi_llm_context.token_memory
+	var context i64
+	var address i64
+	var error i64
+	bytes := string.BytesOfString(text)
+	context, address, error = cx_host_abi_llm_context.context_create(i32.i64(len(bytes)))
+	if error != 0L {
+		printf("a context has no room\n")
+		os.Exit(1)
+	}
+	for index := 0; index < len(bytes); index++ {
+		place := address + i32.i64(index)
+		cx_host_abi_llm_context.token_memory[place] = ui8.i32(bytes[index])
+	}
+	decode, error = cx_host_abi_llm_asynchronous.decode_queue_context_add(context)
+	if error != 0L {
+		printf("a decode was refused\n")
+		os.Exit(1)
+	}
+	error = cx_host_abi_llm_context.context_remove(context)
+}
+
+// Prints an answer, whose tokens are ASCII characters here.
+func decodeAnswerPrint(decode i64) {
+	global cx_host_abi_llm_context.token_memory
+	var count i64
+	var address i64
+	var error i64
+	count, address, error = cx_host_abi_llm_asynchronous.decode_tokens_read(decode)
+	if error != 0L {
+		printf("an answer has no room\n")
+		os.Exit(1)
+	}
+	asciiCharacters := " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+	for index := 0L; index < count; index++ {
+		token := cx_host_abi_llm_context.token_memory[address + index]
+		if token < 32 || token > 126 {
+			printf("?")
+		} else {
+			printf("%s", string.SubstringByByteRange(asciiCharacters, token - 32, token - 31))
+		}
+	}
+	printf("\n")
+	error = cx_host_abi_llm_asynchronous.decode_queue_context_remove(decode)
+}
+
+func main() {
+	first := contextDecodeStart("[[say The first answer]] What is one?")
+	second := contextDecodeStart("[[say The second answer]] What is two?")
+	third := contextDecodeStart("[[say The third answer]] What is three?")
+	decodeAnswerPrint(third)
+	decodeAnswerPrint(first)
+	decodeAnswerPrint(second)
+}

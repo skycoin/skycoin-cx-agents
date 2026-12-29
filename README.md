@@ -91,6 +91,8 @@ t0-tetrismatch-cx/ cxtetrismatch-go/  a two player match of that Tetris over a p
                                 for the skywire visor
 llmexecutor-go/          sends the requests of the asynchronous LLM mode, repeats, reschedules and escalates them (Go)
 modelbackend-go/         provider forwarding, translations, store key and prices (Go)
+cx-agent-executor-go/    runs CX programs of the asynchronous LLM mode and lists the runs that require attention (Go)
+cx-agent-executor-main-go/ its command, which asks a person to repair a cause and goes on
 agentserver-go/          the agent server: HTTP API, runs, keys, sandboxes, history, for the command and the skywire visor (Go)
 agent-server-main-go/    the agent-server command
 agent-server-cli-main-go/ its CLI, every operation one API call
@@ -363,6 +365,34 @@ replays twice, on the old loop and on vm, and once changed by a byte.
 `t0-cx-tools-cxagent/steps-compare.sh RUN` prints the operations cx-agent and
 femtoclaw run to replay each task of a scripted stub run, from a cx built with
 `make cx-opcount`.
+
+## Asynchronous LLM mode
+
+A CX program that uses `sys/cx_host_abi_llm_asynchronous` gives contexts to an LLM
+and reads the answers later, see
+[CxHostAbiLlm.md](https://github.com/skycoin/skycoin-cx/blob/main/docs/CxHostAbiLlm.md).
+`cx-agent-executor` runs one:
+
+```
+go run ./cx-agent-executor-main-go -stub cx-agent-executor-go/three-contexts-decode.cx
+go run ./cx-agent-executor-main-go -upstream-url URL -model MODEL -api-key-file FILE -log-file LOG program.cx
+```
+
+A failure that can pass is sent again after 2, 4, 8 seconds and so on, up to a
+minute. After 6 repeats the request is rescheduled for an hour later, up to 24
+times. The program sees none of this. What happened and when is in the log file.
+
+| cause | what happens |
+|---|---|
+| `connection-failed`, `server-failed`, `rate-limited`, `answer-unusable` | sent again, then rescheduled, at last attention required |
+| `key-refused`, `payment-required`, `model-missing`, `status-unknown` | attention required |
+| `context-too-long`, `request-invalid` | error, the run ends when it reads the answer |
+
+A request that requires attention leaves the run suspended. The command names the
+cause, waits until somebody repaired it and pressed Enter, and the run goes on. A Go
+program does the same with `AgentExecutorAttentionList` and
+`AgentExecutorRequestSendAgain` of `cx-agent-executor-go`. The runs and the queue are
+in memory, so they end with the process.
 
 ## License
 
