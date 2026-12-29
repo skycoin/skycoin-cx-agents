@@ -133,8 +133,31 @@ func runSend(c *cli, args []string) error {
 	if err != nil {
 		return err
 	}
-	if *follow {
-		return c.logStream(positional[0], api.EventsFilter{Turn: answer.Turn}, true)
+	return runSentPrint(c, answer, *follow)
+}
+
+// runLLMRequestFailedRepeat sends the failed LLM request of the last turn again.
+func runLLMRequestFailedRepeat(c *cli, args []string) error {
+	flags := flag.NewFlagSet("run llm-request-failed-repeat", flag.ContinueOnError)
+	follow := flags.Bool("follow", false, "print the log of the turn until it is done")
+	positional, err := flagsParse(flags, args)
+	if err != nil {
+		return err
+	}
+	if err := positionalWant(positional, "RUN"); err != nil {
+		return err
+	}
+	answer, err := c.client.RunLLMRequestFailedRepeat(positional[0])
+	if err != nil {
+		return err
+	}
+	return runSentPrint(c, answer, *follow)
+}
+
+// runSentPrint prints the turn that was started, or follows its log.
+func runSentPrint(c *cli, answer api.RunSent, follow bool) error {
+	if follow {
+		return c.logStream(answer.Run.Identifier, api.EventsFilter{Turn: answer.Turn}, true)
 	}
 	if c.jsonChosen {
 		return c.answerPrint(answer, nil)

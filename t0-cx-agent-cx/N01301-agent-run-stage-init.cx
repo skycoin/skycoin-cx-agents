@@ -27,5 +27,6 @@ func agentRunStageInit(state *AgentState) {
 	state.chatTurnLastLlmRequestFailed = false
 	state.chatTurnLastLlmHttpCallCount = 0
 	state.llmRequestFailedOutdated = false
+	state.inboundLineLastIndex = 0
 	state.clockOverrideNextIndex = 0
 }

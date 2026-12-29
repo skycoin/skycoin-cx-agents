@@ -24,6 +24,7 @@ $C run list                          # the run id, r-...
 $C log RUN -kind file                # the log, with the diff of each write
 $C diff RUN                          # what the run changed
 $C run send RUN 'hello' -follow      # the next turn of the conversation
+$C run llm-request-failed-repeat RUN  # sends the failed LLM request of the last turn again
 $C run pause RUN; $C run resume RUN  # holds at the next model request or tool run
 $C revert RUN -before run            # the folder as it was before the run
 $C replay RUN; $C check RUN          # replay the tapes; compare old, vm and cx.wasm

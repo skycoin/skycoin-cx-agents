@@ -20,6 +20,7 @@ import "texts"
 // request, which /llm-request-failed-repeat sends again, and
 // chatTurnLastLlmHttpCallCount is its count of calls. llmRequestFailedOutdated
 // tells that a user message came after a failed request.
+// inboundLineLastIndex is the last user request in a loaded host call log.
 type AgentState struct {
 	settings AgentSettings
 	hostCallRecording AgentHostCallRecording
@@ -34,6 +35,7 @@ type AgentState struct {
 	chatTurnLastLlmRequestFailed bool
 	chatTurnLastLlmHttpCallCount i32
 	llmRequestFailedOutdated bool
+	inboundLineLastIndex i32
 	clockOverrideNextIndex i32
 	chatUserRequestOrder AgentChatUserRequestOrder
 	llmConversationEntryOrder AgentLlmConversationEntryOrder

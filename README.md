@@ -230,6 +230,8 @@ The person reads the cause from the event and can do one of two things.
   failed LLM request again, with the same bytes. No tool runs again and no
   message is added. The agent refuses it when the last turn did not end with a
   failed LLM request, or when a new user message came after the failed one.
+  The web page has the button "Send the failed request again" for it, and the
+  command line client `run llm-request-failed-repeat RUN`.
 - A new user message is added to the conversation and starts a new LLM request.
   No word in it has a special meaning.
 
@@ -257,6 +259,14 @@ reply of the LLM and compares it with the line, which gives only the time. The
 | 12 | an answer that is not valid JSON |
 | 13 | an answer without text |
 | 14 | an answer with more than 16 tool calls |
+
+A run with `++task` ends after its turn. To send its failed LLM request again,
+start `++task=/llm-request-failed-repeat` with the host call log of that run as
+`++llm-request-failed-log-file=FILE`. The replay of that log brings the
+conversation back without a tool run or an LLM request, and the run then sends
+the request. With `++host-calls=record` the new log begins with the old one. The
+agent server does this for its runs in record mode. A run in live mode has no
+host call log, so there only a new user message is possible.
 
 After a failed turn two user messages can follow each other. The Anthropic
 Messages API joins them itself. In the OpenAI format `backendstore` joins them

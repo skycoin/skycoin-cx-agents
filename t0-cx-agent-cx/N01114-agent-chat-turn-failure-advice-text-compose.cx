@@ -5,10 +5,10 @@ import "sys/string"
 // agentChatTurnFailureAdviceTextCompose returns what a person can do after a
 // failed LLM request: send the failed request again, or send a new user
 // message. When the same request would fail again it names what helps instead.
-// A one-shot run ends after its message, so it can only be started with a new
-// user message. The replay of a host call log before
+// A one-shot run ends after its message, so its failed request can only be sent
+// again from its host call log. The replay of a host call log before
 // AgentHostCallRecordingFormatTurnFailureEvents gives the text of those runs.
-func agentChatTurnFailureAdviceTextCompose(event *AgentChatTurnFailureEventDef, formatCode i32, oneShot bool) (advice str) {
+func agentChatTurnFailureAdviceTextCompose(event *AgentChatTurnFailureEventDef, formatCode i32, oneShot bool, hostCallLogKept bool) (advice str) {
 	var lasting bool = event.outcomeCode == AgentChatTurnOutcomeLlmServerErrorLasting
 	if formatCode < AgentHostCallRecordingFormatTurnFailureEvents {
 		advice = " Your message and the results of the tools stay in the conversation. Write \"continue\" to try again."
@@ -25,6 +25,12 @@ func agentChatTurnFailureAdviceTextCompose(event *AgentChatTurnFailureEventDef, 
 	if oneShot {
 		kept = " The files stay as they are."
 		action = " Send your message again as a new user message."
+		if hostCallLogKept {
+			action = " Send the failed request again, or send a new user message."
+		}
+	}
+	if event.outcomeCode == AgentChatTurnOutcomeLlmRequestNotSent {
+		action = string.Concatenation(" Remove the cause.", action)
 	}
 	if lasting {
 		if event.llmHttpStatusCode == AgentModelHttpStatusRequestInvalid {

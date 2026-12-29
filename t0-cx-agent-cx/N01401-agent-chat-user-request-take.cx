@@ -24,6 +24,11 @@ func agentChatUserRequestTakeSystemUpdate(state *AgentState) {
 	var mode i32 = state.settings.hostCallMode
 	var lines *AgentHostCallRecordingLineMgn = &state.hostCallRecordingLineMgn
 	var found bool = false
+	if mode == AgentHostCallModeReplay && string.ByteLength(state.settings.llmRequestFailedLogFilePath.AgentFileSystemPathHostTextStr) > 0 && state.hostCallRecording.replayPosition == lines.AgentHostCallRecordingLineMgnCountRead() {
+		// The conversation of the failed request is back, so the run goes on in its mode.
+		mode = state.settings.hostCallModeAfterLog
+		state.settings.hostCallMode = mode
+	}
 	var userRequestGid AgentChatUserRequestGid
 	if mode == AgentHostCallModeReplay {
 		var nextKind i32 = AgentHostCallKindUnknown
@@ -50,7 +55,8 @@ func agentChatUserRequestTakeSystemUpdate(state *AgentState) {
 			replayed.channel.AgentChatChannelNameStr = state.hostCallRecording.FieldUnescape(string.SubstringByByteRange(rest.AgentHostCallRecordingEscapedTextStr, 0, firstTab))
 			replayed.conversationIdentifier.AgentChatConversationIdentifierStr = state.hostCallRecording.FieldUnescape(string.SubstringByByteRange(tail.AgentHostCallRecordingEscapedTextStr, 0, secondTab))
 			replayed.content.AgentChatUserRequestTextStr = state.hostCallRecording.FieldUnescape(string.SubstringByByteRange(tail.AgentHostCallRecordingEscapedTextStr, secondTab + 1, string.ByteLength(tail.AgentHostCallRecordingEscapedTextStr)))
-			if state.settings.oneShot && !string.EqualityByByteValue(replayed.content.AgentChatUserRequestTextStr, state.settings.oneShotTask.AgentChatUserRequestTextStr) {
+			// The log of a run that sent a failed request again begins with the runs before it.
+			if state.settings.oneShot && state.hostCallRecording.replayPosition > state.inboundLineLastIndex && string.ByteLength(state.settings.llmRequestFailedLogFilePath.AgentFileSystemPathHostTextStr) == 0 && !string.EqualityByByteValue(replayed.content.AgentChatUserRequestTextStr, state.settings.oneShotTask.AgentChatUserRequestTextStr) {
 				run.Abort(&state.runState, "the tape's inbound message differs from ++task")
 			}
 			found = true

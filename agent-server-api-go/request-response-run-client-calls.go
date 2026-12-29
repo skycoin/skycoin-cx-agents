@@ -145,7 +145,31 @@ type Turn struct {
 	TapeHash        string    `json:"tape_hash,omitempty"`
 	RecordHead      string    `json:"record_head,omitempty"`
 	Totals          Totals    `json:"totals"`
+	// FailureEvent is nil for a turn that did not fail, and for an agent that
+	// writes no such event into its host call log.
+	FailureEvent *TurnFailureEvent `json:"failure_event,omitempty"`
 }
+
+// TurnFailureEvent is the event that a turn failed, as the agent wrote it into
+// its host call log. The LLM never gets it.
+type TurnFailureEvent struct {
+	// OutcomeCode is the cause, by the table of failed turns in the README.
+	OutcomeCode int `json:"outcome_code"`
+	// LLMRequestFailed tells that an LLM request failed, which can be sent again.
+	LLMRequestFailed bool `json:"llm_request_failed"`
+	// HTTPStatusCode is 0 when the LLM server gave no HTTP status.
+	HTTPStatusCode      int       `json:"http_status_code,omitempty"`
+	LLMRequestSentCount int       `json:"llm_request_sent_count"`
+	FailedAt            time.Time `json:"failed_at"`
+}
+
+// TurnOutcomeLLMContextFull is the OutcomeCode of a conversation that is too
+// long for the LLM, whose request would fail again.
+const TurnOutcomeLLMContextFull = 3
+
+// LLMRequestFailedRepeatCommand is the user request that sends the failed LLM
+// request of the last turn again.
+const LLMRequestFailedRepeatCommand = "/llm-request-failed-repeat"
 
 // Run is the answer of run show and run start.
 type Run struct {
@@ -265,9 +289,11 @@ var (
 	RouteRunShow   = Route{"GET", "/v1/runs/{run}"}
 	RouteRunDelete = Route{"DELETE", "/v1/runs/{run}"}
 	RouteRunSend   = Route{"POST", "/v1/runs/{run}/messages"}
-	RouteRunPause  = Route{"POST", "/v1/runs/{run}/pause"}
-	RouteRunResume = Route{"POST", "/v1/runs/{run}/resume"}
-	RouteRunStop   = Route{"POST", "/v1/runs/{run}/stop"}
+	// RouteRunLLMRequestFailedRepeat sends the failed LLM request of the last turn again.
+	RouteRunLLMRequestFailedRepeat = Route{"POST", "/v1/runs/{run}/llm-request-failed-repeat"}
+	RouteRunPause                  = Route{"POST", "/v1/runs/{run}/pause"}
+	RouteRunResume                 = Route{"POST", "/v1/runs/{run}/resume"}
+	RouteRunStop                   = Route{"POST", "/v1/runs/{run}/stop"}
 
 	// The run client routes. Only the run client of a run calls them, with
 	// the run token; they are not CLI or GUI operations.
@@ -323,6 +349,16 @@ func (c *Client) RunDelete(run string) (Deleted, error) {
 func (c *Client) RunSend(run, userRequestText string, images ...string) (RunSent, error) {
 	var out RunSent
 	if err := c.call(RouteRunSend, []string{run}, nil, RunSend{UserRequestText: userRequestText, Images: images}, &out); err != nil {
+		return out, err
+	}
+	return out, nil
+}
+
+// RunLLMRequestFailedRepeat sends the failed LLM request of the last turn again
+// with the same bytes. It adds no user message.
+func (c *Client) RunLLMRequestFailedRepeat(run string) (RunSent, error) {
+	var out RunSent
+	if err := c.call(RouteRunLLMRequestFailedRepeat, []string{run}, nil, emptyObject{}, &out); err != nil {
 		return out, err
 	}
 	return out, nil

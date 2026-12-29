@@ -116,7 +116,7 @@ func agentBuiltinToolCallRunSystemUpdate(state *AgentState) {
 			if mode == AgentHostCallModeReplay {
 				state.hostCallRecording.AgentHostCallRecordingReplayLineRemainingCheck(lines.AgentHostCallRecordingLineMgnCountRead(), AgentHostCallKindFileWrite)
 				written = string.EqualityByByteValue(state.hostCallRecording.AgentHostCallRecordingReplayLineTake(lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineGidCompose(state.hostCallRecording.replayPosition)), AgentHostCallKindFileWrite, writeExpected).AgentHostCallRecordingEscapedTextStr, "ok")
-				if written && state.settings.replayFileWrites {
+				if written && state.settings.replayFileWrites && (!state.settings.oneShot || state.hostCallRecording.replayPosition > state.inboundLineLastIndex) {
 					written = agentFileSystemFileContentWrite(hostPath, fileWriteContent)
 					if !written && agentFileSystemParentFolderMake(state.settings.hostClientCommand, hostPath) {
 						written = agentFileSystemFileContentWrite(hostPath, fileWriteContent)

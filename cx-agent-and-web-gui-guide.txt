@@ -358,6 +358,10 @@ Send the next message:
 
     $C run send RUN 'Hello. Please read /spiffs/hello.txt' -follow
 
+When the last turn failed, send its LLM request again:
+
+    $C run llm-request-failed-repeat RUN -follow
+
 Pause and resume:
 
     $C run pause RUN
@@ -587,6 +591,7 @@ The agent says "Error: cannot open file for writing: /spiffs/hello.txt".
   The agent tried 4 times. Check that the stub or
   backendstore is running, and that the address in ++model-backend-url
   or BACKEND is the same one it listens on.
+  Then click "Send the failed request again", or send a new message.
 
 "FATAL tape record 2 (net-request) differs from what cx-agent did".
   A replay saw something different from the recording. Type the same

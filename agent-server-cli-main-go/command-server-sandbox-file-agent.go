@@ -26,6 +26,7 @@ var commands = []command{
 	{"agent show", "NAME", api.RouteAgentShow, agentShow},
 	{"run start", "-sandbox S -agent A -message M [-image /spiffs/P,...] [-mode record|live] [-backend NAME] [-model M] [-code-tools run_cx] [-executor auto|old|vm] [-cache use|refresh|off] [-max-cost-usd D] [-max-reply-tokens N] [-reasoning off|low|default] [-wall-seconds N] [-clock EPOCH,...] [-follow]", api.RouteRunStart, runStart},
 	{"run send", "RUN MESSAGE [-image /spiffs/P,...] [-follow]", api.RouteRunSend, runSend},
+	{"run llm-request-failed-repeat", "RUN [-follow]", api.RouteRunLLMRequestFailedRepeat, runLLMRequestFailedRepeat},
 	{"run pause", "RUN", api.RouteRunPause, runPause},
 	{"run resume", "RUN [-max-cost-usd D]", api.RouteRunResume, runResume},
 	{"log", "RUN [-kind llm,tool,file,proc,state] [-turn N] [-after SEQ] [-follow]", api.RouteRunEvents, logShow},
@@ -275,8 +276,9 @@ func agentShow(c *cli, args []string) error {
 // commandRoutesMore are the other routes a command calls, by a flag or a
 // second argument.
 var commandRoutesMore = map[string][]api.Route{
-	"ops":       {api.RouteRunOperationShow},
-	"diff":      {api.RouteRunOperationDiff},
-	"run start": {api.RouteRunEvents},
-	"run send":  {api.RouteRunEvents},
+	"ops":                           {api.RouteRunOperationShow},
+	"diff":                          {api.RouteRunOperationDiff},
+	"run start":                     {api.RouteRunEvents},
+	"run send":                      {api.RouteRunEvents},
+	"run llm-request-failed-repeat": {api.RouteRunEvents},
 }

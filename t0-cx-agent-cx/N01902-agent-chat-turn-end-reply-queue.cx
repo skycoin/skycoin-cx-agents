@@ -69,7 +69,7 @@ func agentChatTurnEndSystemUpdate(state *AgentState) {
 				content.AgentChatReplyTextStr = texts.Join([]str{"The agent used all ", i32.str(AgentChatTurnLlmHttpCallLimit), " LLM requests that one message may use, and the work is not finished. ", limitAdvice})
 			}
 		} else if formatCode >= AgentHostCallRecordingFormatRequestRepeats {
-			content.AgentChatReplyTextStr = texts.Join([]str{agentChatTurnFailureCauseTextCompose(&event), agentChatTurnFailureAdviceTextCompose(&event, formatCode, state.settings.oneShot)})
+			content.AgentChatReplyTextStr = texts.Join([]str{agentChatTurnFailureCauseTextCompose(&event), agentChatTurnFailureAdviceTextCompose(&event, formatCode, state.settings.oneShot, state.settings.hostCallMode != AgentHostCallModeLive)})
 		}
 	}
 	if failed && formatCode < AgentHostCallRecordingFormatTurnFailureEvents && turn.outcomeCode != AgentChatTurnOutcomeConversationFull {

@@ -227,6 +227,13 @@ func (s *server) turnSave(runIdentifier string, t api.Turn) error {
 		set("end_snapshot", t.EndSnapshot).
 		set("tape_hash", t.TapeHash).
 		set("record_head", t.RecordHead)
+	if len(t.Images) > 0 {
+		record.set("images", strings.Join(t.Images, ","))
+	}
+	if event := t.FailureEvent; event != nil {
+		record.setInt("failure_outcome_code", int64(event.OutcomeCode)).set("failure_llm_request_failed", strconv.FormatBool(event.LLMRequestFailed)).
+			setInt("failure_http_status_code", int64(event.HTTPStatusCode)).setInt("failure_llm_request_sent_count", int64(event.LLMRequestSentCount)).setTime("failure_failed_at", event.FailedAt)
+	}
 	totalsSet(record, "", t.Totals)
 	dir := s.runDir(runIdentifier)
 	if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("turn-%d.message.txt", t.TurnIndex)), []byte(t.UserRequestText), 0o600); err != nil {
@@ -297,7 +304,7 @@ func (s *server) turnRead(runIdentifier string, n int) (api.Turn, error) {
 	}
 	userRequestBytes, _ := os.ReadFile(filepath.Join(dir, fmt.Sprintf("turn-%d.message.txt", n)))
 	answer, _ := os.ReadFile(filepath.Join(dir, fmt.Sprintf("turn-%d.answer.txt", n)))
-	return api.Turn{
+	turn := api.Turn{
 		TurnIndex:       n,
 		UserRequestText: string(userRequestBytes),
 		Answer:          string(answer),
@@ -310,7 +317,20 @@ func (s *server) turnRead(runIdentifier string, n int) (api.Turn, error) {
 		TapeHash:        record.getText("tape_hash"),
 		RecordHead:      record.getText("record_head"),
 		Totals:          totalsGet(record, ""),
-	}, nil
+	}
+	if imageList := record.getText("images"); imageList != "" {
+		turn.Images = strings.Split(imageList, ",")
+	}
+	if record.getText("failure_outcome_code") != "" {
+		turn.FailureEvent = &api.TurnFailureEvent{
+			OutcomeCode:         int(record.getInt("failure_outcome_code")),
+			LLMRequestFailed:    record.getText("failure_llm_request_failed") == "true",
+			HTTPStatusCode:      int(record.getInt("failure_http_status_code")),
+			LLMRequestSentCount: int(record.getInt("failure_llm_request_sent_count")),
+			FailedAt:            record.getTime("failure_failed_at"),
+		}
+	}
+	return turn, nil
 }
 
 func listSplit(text string) []string {
@@ -591,8 +611,14 @@ func (s *server) runSend(w http.ResponseWriter, r *http.Request) error {
 	if err := imagesCheck(request.Images); err != nil {
 		return err
 	}
+	return s.runTurnStart(w, r.PathValue("run"), request.UserRequestText, request.Images)
+}
+
+// runTurnStart starts the next turn of a run with a user request, or with
+// api.LLMRequestFailedRepeatCommand, which needs a failed LLM request.
+func (s *server) runTurnStart(w http.ResponseWriter, runIdentifier, userRequestText string, images []string) error {
 	s.mu.Lock()
-	found, err := s.runFindLocked(r.PathValue("run"))
+	found, err := s.runFindLocked(runIdentifier)
 	if err != nil {
 		s.mu.Unlock()
 		return err
@@ -613,11 +639,17 @@ func (s *server) runSend(w http.ResponseWriter, r *http.Request) error {
 		s.mu.Unlock()
 		return api.ErrorMake(api.CodeRunStateInvalid, "run %s is a replay", found.record.Identifier)
 	}
+	if strings.TrimSpace(userRequestText) == api.LLMRequestFailedRepeatCommand && s.llmRequestFailedRepeatKnown(found.record.Agent) {
+		if images, err = s.llmRequestFailedRepeatCheck(found.record); err != nil {
+			s.mu.Unlock()
+			return err
+		}
+	}
 	if err := s.runSlotTakeLocked(found.record.Sandbox, found.record.Identifier); err != nil {
 		s.mu.Unlock()
 		return err
 	}
-	n, err := s.turnBeginLocked(found, request.UserRequestText, request.Images)
+	n, err := s.turnBeginLocked(found, userRequestText, images)
 	answer := api.RunSent{Turn: n, Run: runCopy(found)}
 	s.mu.Unlock()
 	if err != nil {

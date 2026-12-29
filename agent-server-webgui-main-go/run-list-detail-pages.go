@@ -59,8 +59,8 @@ func runsPage(p *page) {
 	}()
 }
 
-// runControls are the pause, resume and stop buttons of a run, shown for
-// the states they fit.
+// runControls are the buttons that pause, resume and stop a run and that send
+// its failed LLM request again, shown for the states they fit.
 func runControls(p *page, run *api.Run, errorLine js.Value, changed func()) js.Value {
 	row := elementCreate("div", attrs{"class": "row"})
 	act := func(label, class, test string, f func() (api.Run, error)) js.Value {
@@ -85,6 +85,12 @@ func runControls(p *page, run *api.Run, errorLine js.Value, changed func()) js.V
 		if api.RunActive(run.State) || run.State == api.RunStateIdle || run.State == api.RunStateCheckpointed {
 			childrenAdd(row, act("Stop", "danger", "stop", func() (api.Run, error) { return client.RunStop(runIdentifier, false) }))
 		}
+		if event := turnLastFailureEvent(*run); event != nil && event.LLMRequestFailed && event.OutcomeCode != api.TurnOutcomeLLMContextFull {
+			childrenAdd(row, act("Send the failed request again", "primary", "llm-request-failed-repeat", func() (api.Run, error) {
+				sent, err := client.RunLLMRequestFailedRepeat(runIdentifier)
+				return sent.Run, err
+			}))
+		}
 		if run.Reason == api.ReasonCostLimit {
 			childrenAdd(row, act("Raise limit ×2", "", "raise", func() (api.Run, error) {
 				limit := run.MaxCostUSD * 2
@@ -93,6 +99,15 @@ func runControls(p *page, run *api.Run, errorLine js.Value, changed func()) js.V
 		}
 	}
 	return row
+}
+
+// turnLastFailureEvent is the failure event of the last turn of a run that
+// takes a new turn, else nil.
+func turnLastFailureEvent(run api.Run) *api.TurnFailureEvent {
+	if len(run.Turns) == 0 || (run.State != api.RunStateIdle && run.State != api.RunStateStopped && run.State != api.RunStateFailed) {
+		return nil
+	}
+	return run.Turns[len(run.Turns)-1].FailureEvent
 }
 
 func runStats(r api.Run) js.Value {

@@ -24,6 +24,8 @@ import "sys/os"
 //	++round-timings-file=FILE   the time of each model round
 //	++replay-file-writes=1      a replay also writes the recorded files
 //	++image-paths=PATH,...      images below /spiffs/ attached to each user message
+//	++llm-request-failed-log-file=FILE  with ++task=/llm-request-failed-repeat: the host
+//	                            call log of the one-shot run whose LLM request failed
 func agentSettingsRead(settings *AgentSettings, runState *run.State) { global os.Args
 	var mode i32 = 0 - 1
 	var modelBackendUrl str = "http://127.0.0.1:18080"
@@ -70,6 +72,8 @@ func agentSettingsRead(settings *AgentSettings, runState *run.State) { global os
 				name = AgentSettingsArgumentReplayFileWrites
 			} else if string.EqualityByByteValue(argumentName, "image-paths") {
 				name = AgentSettingsArgumentImagePaths
+			} else if string.EqualityByByteValue(argumentName, "llm-request-failed-log-file") {
+				name = AgentSettingsArgumentLlmRequestFailedLogFile
 			}
 			var value str = string.SubstringByByteRange(argument, equals + 1, string.ByteLength(argument))
 			if name == AgentSettingsArgumentTask {
@@ -115,6 +119,8 @@ func agentSettingsRead(settings *AgentSettings, runState *run.State) { global os
 				settings.replayFileWrites = string.EqualityByByteValue(value, "1")
 			} else if name == AgentSettingsArgumentImagePaths {
 				imagePathList = value
+			} else if name == AgentSettingsArgumentLlmRequestFailedLogFile {
+				settings.llmRequestFailedLogFilePath.AgentFileSystemPathHostTextStr = value
 			}
 		}
 	}
@@ -125,6 +131,13 @@ func agentSettingsRead(settings *AgentSettings, runState *run.State) { global os
 		}
 	}
 	settings.hostCallMode = mode
+	if string.ByteLength(settings.llmRequestFailedLogFilePath.AgentFileSystemPathHostTextStr) > 0 {
+		if mode == AgentHostCallModeReplay || !string.EqualityByByteValue(settings.oneShotTask.AgentChatUserRequestTextStr, "/llm-request-failed-repeat") {
+			run.Abort(runState, "++llm-request-failed-log-file needs ++task=/llm-request-failed-repeat in live or record mode")
+		}
+		settings.hostCallModeAfterLog = mode
+		settings.hostCallMode = AgentHostCallModeReplay
+	}
 	var imagePathListLength i32 = string.ByteLength(imagePathList)
 	var imagePathStart i32 = 0
 	for imagePathStart < imagePathListLength {

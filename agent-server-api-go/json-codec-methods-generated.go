@@ -2721,6 +2721,10 @@ func (v *Turn) JSONRead(decoder *jsontext.Decoder) error {
 			return jsoncodec.StringRead(decoder, &v.RecordHead)
 		case "totals":
 			return (&v.Totals).JSONRead(decoder)
+		case "failure_event":
+			return jsoncodec.PointerRead(decoder, &v.FailureEvent, func(elementDecoder *jsontext.Decoder, element *TurnFailureEvent) error {
+				return (element).JSONRead(elementDecoder)
+			})
 		}
 		return jsoncodec.Skip(decoder)
 	})
@@ -2823,6 +2827,75 @@ func (v Turn) JSONWrite(encoder *jsontext.Encoder) error {
 		return err
 	}
 	if err := v.Totals.JSONWrite(encoder); err != nil {
+		return err
+	}
+	if v.FailureEvent != nil {
+		if err := jsoncodec.MemberName(encoder, "failure_event"); err != nil {
+			return err
+		}
+		if err := jsoncodec.PointerWrite(encoder, v.FailureEvent, func(elementEncoder *jsontext.Encoder, element TurnFailureEvent) error {
+			return element.JSONWrite(elementEncoder)
+		}); err != nil {
+			return err
+		}
+	}
+	return jsoncodec.ObjectEnd(encoder)
+}
+
+// JSONRead reads a TurnFailureEvent without reflection.
+func (v *TurnFailureEvent) JSONRead(decoder *jsontext.Decoder) error {
+	return jsoncodec.ObjectRead(decoder, func(name string) error {
+		switch name {
+		case "outcome_code":
+			return jsoncodec.IntRead(decoder, &v.OutcomeCode)
+		case "llm_request_failed":
+			return jsoncodec.BoolRead(decoder, &v.LLMRequestFailed)
+		case "http_status_code":
+			return jsoncodec.IntRead(decoder, &v.HTTPStatusCode)
+		case "llm_request_sent_count":
+			return jsoncodec.IntRead(decoder, &v.LLMRequestSentCount)
+		case "failed_at":
+			return jsoncodec.TimeRead(decoder, &v.FailedAt)
+		}
+		return jsoncodec.Skip(decoder)
+	})
+}
+
+// JSONWrite writes a TurnFailureEvent without reflection.
+func (v TurnFailureEvent) JSONWrite(encoder *jsontext.Encoder) error {
+	if err := jsoncodec.ObjectBegin(encoder); err != nil {
+		return err
+	}
+	if err := jsoncodec.MemberName(encoder, "outcome_code"); err != nil {
+		return err
+	}
+	if err := jsoncodec.IntWrite(encoder, v.OutcomeCode); err != nil {
+		return err
+	}
+	if err := jsoncodec.MemberName(encoder, "llm_request_failed"); err != nil {
+		return err
+	}
+	if err := jsoncodec.BoolWrite(encoder, v.LLMRequestFailed); err != nil {
+		return err
+	}
+	if v.HTTPStatusCode != 0 {
+		if err := jsoncodec.MemberName(encoder, "http_status_code"); err != nil {
+			return err
+		}
+		if err := jsoncodec.IntWrite(encoder, v.HTTPStatusCode); err != nil {
+			return err
+		}
+	}
+	if err := jsoncodec.MemberName(encoder, "llm_request_sent_count"); err != nil {
+		return err
+	}
+	if err := jsoncodec.IntWrite(encoder, v.LLMRequestSentCount); err != nil {
+		return err
+	}
+	if err := jsoncodec.MemberName(encoder, "failed_at"); err != nil {
+		return err
+	}
+	if err := jsoncodec.TimeWrite(encoder, v.FailedAt); err != nil {
 		return err
 	}
 	return jsoncodec.ObjectEnd(encoder)

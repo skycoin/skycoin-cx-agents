@@ -41,5 +41,6 @@ func TestFunctionalJSONCodecMatchesEncodingJSON(t *testing.T) {
 		new(Server),
 		new(Totals),
 		new(Turn),
+		new(TurnFailureEvent),
 	)
 }

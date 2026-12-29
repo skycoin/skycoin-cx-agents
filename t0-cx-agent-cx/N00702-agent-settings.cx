@@ -1,6 +1,8 @@
 package main
 
 // AgentSettings is the command line, read once by agentSettingsRead.
+// hostCallModeAfterLog is the mode after the replay of the log of a failed
+// request, which starts a run with llmRequestFailedLogFilePath.
 type AgentSettings struct {
 	hostCallMode i32
 	recordingFilePath AgentFileSystemPathHostText
@@ -20,4 +22,6 @@ type AgentSettings struct {
 	codeToolDesktop bool
 	fileToolsEnabled bool
 	imagePaths []AgentFileSystemPathSandboxText
+	llmRequestFailedLogFilePath AgentFileSystemPathHostText
+	hostCallModeAfterLog i32
 }

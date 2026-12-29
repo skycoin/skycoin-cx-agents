@@ -125,6 +125,15 @@ func (s *server) turnPrepareLocked(r *run, n int, clock []int64) error {
 	if err := os.WriteFile(filepath.Join(liveDir, "client.token"), []byte(token), 0o600); err != nil {
 		return fail(err)
 	}
+	if s.turnLLMRequestFailedRepeat(r.record, n) {
+		hostCallLog, err := os.ReadFile(turnHostCallLogPath(s.runDir(r.record.Identifier), n-1))
+		if err != nil {
+			return fail(err)
+		}
+		if err := os.WriteFile(turnFailedLogPath(liveDir, n), hostCallLog, 0o600); err != nil {
+			return fail(err)
+		}
+	}
 	if len(clock) > 0 {
 		text := strings.ReplaceAll(int64sJoin(clock), ",", "\n") + "\n"
 		if err := os.WriteFile(filepath.Join(liveDir, fmt.Sprintf("turn-%d.clock", n)), []byte(text), 0o600); err != nil {
@@ -178,6 +187,9 @@ func (s *server) turnArguments(runRecord api.Run, n int, clockFile, resume bool)
 	}
 	if runRecord.Mode == api.ModeRecord {
 		args = append(args, fmt.Sprintf("++recording-file=%s/turn-%d.tape", liveDir, n), "++recording-stream=1")
+	}
+	if s.turnLLMRequestFailedRepeat(runRecord, n) {
+		args = append(args, "++llm-request-failed-log-file="+turnFailedLogPath(liveDir, n))
 	}
 	if clockFile {
 		args = append(args, fmt.Sprintf("++clock-override-file=%s/turn-%d.clock", liveDir, n))
@@ -305,6 +317,7 @@ func (s *server) turnEnd(r *run, n int, end turnProgramEnd, stdout, stderr []byt
 		os.WriteFile(filepath.Join(dir, fmt.Sprintf("turn-%d%s.tape", n, suffix)), tape, 0o600)
 		if interrupt == "" {
 			t.TapeHash = hashHex(tape)
+			t.FailureEvent = turnFailureEventRead(tape)
 		}
 	}
 	s.turnFilesCollect(runRecord, n, liveDir, suffix)

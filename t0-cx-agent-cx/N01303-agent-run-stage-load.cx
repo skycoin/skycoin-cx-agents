@@ -11,13 +11,21 @@ import "sys/string"
 // values, one unix time per line, past the capacity dropped, and the user
 // requests: ++task as one, else one per line of the ++inbound-file file as
 // channel, chat id and text, tab separated and escaped as the recording is.
+// With ++llm-request-failed-log-file it first loads the host call log of the run
+// whose LLM request failed, without its last line inbound-end. The replay of
+// that log brings back the conversation, and the run then goes on in its mode.
 func agentRunStageLoad(state *AgentState) {
 	if state.settings.hostCallMode == AgentHostCallModeReplay {
+		var logContinued bool = string.ByteLength(state.settings.llmRequestFailedLogFilePath.AgentFileSystemPathHostTextStr) > 0
+		var logPath AgentFileSystemPathHostText = state.settings.recordingFilePath
+		if logContinued {
+			logPath = state.settings.llmRequestFailedLogFilePath
+		}
 		var tapeText AgentFileSystemFileContentText
 		var tapeFound bool
-		tapeText, tapeFound = agentFileSystemFileContentRead(state.settings.recordingFilePath)
+		tapeText, tapeFound = agentFileSystemFileContentRead(logPath)
 		if !tapeFound {
-			run.Abort(&state.runState, string.Concatenation("cannot read tape ", state.settings.recordingFilePath.AgentFileSystemPathHostTextStr))
+			run.Abort(&state.runState, string.Concatenation("cannot read tape ", logPath.AgentFileSystemPathHostTextStr))
 		}
 		var tapeLength i32 = string.ByteLength(tapeText.AgentFileSystemFileContentTextStr)
 		var tapeStart i32 = 0
@@ -31,7 +39,7 @@ func agentRunStageLoad(state *AgentState) {
 				tapeNext = tapeStart + tapeLineNewline + 1
 			}
 			tapeStart = tapeNext
-			if string.ByteLength(tapeLine) > 0 {
+			if string.ByteLength(tapeLine) > 0 && !(logContinued && string.EqualityByByteValue(tapeLine, "inbound-end")) {
 				if state.hostCallRecordingLineMgn.AgentHostCallRecordingLineMgnFullRead() {
 					run.Abort(&state.runState, string.Concatenation("the tape holds more records than ", i32.str(RecordingLineCapacity)))
 				}
@@ -61,7 +69,19 @@ func agentRunStageLoad(state *AgentState) {
 				}
 			}
 		}
-		return
+		if logContinued && state.hostCallRecording.formatCode < AgentHostCallRecordingFormatTurnFailureEvents {
+			run.Abort(&state.runState, texts.Join([]str{"the host call log has format ", i32.str(state.hostCallRecording.formatCode), ", and /llm-request-failed-repeat needs format ", i32.str(AgentHostCallRecordingFormatTurnFailureEvents), " or later"}))
+		}
+		var lineCount i32 = state.hostCallRecordingLineMgn.AgentHostCallRecordingLineMgnCountRead()
+		for lineIndex := 0; lineIndex < lineCount; lineIndex++ {
+			var loadedLine *AgentHostCallRecordingLineDef = state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGet(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGidCompose(lineIndex))
+			if loadedLine.kindCode == AgentHostCallKindInbound {
+				state.inboundLineLastIndex = lineIndex
+			}
+		}
+		if !logContinued {
+			return
+		}
 	}
 	if state.settings.hostCallMode == AgentHostCallModeRecord {
 		state.hostCallRecording.LineWrite(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGet(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineAllocate()), AgentHostCallKindRecordingFormat, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "recording-format\t"}, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: i32.str(AgentHostCallRecordingFormatCurrent)})
