@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	hostabi "github.com/skycoin/skycoin-cx/t1-cx-core-hostabi"
+	cxabi "github.com/skycoin/skycoin-cx/t1-cx-core-cxabi"
 )
 
 // requestRow is one request, the decode of a program.
@@ -22,5 +22,5 @@ type requestRow struct {
 	requestRowSendCancel      context.CancelFunc
 	requestRowEscalation      Escalation
 	requestRowErrorTaken      bool
-	requestRowAnswer          hostabi.LlmDecodeAnswer
+	requestRowAnswer          cxabi.CxAbiLlmDecodeOutput
 }

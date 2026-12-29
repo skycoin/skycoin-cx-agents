@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	hostabi "github.com/skycoin/skycoin-cx/t1-cx-core-hostabi"
+	cxabi "github.com/skycoin/skycoin-cx/t1-cx-core-cxabi"
 
 	modelbackend "github.com/skycoin/skycoin-cx-agents/modelbackend-go"
 	modelstub "github.com/skycoin/skycoin-cx-agents/modelstub-go"
@@ -59,29 +59,29 @@ func stubExecutorMake(t *testing.T, server *httptest.Server, options ExecutorOpt
 		options.ExecutorOptionsRequestSend = ProviderRequestSender(server.Client(), modelbackend.ProviderAnthropic, server.URL, "2023-06-01", func() string { return "right" })
 	}
 	executor := ExecutorMake(options)
-	t.Cleanup(executor.LlmDecodeExecutorWaitEnd)
+	t.Cleanup(executor.CxAbiLlmDecodeExecutorOutputWaitEndFon)
 	return executor, clock
 }
 
 // answerTextRead waits for the answer of requestGid and returns its text.
-func answerTextRead(t *testing.T, executor *Executor, requestGid int64) (string, hostabi.CommandError) {
+func answerTextRead(t *testing.T, executor *Executor, requestGid int64) (string, cxabi.CxAbiCommandStructErrorCode) {
 	t.Helper()
-	executor.LlmDecodeExecutorAnswerWait(requestGid)
-	answer, answered := executor.LlmDecodeExecutorAnswerRead(requestGid)
+	executor.CxAbiLlmDecodeExecutorOutputWaitFof(requestGid)
+	answer, answered := executor.CxAbiLlmDecodeExecutorOutputReadFof(requestGid)
 	if !answered {
 		t.Fatal("a wait without an end of the run ended without an answer")
 	}
-	text, _ := contextTextOf(answer.LlmDecodeAnswerTokens)
-	return text, answer.LlmDecodeAnswerError
+	text, _ := contextTextOf(answer.CxAbiLlmDecodeOutputTokens)
+	return text, answer.CxAbiLlmDecodeOutputErrorCode
 }
 
 func TestFunctionalExecutorAnswer(t *testing.T) {
 	executor, clock := stubExecutorMake(t, stubServerStart(t), ExecutorOptions{})
 	for gid, word := range []string{"one", "two", "\u00e4\u00f6"} {
-		executor.LlmDecodeExecutorContextAdd(int64(gid), answerTokensOf("[[say "+word+"]]"))
+		executor.CxAbiLlmDecodeExecutorDecodeStartFon(int64(gid), answerTokensOf("[[say "+word+"]]"))
 	}
 	for gid, word := range []string{"one", "two", "\u00e4\u00f6"} {
-		if text, commandError := answerTextRead(t, executor, int64(gid)); text != word || commandError != hostabi.CommandErrorNone {
+		if text, commandError := answerTextRead(t, executor, int64(gid)); text != word || commandError != cxabi.CxAbiCommandStructErrorCodeNone {
 			t.Errorf("request %d: %q, error %d", gid, text, commandError)
 		}
 	}
@@ -99,15 +99,15 @@ func TestFunctionalExecutorRepeatWaits(t *testing.T) {
 		ExecutorOptionsRepeatCountMaximum: 5, ExecutorOptionsRescheduleWait: time.Hour,
 	})
 	failures := []string{"[[status 500]]", "[[drop connection]]", "[[status 429 retry-after 7]]", "[[raw 200 {]]", "[[status 529]]", "[[status 503]]", "[[status 429 retry-after 7200]]", "[[status 429 retry-after 90]]", "[[say done]]"}
-	executor.LlmDecodeExecutorContextAdd(1, answerTokensOf(strings.Join(failures, "[[next attempt]]")))
-	if text, commandError := answerTextRead(t, executor, 1); text != "done" || commandError != hostabi.CommandErrorNone {
+	executor.CxAbiLlmDecodeExecutorDecodeStartFon(1, answerTokensOf(strings.Join(failures, "[[next attempt]]")))
+	if text, commandError := answerTextRead(t, executor, 1); text != "done" || commandError != cxabi.CxAbiCommandStructErrorCodeNone {
 		t.Errorf("%q, error %d", text, commandError)
 	}
 	want := []time.Duration{2 * time.Second, 4 * time.Second, 8 * time.Second, 10 * time.Second, 10 * time.Second, time.Hour, 2 * time.Hour, 90 * time.Second}
 	if !slices.Equal(clock.waits, want) {
 		t.Errorf("waited %v, want %v", clock.waits, want)
 	}
-	executor.LlmDecodeExecutorWaitEnd()
+	executor.CxAbiLlmDecodeExecutorOutputWaitEndFon()
 	for _, wantText := range []string{"\trun=9\trequest=1\tsent\tsent-count=1\t", "\trepeat-wait\tsent-count=2\tcause=connection-failed\twait=4s", "cause=rate-limited\twait=8s", "cause=answer-unusable", "\trescheduled\tsent-count=6\tcause=server-failed\twait=1h0m0s", "\tanswered\tsent-count=9\t"} {
 		if !strings.Contains(log.String(), wantText) {
 			t.Errorf("the log lacks %q\n%s", wantText, log.String())
@@ -128,7 +128,7 @@ func TestFunctionalExecutorRescheduleEnd(t *testing.T) {
 			return modelbackend.ProviderReply{Status: http.StatusBadGateway}, nil
 		},
 	})
-	executor.LlmDecodeExecutorContextAdd(1, answerTokensOf("hello"))
+	executor.CxAbiLlmDecodeExecutorDecodeStartFon(1, answerTokensOf("hello"))
 	<-attention
 	attentionListWait(t, executor, 1)
 	if len(clock.waits) != 11 || sentCount.Load() != 12 {
@@ -157,8 +157,8 @@ func TestFunctionalExecutorKeyRepair(t *testing.T) {
 	var apiKey atomic.Value
 	apiKey.Store("wrong")
 	executor, clock := stubExecutorMake(t, server, ExecutorOptions{ExecutorOptionsRunGid: 4, ExecutorOptionsRequestSend: ProviderRequestSender(server.Client(), modelbackend.ProviderAnthropic, server.URL, "2023-06-01", func() string { return apiKey.Load().(string) })})
-	executor.LlmDecodeExecutorContextAdd(1, answerTokensOf("[[say one]]"))
-	executor.LlmDecodeExecutorContextAdd(2, answerTokensOf("[[say two]]"))
+	executor.CxAbiLlmDecodeExecutorDecodeStartFon(1, answerTokensOf("[[say one]]"))
+	executor.CxAbiLlmDecodeExecutorDecodeStartFon(2, answerTokensOf("[[say two]]"))
 	attentionListWait(t, executor, 2)
 	for _, escalation := range executor.ExecutorAttentionList() {
 		if escalation.EscalationCause != RequestCauseKeyRefused || escalation.EscalationRunGid != 4 {
@@ -168,7 +168,7 @@ func TestFunctionalExecutorKeyRepair(t *testing.T) {
 	if executor.ExecutorRequestSendAgain(3) {
 		t.Error("an unknown request was sent again")
 	}
-	executor.LlmDecodeExecutorContextRemove(2)
+	executor.CxAbiLlmDecodeExecutorDecodeRemoveFon(2)
 	apiKey.Store("right")
 	if !executor.ExecutorRequestSendAgain(1) || executor.ExecutorRequestSendAgain(2) {
 		t.Error("request 1 was not sent again, or the removed request 2 was")
@@ -182,19 +182,19 @@ func TestFunctionalExecutorKeyRepair(t *testing.T) {
 func TestFunctionalExecutorErrors(t *testing.T) {
 	for _, failed := range []struct {
 		contextTokens []int32
-		commandError  hostabi.CommandError
+		commandError  cxabi.CxAbiCommandStructErrorCode
 		cause         RequestCause
 	}{
-		{answerTokensOf(`[[raw 400 {"error":{"message":"prompt is too long: 9 tokens > 8 maximum"}}]]`), hostabi.CommandErrorDecodeContextTooLong, RequestCauseContextTooLong},
-		{answerTokensOf("[[status 413]]"), hostabi.CommandErrorDecodeContextTooLong, RequestCauseContextTooLong},
-		{answerTokensOf("[[status 422]]"), hostabi.CommandErrorDecodeRequestInvalid, RequestCauseRequestInvalid},
-		{[]int32{256}, hostabi.CommandErrorDecodeRequestInvalid, RequestCauseRequestInvalid},
-		{[]int32{-1}, hostabi.CommandErrorDecodeRequestInvalid, RequestCauseRequestInvalid},
-		{[]int32{0xff}, hostabi.CommandErrorDecodeRequestInvalid, RequestCauseRequestInvalid},
+		{answerTokensOf(`[[raw 400 {"error":{"message":"prompt is too long: 9 tokens > 8 maximum"}}]]`), cxabi.CxAbiCommandStructErrorCodeLlmDecodeContextTooLong, RequestCauseContextTooLong},
+		{answerTokensOf("[[status 413]]"), cxabi.CxAbiCommandStructErrorCodeLlmDecodeContextTooLong, RequestCauseContextTooLong},
+		{answerTokensOf("[[status 422]]"), cxabi.CxAbiCommandStructErrorCodeLlmDecodeRequestInvalid, RequestCauseRequestInvalid},
+		{[]int32{256}, cxabi.CxAbiCommandStructErrorCodeLlmDecodeRequestInvalid, RequestCauseRequestInvalid},
+		{[]int32{-1}, cxabi.CxAbiCommandStructErrorCodeLlmDecodeRequestInvalid, RequestCauseRequestInvalid},
+		{[]int32{0xff}, cxabi.CxAbiCommandStructErrorCodeLlmDecodeRequestInvalid, RequestCauseRequestInvalid},
 	} {
 		var escalations []Escalation
 		executor, clock := stubExecutorMake(t, stubServerStart(t), ExecutorOptions{ExecutorOptionsEscalationTake: func(escalation Escalation) { escalations = append(escalations, escalation) }})
-		executor.LlmDecodeExecutorContextAdd(1, failed.contextTokens)
+		executor.CxAbiLlmDecodeExecutorDecodeStartFon(1, failed.contextTokens)
 		for range 2 {
 			if _, commandError := answerTextRead(t, executor, 1); commandError != failed.commandError {
 				t.Errorf("%v: error %d", failed.contextTokens, commandError)
@@ -238,24 +238,24 @@ func TestFunctionalExecutorRequestCancel(t *testing.T) {
 		},
 	})
 	for gid := range int64(3) {
-		executor.LlmDecodeExecutorContextAdd(gid, answerTokensOf("hello"))
+		executor.CxAbiLlmDecodeExecutorDecodeStartFon(gid, answerTokensOf("hello"))
 	}
 	<-started
 	if len(started) != 0 {
 		t.Error("two requests are under way")
 	}
-	executor.LlmDecodeExecutorContextRemove(0)
+	executor.CxAbiLlmDecodeExecutorDecodeRemoveFon(0)
 	<-canceled
 	<-started
 	waited := make(chan struct{})
 	go func() {
-		executor.LlmDecodeExecutorAnswerWait(2)
+		executor.CxAbiLlmDecodeExecutorOutputWaitFof(2)
 		close(waited)
 	}()
-	executor.LlmDecodeExecutorWaitEnd()
+	executor.CxAbiLlmDecodeExecutorOutputWaitEndFon()
 	<-canceled
 	<-waited
-	if _, answered := executor.LlmDecodeExecutorAnswerRead(2); answered || len(started) != 0 {
+	if _, answered := executor.CxAbiLlmDecodeExecutorOutputReadFof(2); answered || len(started) != 0 {
 		t.Error("a request was answered or sent after the end")
 	}
 }

@@ -15,7 +15,7 @@ func contextDecodeStart(text str) (decode i64) {
 	var address i64
 	var error i64
 	bytes := string.BytesOfString(text)
-	context, address, error = cx_host_abi_llm_context.context_create(i32.i64(len(bytes)))
+	context, address, error = cx_host_abi_llm_context.llm_context_create(i32.i64(len(bytes)))
 	if error != 0L {
 		printf("a context has no room\n")
 		os.Exit(1)
@@ -24,12 +24,12 @@ func contextDecodeStart(text str) (decode i64) {
 		place := address + i32.i64(index)
 		cx_host_abi_llm_context.token_memory[place] = ui8.i32(bytes[index])
 	}
-	decode, error = cx_host_abi_llm_asynchronous.decode_queue_context_add(context)
+	decode, error = cx_host_abi_llm_asynchronous.llm_decode_queue_add_llm_context(context)
 	if error != 0L {
 		printf("a decode was refused\n")
 		os.Exit(1)
 	}
-	error = cx_host_abi_llm_context.context_remove(context)
+	error = cx_host_abi_llm_context.llm_context_remove(context)
 }
 
 // Prints an answer, whose tokens are ASCII characters here.
@@ -38,7 +38,7 @@ func decodeAnswerPrint(decode i64) {
 	var count i64
 	var address i64
 	var error i64
-	count, address, error = cx_host_abi_llm_asynchronous.decode_tokens_read(decode)
+	count, address, error = cx_host_abi_llm_asynchronous.llm_decode_read_decoded_tokens(decode)
 	if error != 0L {
 		printf("an answer has no room\n")
 		os.Exit(1)
@@ -53,7 +53,7 @@ func decodeAnswerPrint(decode i64) {
 		}
 	}
 	printf("\n")
-	error = cx_host_abi_llm_asynchronous.decode_queue_context_remove(decode)
+	error = cx_host_abi_llm_asynchronous.llm_decode_queue_remove_llm_decode(decode)
 }
 
 func main() {

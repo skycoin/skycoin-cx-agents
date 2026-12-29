@@ -25,7 +25,7 @@ import (
 	"time"
 
 	valuetypes "github.com/skycoin/skycoin-cx/t0-cx-core-valuetypes"
-	hostabi "github.com/skycoin/skycoin-cx/t1-cx-core-hostabi"
+	cxabi "github.com/skycoin/skycoin-cx/t1-cx-core-cxabi"
 	fileopcodes "github.com/skycoin/skycoin-cx/t5-cx-library-fileopcodes"
 	cx "github.com/skycoin/skycoin-cx/t8-cx-command-cx"
 
@@ -55,7 +55,7 @@ type RunOptions struct {
 	RunOptionsCodeToolRun func(toolName string, toolInputJSONText []byte) (toolOutput string, err error)
 	// RunOptionsDecodeExecutor runs the decodes of sys/cx_host_abi_llm_asynchronous,
 	// see llmexecutor. Nil refuses each one.
-	RunOptionsDecodeExecutor hostabi.LlmDecodeExecutor
+	RunOptionsDecodeExecutor cxabi.CxAbiLlmDecodeExecutor
 }
 
 // Run runs the cx program of arguments, on the host's files, and returns

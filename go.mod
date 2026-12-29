@@ -9,7 +9,7 @@ require (
 	github.com/gdamore/tcell/v3 v3.6.0
 	github.com/skycoin/cx-sound v0.0.0-20261229001410-ab10c3ebff95
 	github.com/skycoin/cx-tcell v0.0.0-20261229001404-442b88ed8765
-	github.com/skycoin/skycoin-cx v0.9.0-alpha2.0.20261229035913-ca1bb769f0f1
+	github.com/skycoin/skycoin-cx v0.9.0-alpha2.0.20261229190128-23c8d9edc148
 	go.etcd.io/bbolt v1.5.0
 	golang.org/x/image v0.49.0
 )
@@ -40,7 +40,7 @@ require (
 	github.com/mattn/go-runewidth v0.0.34 // indirect
 	github.com/skycoin/gltext v0.0.0-20200425002731-afdd8ff94e14 // indirect
 	github.com/skycoin/skycoin v0.28.9-0.20261202205804-946a7d56e0a5 // indirect
-	github.com/skycoin/skycoin-cx/t0-cx-library-driver v0.0.0-20261229000151-f2e6de247c03 // indirect
+	github.com/skycoin/skycoin-cx/t0-cx-library-driver v0.0.0-20261229181605-45cf6929a1b4 // indirect
 	github.com/spf13/cobra v1.10.2 // indirect
 	github.com/spf13/pflag v1.1.0 // indirect
 	golang.org/x/crypto v0.62.0 // indirect

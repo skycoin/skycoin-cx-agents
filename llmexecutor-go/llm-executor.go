@@ -1,5 +1,5 @@
 // Package llmexecutor runs the decodes of a CX program on a server of an LLM. It is
-// the hostabi.LlmDecodeExecutor of cx-host-abi-llm-asynchronous. It repeats a failed
+// the cxabi.CxAbiLlmDecodeExecutor of cx-host-abi-llm-asynchronous. It repeats a failed
 // request, reschedules it or escalates it, and the program sees none of that.
 package llmexecutor
 
@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	hostabi "github.com/skycoin/skycoin-cx/t1-cx-core-hostabi"
+	cxabi "github.com/skycoin/skycoin-cx/t1-cx-core-cxabi"
 
 	modelbackend "github.com/skycoin/skycoin-cx-agents/modelbackend-go"
 )
@@ -29,14 +29,14 @@ type Executor struct {
 	executorChanged chan struct{}
 }
 
-// ExecutorMake returns an executor for one run. LlmDecodeExecutorWaitEnd must follow
+// ExecutorMake returns an executor for one run. CxAbiLlmDecodeExecutorOutputWaitEndFon must follow
 // the run.
 func ExecutorMake(options ExecutorOptions) *Executor {
 	return &Executor{executorOptions: executorOptionsComplete(options), executorRows: map[int64]*requestRow{}, executorChanged: make(chan struct{})}
 }
 
-// LlmDecodeExecutorContextAdd queues the request of contextTokens.
-func (executor *Executor) LlmDecodeExecutorContextAdd(decodeGid int64, contextTokens []int32) {
+// CxAbiLlmDecodeExecutorDecodeStartFon queues the request of contextTokens.
+func (executor *Executor) CxAbiLlmDecodeExecutorDecodeStartFon(decodeGid int64, contextTokens []int32) {
 	executor.executorMutex.Lock()
 	defer executor.executorMutex.Unlock()
 	row := &requestRow{requestRowGid: decodeGid}
@@ -55,14 +55,14 @@ func (executor *Executor) LlmDecodeExecutorContextAdd(decodeGid int64, contextTo
 	executor.requestQueueAdd(row)
 }
 
-// LlmDecodeExecutorAnswerRead returns the answer of a request. The program that reads an
+// CxAbiLlmDecodeExecutorOutputReadFof returns the answer of a request. The program that reads an
 // error ends with it, so the first such read escalates it.
-func (executor *Executor) LlmDecodeExecutorAnswerRead(decodeGid int64) (hostabi.LlmDecodeAnswer, bool) {
+func (executor *Executor) CxAbiLlmDecodeExecutorOutputReadFof(decodeGid int64) (cxabi.CxAbiLlmDecodeOutput, bool) {
 	executor.executorMutex.Lock()
 	row := executor.executorRows[decodeGid]
 	if row == nil || !row.requestRowEnded() {
 		executor.executorMutex.Unlock()
-		return hostabi.LlmDecodeAnswer{}, false
+		return cxabi.CxAbiLlmDecodeOutput{}, false
 	}
 	errorFirstRead := row.requestRowState == RequestStateFailed && !row.requestRowErrorTaken
 	row.requestRowErrorTaken = row.requestRowErrorTaken || errorFirstRead
@@ -78,9 +78,9 @@ func (row *requestRow) requestRowEnded() bool {
 	return row.requestRowState == RequestStateAnswered || row.requestRowState == RequestStateFailed
 }
 
-// LlmDecodeExecutorAnswerWait returns when the request has an answer or is gone, or when
+// CxAbiLlmDecodeExecutorOutputWaitFof returns when the request has an answer or is gone, or when
 // the run ends.
-func (executor *Executor) LlmDecodeExecutorAnswerWait(decodeGid int64) {
+func (executor *Executor) CxAbiLlmDecodeExecutorOutputWaitFof(decodeGid int64) {
 	for {
 		executor.executorMutex.Lock()
 		row, changed := executor.executorRows[decodeGid], executor.executorChanged
@@ -93,8 +93,8 @@ func (executor *Executor) LlmDecodeExecutorAnswerWait(decodeGid int64) {
 	}
 }
 
-// LlmDecodeExecutorContextRemove drops the request and cancels it when it is under way.
-func (executor *Executor) LlmDecodeExecutorContextRemove(decodeGid int64) {
+// CxAbiLlmDecodeExecutorDecodeRemoveFon drops the request and cancels it when it is under way.
+func (executor *Executor) CxAbiLlmDecodeExecutorDecodeRemoveFon(decodeGid int64) {
 	executor.executorMutex.Lock()
 	defer executor.executorMutex.Unlock()
 	row := executor.executorRows[decodeGid]
@@ -107,8 +107,8 @@ func (executor *Executor) LlmDecodeExecutorContextRemove(decodeGid int64) {
 	executor.logWrite(row, "removed", "", 0)
 }
 
-// LlmDecodeExecutorWaitEnd ends every wait and every request.
-func (executor *Executor) LlmDecodeExecutorWaitEnd() {
+// CxAbiLlmDecodeExecutorOutputWaitEndFon ends every wait and every request.
+func (executor *Executor) CxAbiLlmDecodeExecutorOutputWaitEndFon() {
 	executor.executorMutex.Lock()
 	defer executor.executorMutex.Unlock()
 	if executor.executorEnded {
@@ -177,7 +177,7 @@ func (executor *Executor) requestReplyTake(row *requestRow, reply modelbackend.P
 	}
 	if answerText, usable := answerTextOf(reply); usable {
 		row.requestRowState = RequestStateAnswered
-		row.requestRowAnswer = hostabi.LlmDecodeAnswer{LlmDecodeAnswerTokens: answerTokensOf(answerText)}
+		row.requestRowAnswer = cxabi.CxAbiLlmDecodeOutput{CxAbiLlmDecodeOutputTokens: answerTokensOf(answerText)}
 		executor.logWrite(row, "answered", "", 0)
 		executor.changeAnnounce()
 		return
@@ -242,9 +242,9 @@ func (executor *Executor) requestSendLater(row *requestRow, state RequestState, 
 // requestFail ends row with an error, which its program gets at the read.
 func (executor *Executor) requestFail(row *requestRow, cause RequestCause, explanationText string) {
 	row.requestRowState = RequestStateFailed
-	row.requestRowAnswer = hostabi.LlmDecodeAnswer{LlmDecodeAnswerError: hostabi.CommandErrorDecodeRequestInvalid}
+	row.requestRowAnswer = cxabi.CxAbiLlmDecodeOutput{CxAbiLlmDecodeOutputErrorCode: cxabi.CxAbiCommandStructErrorCodeLlmDecodeRequestInvalid}
 	if cause == RequestCauseContextTooLong {
-		row.requestRowAnswer.LlmDecodeAnswerError = hostabi.CommandErrorDecodeContextTooLong
+		row.requestRowAnswer.CxAbiLlmDecodeOutputErrorCode = cxabi.CxAbiCommandStructErrorCodeLlmDecodeContextTooLong
 	}
 	row.requestRowEscalation = executor.escalationMake(row, EscalationKindError, cause, explanationText)
 	executor.logWrite(row, string(RequestStateFailed), cause, 0)

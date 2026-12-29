@@ -48,7 +48,7 @@ func (executor *AgentExecutor) AgentExecutorRunStart(arguments []string, runOpti
 	executor.agentExecutorMutex.Unlock()
 	go func() {
 		exitCode := cxprogramhost.Run(arguments, runOptions)
-		row.programRunRowLlmExecutor.LlmDecodeExecutorWaitEnd()
+		row.programRunRowLlmExecutor.CxAbiLlmDecodeExecutorOutputWaitEndFon()
 		row.programRunRowStop()
 		executor.agentExecutorMutex.Lock()
 		row.programRunRowProgramRun.ProgramRunState = ProgramRunStateEnded
