@@ -98,17 +98,17 @@ func TestFunctionalExecutorRepeatWaits(t *testing.T) {
 		ExecutorOptionsRepeatWaitFirst: 2 * time.Second, ExecutorOptionsRepeatWaitMaximum: 10 * time.Second,
 		ExecutorOptionsRepeatCountMaximum: 5, ExecutorOptionsRescheduleWait: time.Hour,
 	})
-	failures := []string{"[[status 500]]", "[[drop connection]]", "[[status 429 retry-after 7]]", "[[raw 200 {]]", "[[status 529]]", "[[status 503]]", "[[status 429 retry-after 7200]]", "[[say done]]"}
+	failures := []string{"[[status 500]]", "[[drop connection]]", "[[status 429 retry-after 7]]", "[[raw 200 {]]", "[[status 529]]", "[[status 503]]", "[[status 429 retry-after 7200]]", "[[status 429 retry-after 90]]", "[[say done]]"}
 	executor.LlmDecodeExecutorContextAdd(1, answerTokensOf(strings.Join(failures, "[[next attempt]]")))
 	if text, commandError := answerTextRead(t, executor, 1); text != "done" || commandError != hostabi.CommandErrorNone {
 		t.Errorf("%q, error %d", text, commandError)
 	}
-	want := []time.Duration{2 * time.Second, 4 * time.Second, 8 * time.Second, 10 * time.Second, 10 * time.Second, time.Hour, 2 * time.Hour}
+	want := []time.Duration{2 * time.Second, 4 * time.Second, 8 * time.Second, 10 * time.Second, 10 * time.Second, time.Hour, 2 * time.Hour, 90 * time.Second}
 	if !slices.Equal(clock.waits, want) {
 		t.Errorf("waited %v, want %v", clock.waits, want)
 	}
 	executor.LlmDecodeExecutorWaitEnd()
-	for _, wantText := range []string{"\trun=9\trequest=1\tsent\tsent-count=1\t", "\trepeat-wait\tsent-count=2\tcause=connection-failed\twait=4s", "cause=rate-limited\twait=8s", "cause=answer-unusable", "\trescheduled\tsent-count=6\tcause=server-failed\twait=1h0m0s", "\tanswered\tsent-count=8\t"} {
+	for _, wantText := range []string{"\trun=9\trequest=1\tsent\tsent-count=1\t", "\trepeat-wait\tsent-count=2\tcause=connection-failed\twait=4s", "cause=rate-limited\twait=8s", "cause=answer-unusable", "\trescheduled\tsent-count=6\tcause=server-failed\twait=1h0m0s", "\tanswered\tsent-count=9\t"} {
 		if !strings.Contains(log.String(), wantText) {
 			t.Errorf("the log lacks %q\n%s", wantText, log.String())
 		}

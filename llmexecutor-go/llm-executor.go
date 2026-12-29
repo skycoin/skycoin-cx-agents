@@ -216,7 +216,11 @@ func (executor *Executor) requestFailureTake(row *requestRow, cause RequestCause
 	if row.requestRowRescheduleCount < options.ExecutorOptionsRescheduleCountMaximum {
 		row.requestRowRepeatCount = 0
 		row.requestRowRescheduleCount++
-		executor.requestSendLater(row, RequestStateRescheduled, cause, max(options.ExecutorOptionsRescheduleWait, serverWait))
+		wait := options.ExecutorOptionsRescheduleWait
+		if serverWait > options.ExecutorOptionsRepeatWaitMaximum {
+			wait = serverWait
+		}
+		executor.requestSendLater(row, RequestStateRescheduled, cause, wait)
 		return
 	}
 	executor.requestAttentionRequire(row, cause, explanationText)
