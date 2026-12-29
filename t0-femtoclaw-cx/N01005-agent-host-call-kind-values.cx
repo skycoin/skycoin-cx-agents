@@ -1,8 +1,9 @@
 package main
 
-// AgentHostCallKind is the kind of host call a tape record holds.
-// hostCallKindNameFormat gives the word the tape holds for it. A word that
-// is no kind, or the end of the tape, is AgentHostCallKindUnknown.
+// AgentHostCallKind is the kind of host call a host call log line holds.
+// hostCallKindNameFormat gives the word the host call log holds for it. A
+// word that is no kind, or the end of the host call log, is
+// AgentHostCallKindUnknown.
 const (
 	AgentHostCallKindInbound = iota
 	AgentHostCallKindInboundEnd

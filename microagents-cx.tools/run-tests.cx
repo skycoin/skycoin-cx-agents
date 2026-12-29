@@ -821,7 +821,7 @@ func providerAgentTest(agent str, provider str, memo bool) (passed bool) { globa
 	}
 	committed, found := os.ReadAllText(string.Concatenation(test, ".tape.txt"))
 	if !sameKinds(runText("tape.txt"), committed) {
-		passed = fail(joinStrings([]str{agent, ": the tape's records differ from the anthropic tape's"}))
+		passed = fail(joinStrings([]str{agent, ": the lines of the host call log differ from those of the anthropic one"}))
 		return
 	}
 	if !memo {

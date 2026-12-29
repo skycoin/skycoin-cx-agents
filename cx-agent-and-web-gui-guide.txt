@@ -273,7 +273,7 @@ Screenshot: docs/guide-images/gui-run-reverted.png
 5.9 Replay and check
 
 Click Replay. The server runs the whole conversation again from its
-recording. It does not ask the model again, so it is free even with a
+host call log. It does not ask the model again, so it is free even with a
 real model. The new run is marked "replay" and "same" when it did
 exactly the same thing. Its "turns" tab shows the answers the replay
 printed, with the model rounds and tool runs of the first run.
@@ -478,7 +478,7 @@ makes that folder for you.
 
 9.1 Record and replay a session
 
-You can record a session to a tape file and play it back later with no
+You can record a session to a host call log file and play it back later with no
 model at all.
 
 Record:
@@ -489,10 +489,10 @@ Play it back. Type the same messages in the same order:
 
     sh t0-cxtui-cx.tools/run.sh cx-agent ++host-calls=replay ++recording-file=my-session.tape
 
-The tape is saved in build/cxtui/cx-agent. Type exactly the same
+The host call log is saved in build/cxtui/cx-agent. Type exactly the same
 messages as when you recorded. The stub does not have to be running.
 
-The model address is part of the tape, and run.sh reads it from there
+The model address is part of the host call log, and run.sh reads it from there
 for a replay. If you set BACKEND for a replay, it must be the address
 you recorded with.
 
@@ -516,7 +516,7 @@ The server refuses to start if other users can read the key file:
     agent-server: key file ... is readable by group or others (mode -rw-r--r--), chmod 600 it
 
 The server is the only program that reads the key. It never writes the
-key into a log, a recording, an export or the GUI.
+key into a log, a host call log, an export or the GUI.
 
 10.2 The backends file
 
@@ -593,11 +593,11 @@ The agent says "Error: cannot open file for writing: /spiffs/hello.txt".
   or BACKEND is the same one it listens on.
   Then click "Send the failed request again", or send a new message.
 
-"FATAL tape record 2 (net-request) differs from what cx-agent did".
-  A replay saw something different from the recording. Type the same
+"FATAL host call log line 2 (net-request) differs from what cx-agent did".
+  A replay saw something different from the host call log. Type the same
   messages as when you recorded and start from an empty spiffs folder.
   If you set BACKEND, use the address you recorded with, or leave it
-  unset so run.sh reads it from the tape.
+  unset so run.sh reads it from the host call log.
 
 "bind: address already in use".
   Another program uses the port. The server is maybe already running.

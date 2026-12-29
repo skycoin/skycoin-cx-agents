@@ -1,8 +1,8 @@
 package main
 
-// AgentHostCallKind is the kind of host call a recording line holds. The kind
-// names that AgentHostCallRecording.Init writes on disk are shared with
-// the other agents and with codingbench, which read the same file. A
+// AgentHostCallKind is the kind of host call a host call log line holds. The
+// kind names that AgentHostCallLog.Init writes on disk are shared with the
+// other agents and with codingbench, which read the same file. A
 // ChatTurnFailureEvent line is no host call: a replay makes the event again
 // and compares it with the line, as it does with NetRequestRepeat.
 const (
@@ -17,7 +17,7 @@ const (
 	AgentHostCallKindNetReply
 	AgentHostCallKindToolRun
 	AgentHostCallKindNetImage
-	AgentHostCallKindRecordingFormat
+	AgentHostCallKindLogFormat
 	AgentHostCallKindNetTokenCount
 	AgentHostCallKindNetPrefixCacheMiss
 	AgentHostCallKindNetRetryAfter

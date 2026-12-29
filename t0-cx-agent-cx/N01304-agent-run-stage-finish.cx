@@ -7,32 +7,32 @@ import "sys/os"
 import "sys/time"
 
 // agentRunStageFinish is the finish stage main calls after the tick loop.
-// It checks that a replay read all of its recording, and saves what the
-// run leaves, the one point where state in RAM goes to disk: the recording
+// It checks that a replay read all of its host call log, and saves what the
+// run leaves, the one point where state in RAM goes to disk: the host call log
 // of a record run, a line at a time, the times of the HTTP calls to the LLM
 // for ++round-timings-file in the form codingbench reads, and every reply
 // with its header for ++transcript-file of a one-shot run. In one-shot mode
 // it then prints the last reply and exits 1 when it is the error reply.
 func agentRunStageFinish(state *AgentState) {
-	var lines *AgentHostCallRecordingLineMgn = &state.hostCallRecordingLineMgn
-	if state.settings.hostCallMode == AgentHostCallModeReplay && state.hostCallRecording.replayPosition != lines.AgentHostCallRecordingLineMgnCountRead() {
-		run.Abort(&state.runState, texts.Join([]str{"replay read ", i32.str(state.hostCallRecording.replayPosition), " of ", i32.str(lines.AgentHostCallRecordingLineMgnCountRead()), " tape records"}))
+	var lines *AgentHostCallLogLineMgn = &state.hostCallLogLineMgn
+	if state.settings.hostCallMode == AgentHostCallModeReplay && state.hostCallLog.replayPosition != lines.AgentHostCallLogLineMgnCountRead() {
+		run.Abort(&state.runState, texts.Join([]str{"replay read ", i32.str(state.hostCallLog.replayPosition), " of ", i32.str(lines.AgentHostCallLogLineMgnCountRead()), " host call log lines"}))
 	}
 	if state.settings.hostCallMode == AgentHostCallModeRecord {
-		// The tape is written a line at a time, as it can be large.
-		var tapeHandle i32 = os.Create(state.settings.recordingFilePath.AgentFileSystemPathHostTextStr)
-		var tapeWritten bool = tapeHandle >= 0
-		if tapeWritten {
-			var lineCount i32 = lines.AgentHostCallRecordingLineMgnCountRead()
+		// The host call log is written a line at a time, as it can be large.
+		var logHandle i32 = os.Create(state.settings.hostCallLogFilePath.AgentFileSystemPathHostTextStr)
+		var logWritten bool = logHandle >= 0
+		if logWritten {
+			var lineCount i32 = lines.AgentHostCallLogLineMgnCountRead()
 			for lineIndex := 0; lineIndex < lineCount; lineIndex++ {
-				var line *AgentHostCallRecordingLineDef = lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineGidCompose(lineIndex))
-				tapeWritten = tapeWritten && os.WriteUI8Slice(tapeHandle, string.BytesOfString(string.Concatenation(line.lineEscapedText.AgentHostCallRecordingEscapedTextStr, "\n")))
+				var line *AgentHostCallLogLineDef = lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineGidCompose(lineIndex))
+				logWritten = logWritten && os.WriteUI8Slice(logHandle, string.BytesOfString(string.Concatenation(line.lineEscapedText.AgentHostCallLogEscapedTextStr, "\n")))
 			}
-			var closed bool = os.Close(tapeHandle)
-			tapeWritten = tapeWritten && closed
+			var closed bool = os.Close(logHandle)
+			logWritten = logWritten && closed
 		}
-		if !tapeWritten {
-			run.Abort(&state.runState, string.Concatenation("cannot write tape ", state.settings.recordingFilePath.AgentFileSystemPathHostTextStr))
+		if !logWritten {
+			run.Abort(&state.runState, string.Concatenation("cannot write host call log ", state.settings.hostCallLogFilePath.AgentFileSystemPathHostTextStr))
 		}
 	}
 	if string.ByteLength(state.settings.roundTimingsFilePath.AgentFileSystemPathHostTextStr) > 0 {

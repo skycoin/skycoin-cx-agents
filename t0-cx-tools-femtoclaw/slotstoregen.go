@@ -43,7 +43,7 @@ var slotStoreKinds = []slotStoreKind{
 	{"AgentBuiltinToolCall", 0x05, 64, false, "N00812-agent-builtin-tool-call-gid.cx", "N00814-agent-builtin-tool-call-mgn.cx", "N00816-agent-builtin-tool-call-mgn-operations.cx"},
 	{"AgentLlmRequest", 0x06, 1, false, "N00904-agent-llm-request-gid.cx", "N00906-agent-llm-request-mgn.cx", "N00914-agent-llm-request-mgn-operations.cx"},
 	{"AgentLlmReply", 0x07, 1, false, "N00907-agent-llm-reply-gid.cx", "N00909-agent-llm-reply-mgn.cx", "N00915-agent-llm-reply-mgn-operations.cx"},
-	{"AgentHostCallRecordingLine", 0x09, 4096, true, "N01007-agent-host-call-recording-line-gid.cx", "N01009-agent-host-call-recording-line-mgn.cx", "N01011-agent-host-call-recording-line-mgn-operations.cx"},
+	{"AgentHostCallLogLine", 0x09, 4096, true, "N01007-agent-host-call-log-line-gid.cx", "N01009-agent-host-call-log-line-mgn.cx", "N01011-agent-host-call-log-line-mgn-operations.cx"},
 	{"AgentClockOverride", 0x0A, 256, true, "N01101-agent-clock-override-gid.cx", "N01103-agent-clock-override-mgn.cx", "N01104-agent-clock-override-mgn-operations.cx"},
 }
 

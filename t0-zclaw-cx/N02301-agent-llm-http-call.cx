@@ -27,8 +27,8 @@ func agentLlmHttpCallSystemUpdate(state *AgentState) { global AgentHostCallModeR
 	if turn.phaseCode != AgentChatTurnPhaseLlmHttpCall {
 		return
 	}
-	var recording *AgentHostCallRecording = &state.hostCallRecording
-	var lines *AgentHostCallRecordingLineMgn = &state.hostCallRecordingLineMgn
+	var hostCallLog *AgentHostCallLog = &state.hostCallLog
+	var lines *AgentHostCallLogLineMgn = &state.hostCallLogLineMgn
 	var textState *texts.State = &state.textState
 	var order *AgentLlmConversationEntryOrder = &state.llmConversationEntryOrder
 	var request *AgentLlmRequestDef = state.llmRequestMgn.AgentLlmRequestGet(turn.llmRequestGid)
@@ -99,23 +99,23 @@ func agentLlmHttpCallSystemUpdate(state *AgentState) { global AgentHostCallModeR
 		request.bodyEncoded = true
 		// ratelimit_check of ratelimit.c, after update_time_window on the clock.
 		var checkSeconds i64 = 0L
-		if recording.Replaying(lines) {
-			var checkClockFields []str = recording.Take(lines, AgentHostCallKindClock, 2)
+		if hostCallLog.Replaying(lines) {
+			var checkClockFields []str = hostCallLog.Take(lines, AgentHostCallKindClock, 2)
 			checkSeconds = string.ParseDecimalI64(checkClockFields[1])
 		} else {
 			checkSeconds = time.UnixMilli() / 1000L
 			var checkOverrideCount i32 = state.clockOverrideMgn.AgentClockOverrideMgnCountRead()
 			if checkOverrideCount > 0 {
-				var checkOverrideIndex i32 = recording.clockOverrideIndex
+				var checkOverrideIndex i32 = hostCallLog.clockOverrideIndex
 				if checkOverrideIndex >= checkOverrideCount {
 					checkOverrideIndex = checkOverrideCount - 1
 				}
 				var checkOverride *AgentClockOverrideDef = state.clockOverrideMgn.AgentClockOverrideGet(state.clockOverrideMgn.AgentClockOverrideGidCompose(checkOverrideIndex))
 				checkSeconds = checkOverride.unixSeconds
-				recording.clockOverrideIndex = recording.clockOverrideIndex + 1
+				hostCallLog.clockOverrideIndex = hostCallLog.clockOverrideIndex + 1
 			}
-			if recording.mode == AgentHostCallModeRecord {
-				recording.Append(textState, []str{"clock", i64.str(checkSeconds)})
+			if hostCallLog.mode == AgentHostCallModeRecord {
+				hostCallLog.Append(textState, []str{"clock", i64.str(checkSeconds)})
 			}
 		}
 		checkDayStarted, checkDay, checkYear := agentRateLimitWindowAdvance(&state.rateLimitWindow, checkSeconds)
@@ -149,26 +149,26 @@ func agentLlmHttpCallSystemUpdate(state *AgentState) { global AgentHostCallModeR
 	var url AgentModelEndpointUrl = ZclawModelEndpointUrl
 	var status i32 = 0
 	var response AgentLlmHttpResponseBodyJsonText = AgentLlmHttpResponseBodyJsonText{AgentLlmHttpResponseBodyJsonTextStr: ""}
-	if recording.Replaying(lines) {
-		var requestFields []str = recording.Take(lines, AgentHostCallKindNetRequest, 3)
+	if hostCallLog.Replaying(lines) {
+		var requestFields []str = hostCallLog.Take(lines, AgentHostCallKindNetRequest, 3)
 		if !string.EqualityByByteValue(requestFields[1], url.AgentModelEndpointUrlStr) {
-			agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"net-request to '", url.AgentModelEndpointUrlStr, "', the tape has '", requestFields[1], "'"})})
+			agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"net-request to '", url.AgentModelEndpointUrlStr, "', the host call log has '", requestFields[1], "'"})})
 		}
 		if !string.EqualityByByteValue(requestFields[2], body.AgentLlmHttpRequestBodyJsonTextStr) {
 			agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"net-request body of ", i32.str(string.ByteLength(body.AgentLlmHttpRequestBodyJsonTextStr)), " bytes differs from the ", i32.str(string.ByteLength(requestFields[2])), " recorded bytes"})})
 		}
-		var replyFields []str = recording.Take(lines, AgentHostCallKindNetReply, 3)
+		var replyFields []str = hostCallLog.Take(lines, AgentHostCallKindNetReply, 3)
 		status = string.ParseDecimalI32(replyFields[1])
 		response.AgentLlmHttpResponseBodyJsonTextStr = replyFields[2]
 	} else {
 		var imageFields []str
-		status, response, imageFields = agentHostCallLiveModelRequestPost(textState, recording.hostClientCommand, state.modelBackendEndpointUrl, body)
-		if recording.mode == AgentHostCallModeRecord {
+		status, response, imageFields = agentHostCallLiveModelRequestPost(textState, hostCallLog.hostClientCommand, state.modelBackendEndpointUrl, body)
+		if hostCallLog.mode == AgentHostCallModeRecord {
 			for imageIndex := 0; imageIndex + 4 < len(imageFields); imageIndex = imageIndex + 5 {
-				recording.Append(textState, []str{imageFields[imageIndex], imageFields[imageIndex + 1], imageFields[imageIndex + 2], imageFields[imageIndex + 3], imageFields[imageIndex + 4]})
+				hostCallLog.Append(textState, []str{imageFields[imageIndex], imageFields[imageIndex + 1], imageFields[imageIndex + 2], imageFields[imageIndex + 3], imageFields[imageIndex + 4]})
 			}
-			recording.Append(textState, []str{"net-request", url.AgentModelEndpointUrlStr, body.AgentLlmHttpRequestBodyJsonTextStr})
-			recording.Append(textState, []str{"net-reply", i32.str(status), response.AgentLlmHttpResponseBodyJsonTextStr})
+			hostCallLog.Append(textState, []str{"net-request", url.AgentModelEndpointUrlStr, body.AgentLlmHttpRequestBodyJsonTextStr})
+			hostCallLog.Append(textState, []str{"net-reply", i32.str(status), response.AgentLlmHttpResponseBodyJsonTextStr})
 		}
 	}
 	request.httpAttemptCount = request.httpAttemptCount + 1
@@ -199,23 +199,23 @@ func agentLlmHttpCallSystemUpdate(state *AgentState) { global AgentHostCallModeR
 	turn.llmRequestGid.AgentLlmRequestGidI64 = 0L
 	// ratelimit_record_request of ratelimit.c, after update_time_window on the clock.
 	var recordSeconds i64 = 0L
-	if recording.Replaying(lines) {
-		var recordClockFields []str = recording.Take(lines, AgentHostCallKindClock, 2)
+	if hostCallLog.Replaying(lines) {
+		var recordClockFields []str = hostCallLog.Take(lines, AgentHostCallKindClock, 2)
 		recordSeconds = string.ParseDecimalI64(recordClockFields[1])
 	} else {
 		recordSeconds = time.UnixMilli() / 1000L
 		var recordOverrideCount i32 = state.clockOverrideMgn.AgentClockOverrideMgnCountRead()
 		if recordOverrideCount > 0 {
-			var recordOverrideIndex i32 = recording.clockOverrideIndex
+			var recordOverrideIndex i32 = hostCallLog.clockOverrideIndex
 			if recordOverrideIndex >= recordOverrideCount {
 				recordOverrideIndex = recordOverrideCount - 1
 			}
 			var recordOverride *AgentClockOverrideDef = state.clockOverrideMgn.AgentClockOverrideGet(state.clockOverrideMgn.AgentClockOverrideGidCompose(recordOverrideIndex))
 			recordSeconds = recordOverride.unixSeconds
-			recording.clockOverrideIndex = recording.clockOverrideIndex + 1
+			hostCallLog.clockOverrideIndex = hostCallLog.clockOverrideIndex + 1
 		}
-		if recording.mode == AgentHostCallModeRecord {
-			recording.Append(textState, []str{"clock", i64.str(recordSeconds)})
+		if hostCallLog.mode == AgentHostCallModeRecord {
+			hostCallLog.Append(textState, []str{"clock", i64.str(recordSeconds)})
 		}
 	}
 	recordDayStarted, recordDay, recordYear := agentRateLimitWindowAdvance(&state.rateLimitWindow, recordSeconds)

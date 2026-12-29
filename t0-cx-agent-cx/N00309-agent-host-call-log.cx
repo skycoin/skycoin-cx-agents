@@ -2,8 +2,8 @@ package main
 
 import "run"
 
-// AgentHostCallRecording reads and writes the recording of a run: every host call
-// and its result, one line each, held in AgentHostCallRecordingLineMgn.
+// AgentHostCallLog reads and writes the host call log of a run: every host call
+// and its result, one line each, held in AgentHostCallLogLineMgn.
 // Record mode appends the lines and replay mode serves them back in order
 // from replayPosition. formatCode is the format its first line names. A line
 // is the kind name of the host call and then
@@ -13,7 +13,7 @@ import "run"
 // stop the run with. The format is
 // shared with femtoclaw and zclaw, and codingbench and
 // backendstore read it.
-type AgentHostCallRecording struct {
+type AgentHostCallLog struct {
 	replayPosition i32
 	formatCode i32
 	kindNames [18]AgentHostCallKindName

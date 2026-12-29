@@ -4,24 +4,24 @@ import "texts"
 import "sys/string"
 import "sys/os"
 
-// agentRunStageFinish writes the recorded tape, or checks that a replay read
-// all of it. In one-shot mode it writes the replies to ++transcript-file,
-// prints the final reply and exits with 1 when the agent ended its turn
-// with an error.
+// agentRunStageFinish writes the recorded host call log, or checks that a
+// replay read all of it. In one-shot mode it writes the replies to
+// ++transcript-file, prints the final reply and exits with 1 when the agent
+// ended its turn with an error.
 func agentRunStageFinish(state *AgentState) { global AgentHostCallModeRecord, AgentHostCallModeReplay
-	var recording *AgentHostCallRecording = &state.hostCallRecording
-	if recording.mode == AgentHostCallModeRecord {
-		if recording.recordingStream {
-			if !os.Close(recording.recordingFileHandle) {
-				agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: string.Concatenation("cannot write tape ", recording.recordingFilePath.AgentFileSystemPathHostTextStr)})
+	var hostCallLog *AgentHostCallLog = &state.hostCallLog
+	if hostCallLog.mode == AgentHostCallModeRecord {
+		if hostCallLog.streamed {
+			if !os.Close(hostCallLog.fileHandle) {
+				agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: string.Concatenation("cannot write host call log ", hostCallLog.filePath.AgentFileSystemPathHostTextStr)})
 			}
-		} else if !agentFileSystemHostFileWrite(&state.textState, recording.recordingFilePath, recording.recordingText.AgentHostCallRecordingEscapedTextStr) {
-			agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: string.Concatenation("cannot write tape ", recording.recordingFilePath.AgentFileSystemPathHostTextStr)})
+		} else if !agentFileSystemHostFileWrite(&state.textState, hostCallLog.filePath, hostCallLog.logText.AgentHostCallLogEscapedTextStr) {
+			agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: string.Concatenation("cannot write host call log ", hostCallLog.filePath.AgentFileSystemPathHostTextStr)})
 		}
 	}
-	if recording.mode == AgentHostCallModeReplay {
-		if recording.lineIndex != state.hostCallRecordingLineMgn.AgentHostCallRecordingLineMgnCountRead() {
-			agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"replay read ", i32.str(recording.lineIndex), " of ", i32.str(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineMgnCountRead()), " tape records"})})
+	if hostCallLog.mode == AgentHostCallModeReplay {
+		if hostCallLog.lineIndex != state.hostCallLogLineMgn.AgentHostCallLogLineMgnCountRead() {
+			agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"replay read ", i32.str(hostCallLog.lineIndex), " of ", i32.str(state.hostCallLogLineMgn.AgentHostCallLogLineMgnCountRead()), " host call log lines"})})
 		}
 	}
 	if !state.oneShot {

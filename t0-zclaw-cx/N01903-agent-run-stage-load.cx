@@ -5,65 +5,66 @@ import "sys/string"
 import "sys/os"
 
 // agentRunStageLoad is the load stage main calls after the setup: it reads
-// what a run starts from. Resume and replay read the tape into lines, and
-// record mode with ++recording-stream=1 opens the tape and writes what a
-// resume read. Live and record mode read the ++clock-override-file values
-// and the user requests: ++task as one, else the lines of the
-// ++inbound-file file. The mode the setup chose becomes the mode of the
-// run here, a resume becoming record, and an unknown mode stops the run.
+// what a run starts from. Resume and replay read the host call log into
+// lines, and record mode with ++recording-stream=1 opens the host call log
+// and writes what a resume read. Live and record mode read the
+// ++clock-override-file values and the user requests: ++task as one, else the
+// lines of the ++inbound-file file. The mode the setup chose becomes the mode
+// of the run here, a resume becoming record, and an unknown mode stops the
+// run.
 func agentRunStageLoad(state *AgentState) { global AgentHostCallModeReplay, AgentHostCallModeRecord, AgentHostCallModeLive, ZclawChatChannelTelegram
-	var recording *AgentHostCallRecording = &state.hostCallRecording
-	var mode i32 = recording.mode
-	var tapeText str = ""
-	var tapeLoaded bool = false
-	if recording.resuming {
-		resumeText, resumeFound := os.ReadAllText(recording.recordingFilePath.AgentFileSystemPathHostTextStr)
-		tapeText = ""
+	var hostCallLog *AgentHostCallLog = &state.hostCallLog
+	var mode i32 = hostCallLog.mode
+	var logText str = ""
+	var logLoaded bool = false
+	if hostCallLog.resuming {
+		resumeText, resumeFound := os.ReadAllText(hostCallLog.filePath.AgentFileSystemPathHostTextStr)
+		logText = ""
 		if resumeFound {
-			tapeText = resumeText
+			logText = resumeText
 		}
-		tapeLoaded = true
-		recording.recordingText.AgentHostCallRecordingEscapedTextStr = tapeText
+		logLoaded = true
+		hostCallLog.logText.AgentHostCallLogEscapedTextStr = logText
 		mode = AgentHostCallModeRecord
 	}
-	if recording.recordingStream && mode == AgentHostCallModeRecord {
-		recording.recordingFileHandle = os.Create(recording.recordingFilePath.AgentFileSystemPathHostTextStr)
-		if recording.recordingFileHandle < 0 {
-			agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: string.Concatenation("cannot write tape ", recording.recordingFilePath.AgentFileSystemPathHostTextStr)})
+	if hostCallLog.streamed && mode == AgentHostCallModeRecord {
+		hostCallLog.fileHandle = os.Create(hostCallLog.filePath.AgentFileSystemPathHostTextStr)
+		if hostCallLog.fileHandle < 0 {
+			agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: string.Concatenation("cannot write host call log ", hostCallLog.filePath.AgentFileSystemPathHostTextStr)})
 		}
-		if string.ByteLength(recording.recordingText.AgentHostCallRecordingEscapedTextStr) > 0 && !os.WriteUI8Slice(recording.recordingFileHandle, texts.BytesConvert(&state.textState, recording.recordingText.AgentHostCallRecordingEscapedTextStr)) {
-			agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: string.Concatenation("cannot write tape ", recording.recordingFilePath.AgentFileSystemPathHostTextStr)})
+		if string.ByteLength(hostCallLog.logText.AgentHostCallLogEscapedTextStr) > 0 && !os.WriteUI8Slice(hostCallLog.fileHandle, texts.BytesConvert(&state.textState, hostCallLog.logText.AgentHostCallLogEscapedTextStr)) {
+			agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: string.Concatenation("cannot write host call log ", hostCallLog.filePath.AgentFileSystemPathHostTextStr)})
 		}
 	}
 	if mode == AgentHostCallModeReplay {
-		replayText, replayFound := os.ReadAllText(recording.recordingFilePath.AgentFileSystemPathHostTextStr)
+		replayText, replayFound := os.ReadAllText(hostCallLog.filePath.AgentFileSystemPathHostTextStr)
 		if !replayFound {
-			agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: string.Concatenation("cannot read tape ", recording.recordingFilePath.AgentFileSystemPathHostTextStr)})
+			agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: string.Concatenation("cannot read host call log ", hostCallLog.filePath.AgentFileSystemPathHostTextStr)})
 		}
-		tapeText = replayText
-		tapeLoaded = true
+		logText = replayText
+		logLoaded = true
 	}
-	if tapeLoaded {
-		var tapeLines []str = texts.LinesSplit(tapeText)
-		for lineIndex := 0; lineIndex < len(tapeLines); lineIndex++ {
-			if state.hostCallRecordingLineMgn.AgentHostCallRecordingLineMgnFullRead() {
-				agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: "the tape holds more than 4096 records"})
+	if logLoaded {
+		var logLines []str = texts.LinesSplit(logText)
+		for lineIndex := 0; lineIndex < len(logLines); lineIndex++ {
+			if state.hostCallLogLineMgn.AgentHostCallLogLineMgnFullRead() {
+				agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: "the host call log holds more than 4096 lines"})
 			}
-			var lineGid AgentHostCallRecordingLineGid = state.hostCallRecordingLineMgn.AgentHostCallRecordingLineAllocate()
-			var tapeLine *AgentHostCallRecordingLineDef = state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGet(lineGid)
-			tapeLine.lineEscapedText.AgentHostCallRecordingEscapedTextStr = tapeLines[lineIndex]
+			var lineGid AgentHostCallLogLineGid = state.hostCallLogLineMgn.AgentHostCallLogLineAllocate()
+			var logLine *AgentHostCallLogLineDef = state.hostCallLogLineMgn.AgentHostCallLogLineGet(lineGid)
+			logLine.lineEscapedText.AgentHostCallLogEscapedTextStr = logLines[lineIndex]
 		}
 	}
 	if mode == AgentHostCallModeReplay {
-		recording.mode = AgentHostCallModeReplay
+		hostCallLog.mode = AgentHostCallModeReplay
 		return
 	}
 	if mode == AgentHostCallModeRecord {
-		recording.mode = AgentHostCallModeRecord
+		hostCallLog.mode = AgentHostCallModeRecord
 	} else if mode == AgentHostCallModeLive {
-		recording.mode = AgentHostCallModeLive
+		hostCallLog.mode = AgentHostCallModeLive
 	} else {
-		agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: string.Concatenation("unknown mode ", recording.modeWord)})
+		agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: string.Concatenation("unknown mode ", hostCallLog.modeWord)})
 	}
 	var clockPath str = state.clockOverrideFilePath.AgentFileSystemPathHostTextStr
 	if string.ByteLength(clockPath) > 0 {
@@ -82,9 +83,9 @@ func agentRunStageLoad(state *AgentState) { global AgentHostCallModeReplay, Agen
 		}
 	}
 	if state.oneShot {
-		var oneShotLines []AgentHostCallRecordingEscapedText
-		oneShotLines = append(oneShotLines, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: texts.Join([]str{ZclawChatChannelTelegram.AgentChatChannelNameStr, "\t1\t0\t", recording.FieldEscape(state.oneShotUserRequest.AgentChatUserRequestTextStr)})})
-		recording.userRequestLines = oneShotLines
+		var oneShotLines []AgentHostCallLogEscapedText
+		oneShotLines = append(oneShotLines, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: texts.Join([]str{ZclawChatChannelTelegram.AgentChatChannelNameStr, "\t1\t0\t", hostCallLog.FieldEscape(state.oneShotUserRequest.AgentChatUserRequestTextStr)})})
+		hostCallLog.userRequestLines = oneShotLines
 		return
 	}
 	var inboundPath str = state.inboundFilePath.AgentFileSystemPathHostTextStr
@@ -94,6 +95,6 @@ func agentRunStageLoad(state *AgentState) { global AgentHostCallModeReplay, Agen
 	}
 	var inboundLines []str = texts.LinesSplit(inboundText)
 	for inboundIndex := 0; inboundIndex < len(inboundLines); inboundIndex++ {
-		recording.userRequestLines = append(recording.userRequestLines, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: inboundLines[inboundIndex]})
+		hostCallLog.userRequestLines = append(hostCallLog.userRequestLines, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: inboundLines[inboundIndex]})
 	}
 }

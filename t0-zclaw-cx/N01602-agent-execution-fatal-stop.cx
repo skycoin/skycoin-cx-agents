@@ -3,7 +3,8 @@ package main
 import "sys/string"
 import "sys/os"
 
-// agentExecutionFatalStop ends the run when a replay no longer matches its tape.
+// agentExecutionFatalStop ends the run when a replay no longer matches its
+// host call log.
 func agentExecutionFatalStop(reason AgentExecutionFatalReasonText) {
 	string.PrintLine(string.Concatenation("FATAL ", reason.AgentExecutionFatalReasonTextStr))
 	os.Exit(3)

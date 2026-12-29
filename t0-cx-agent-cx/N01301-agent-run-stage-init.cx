@@ -17,7 +17,7 @@ func agentRunStageInit(state *AgentState) {
 	state.llmRequestMgn.AgentLlmRequestMgnInitialize(state.runState)
 	state.llmReplyMgn.AgentLlmReplyMgnInitialize(state.runState)
 	state.llmHttpCallTimingMgn.AgentLlmHttpCallTimingMgnInitialize(state.runState)
-	state.hostCallRecordingLineMgn.AgentHostCallRecordingLineMgnInitialize(state.runState)
+	state.hostCallLogLineMgn.AgentHostCallLogLineMgnInitialize(state.runState)
 	state.clockOverrideMgn.AgentClockOverrideMgnInitialize(state.runState)
 	state.chatReplyMgn.AgentChatReplyMgnInitialize(state.runState)
 	state.chatTurnFailureEventMgn.AgentChatTurnFailureEventMgnInitialize(state.runState)

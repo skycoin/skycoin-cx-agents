@@ -8,7 +8,7 @@ import "sys/osproc"
 // agentHostCallLiveModelRequestPost posts body to url through the backendstore client,
 // since the CX tcp package has no read or write. The client prints the
 // status line and then the response body. A status line with images goes on
-// with a net-image group of five fields for each, which a recording keeps
+// with a net-image group of five fields for each, which a host call log keeps
 // before the request: imageFields holds them unescaped, in order.
 func agentHostCallLiveModelRequestPost(textState *texts.State, hostClientCommand AgentHostCallCommandLineText, url AgentModelEndpointUrl, body AgentLlmHttpRequestBodyJsonText) (status i32, reply AgentLlmHttpResponseBodyJsonText, imageFields []str) {
 	status = 0

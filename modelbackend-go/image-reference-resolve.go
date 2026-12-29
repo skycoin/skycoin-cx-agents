@@ -182,7 +182,7 @@ func ImageTapeCheck(tape []byte, root string) error {
 		case err != nil:
 			problems = append(problems, err.Error())
 		case image.SHA256 != want:
-			problems = append(problems, fmt.Sprintf("image %s has SHA-256 %s, the tape recorded %s", path, image.SHA256, want))
+			problems = append(problems, fmt.Sprintf("image %s has SHA-256 %s, the host call log has %s", path, image.SHA256, want))
 		}
 	}
 	if len(problems) > 0 {

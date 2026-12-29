@@ -98,7 +98,7 @@ func testSettings() (failed bool) {
 	testExpect(texts.CommaListContains("run_cx,check", "run_cx") && texts.CommaListContains("run_cx,check", "check"), "run_cx,check holds both")
 	testExpect(settings.replayFileWrites, "apply")
 	testExpectText(settings.modelUrl.AgentModelEndpointUrlStr, "http://127.0.0.1:18080/v1/messages", "model url")
-	testExpectText(settings.recordingFilePath.AgentFileSystemPathHostTextStr, "tape.txt", "tape default")
+	testExpectText(settings.hostCallLogFilePath.AgentFileSystemPathHostTextStr, "tape.txt", "host call log default")
 	failed = testReport("settings", "++ arguments read once, defaults, code tool names matched whole and the model URL")
 }
 
@@ -115,12 +115,12 @@ func testText() (failed bool) {
 	testExpect(string.EqualityByByteValue(texts.ReplaceAll(string.Concatenation("x", long), "ab", "+"), string.Concatenation("x", longReplaced)), "replace across windows, shifted")
 	testExpect(string.EqualityByByteValue(texts.ReplaceAll(string.Concatenation("xy", long), "ab", "+"), string.Concatenation("xy", longReplaced)), "replace across windows, shifted by two")
 	testExpect(texts.EqualsWithoutSurroundingSpaces(" /new\n", "/new") && !texts.EqualsWithoutSurroundingSpaces("/new x", "/new") && !texts.EqualsWithoutSurroundingSpaces("x/new", "/new") && !texts.EqualsWithoutSurroundingSpaces("new", "/new"), "a word without the spaces around it")
-	var recording AgentHostCallRecording
+	var hostCallLog AgentHostCallLog
 	var raw str = "a\\b\tc\nd\re"
-	testExpectText(recording.FieldEscape(raw), "a\\\\b\\tc\\nd\\re", "recording field escape")
-	testExpectText(recording.FieldUnescape(recording.FieldEscape(raw)), raw, "recording field round trip")
+	testExpectText(hostCallLog.FieldEscape(raw), "a\\\\b\\tc\\nd\\re", "host call log field escape")
+	testExpectText(hostCallLog.FieldUnescape(hostCallLog.FieldEscape(raw)), raw, "host call log field round trip")
 	testExpect(texts.StartsWith("abc", "ab") && !texts.StartsWith("a", "ab"), "starts with")
-	failed = testReport("text", "replace, recording field escape round trip, starts with")
+	failed = testReport("text", "replace, host call log field escape round trip, starts with")
 }
 
 // testStateStart empties the one AgentState and sets it up as main does,
@@ -132,7 +132,7 @@ func testStateStart(mode i32) (state *AgentState) { global gAgentState
 	state.chatUserRequestOrder.nextIndex = 0
 	state.llmConversationEntryOrder.entryCount = 0
 	state.chatReplyOrder.replyCount = 0
-	state.hostCallRecording.replayPosition = 0
+	state.hostCallLog.replayPosition = 0
 	var settings AgentSettings
 	state.settings = settings
 	agentRunStageSetup(state)
@@ -179,33 +179,33 @@ func testToolTurnFinish(state *AgentState) {
 func testRecording() (failed bool) {
 	var runState run.State
 	run.StateInit(&runState)
-	var recording AgentHostCallRecording
-	var lines AgentHostCallRecordingLineMgn
-	lines.AgentHostCallRecordingLineMgnInitialize(runState)
-	recording.Init(runState)
-	recording.AppendFullCheck(lines.AgentHostCallRecordingLineMgnFullRead())
-	recording.LineWrite(lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineAllocate()), AgentHostCallKindClock, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "clock\t"}, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "1796227200"})
-	recording.LineWrite(lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineAllocate()), AgentHostCallKindFileRead, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "file-read\t/spiffs/a\t"}, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "found\tline\\none"})
-	recording.LineWrite(lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineAllocate()), AgentHostCallKindInboundEnd, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "inbound-end"}, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""})
-	recording.AgentHostCallRecordingReplayLineRemainingCheck(lines.AgentHostCallRecordingLineMgnCountRead(), AgentHostCallKindClock)
-	testExpectText(recording.AgentHostCallRecordingReplayLineTake(lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineGidCompose(recording.replayPosition)), AgentHostCallKindClock, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "clock\t"}).AgentHostCallRecordingEscapedTextStr, "1796227200", "take clock")
-	testExpectText(recording.AgentHostCallRecordingReplayLineTake(lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineGidCompose(recording.replayPosition)), AgentHostCallKindFileRead, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "file-read\t/spiffs/a\t"}).AgentHostCallRecordingEscapedTextStr, "found\tline\\none", "take file read")
-	testExpectText(recording.AgentHostCallRecordingReplayLineTake(lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineGidCompose(recording.replayPosition)), AgentHostCallKindInboundEnd, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "inbound-end"}).AgentHostCallRecordingEscapedTextStr, "", "take end")
-	testExpectNumber(recording.replayPosition, lines.AgentHostCallRecordingLineMgnCountRead(), "the replay read every line")
+	var hostCallLog AgentHostCallLog
+	var lines AgentHostCallLogLineMgn
+	lines.AgentHostCallLogLineMgnInitialize(runState)
+	hostCallLog.Init(runState)
+	hostCallLog.AppendFullCheck(lines.AgentHostCallLogLineMgnFullRead())
+	hostCallLog.LineWrite(lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineAllocate()), AgentHostCallKindClock, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: "clock\t"}, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: "1796227200"})
+	hostCallLog.LineWrite(lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineAllocate()), AgentHostCallKindFileRead, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: "file-read\t/spiffs/a\t"}, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: "found\tline\\none"})
+	hostCallLog.LineWrite(lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineAllocate()), AgentHostCallKindInboundEnd, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: "inbound-end"}, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: ""})
+	hostCallLog.AgentHostCallLogReplayLineRemainingCheck(lines.AgentHostCallLogLineMgnCountRead(), AgentHostCallKindClock)
+	testExpectText(hostCallLog.AgentHostCallLogReplayLineTake(lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineGidCompose(hostCallLog.replayPosition)), AgentHostCallKindClock, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: "clock\t"}).AgentHostCallLogEscapedTextStr, "1796227200", "take clock")
+	testExpectText(hostCallLog.AgentHostCallLogReplayLineTake(lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineGidCompose(hostCallLog.replayPosition)), AgentHostCallKindFileRead, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: "file-read\t/spiffs/a\t"}).AgentHostCallLogEscapedTextStr, "found\tline\\none", "take file read")
+	testExpectText(hostCallLog.AgentHostCallLogReplayLineTake(lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineGidCompose(hostCallLog.replayPosition)), AgentHostCallKindInboundEnd, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: "inbound-end"}).AgentHostCallLogEscapedTextStr, "", "take end")
+	testExpectNumber(hostCallLog.replayPosition, lines.AgentHostCallLogLineMgnCountRead(), "the replay read every line")
 	var state *AgentState = testStateStart(AgentHostCallModeRecord)
-	state.settings.recordingFilePath.AgentFileSystemPathHostTextStr = "test-tape.txt"
-	state.hostCallRecording.LineWrite(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGet(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineAllocate()), AgentHostCallKindClock, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "clock\t"}, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "1796227200"})
-	state.hostCallRecording.LineWrite(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGet(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineAllocate()), AgentHostCallKindInboundEnd, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "inbound-end"}, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""})
+	state.settings.hostCallLogFilePath.AgentFileSystemPathHostTextStr = "test-tape.txt"
+	state.hostCallLog.LineWrite(state.hostCallLogLineMgn.AgentHostCallLogLineGet(state.hostCallLogLineMgn.AgentHostCallLogLineAllocate()), AgentHostCallKindClock, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: "clock\t"}, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: "1796227200"})
+	state.hostCallLog.LineWrite(state.hostCallLogLineMgn.AgentHostCallLogLineGet(state.hostCallLogLineMgn.AgentHostCallLogLineAllocate()), AgentHostCallKindInboundEnd, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: "inbound-end"}, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: ""})
 	agentRunStageFinish(state)
 	state = testStateStart(AgentHostCallModeReplay)
-	state.settings.recordingFilePath.AgentFileSystemPathHostTextStr = "test-tape.txt"
+	state.settings.hostCallLogFilePath.AgentFileSystemPathHostTextStr = "test-tape.txt"
 	agentRunStageLoad(state)
-	testExpectNumber(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineMgnCountRead(), 2, "the finish stage saved the tape and the load stage read it")
-	var loadedClock *AgentHostCallRecordingLineDef = state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGet(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGidCompose(0))
+	testExpectNumber(state.hostCallLogLineMgn.AgentHostCallLogLineMgnCountRead(), 2, "the finish stage saved the host call log and the load stage read it")
+	var loadedClock *AgentHostCallLogLineDef = state.hostCallLogLineMgn.AgentHostCallLogLineGet(state.hostCallLogLineMgn.AgentHostCallLogLineGidCompose(0))
 	testExpectNumber(loadedClock.kindCode, AgentHostCallKindClock, "kind of a name parsed once")
-	var loaded *AgentHostCallRecordingLineDef = state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGet(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGidCompose(1))
+	var loaded *AgentHostCallLogLineDef = state.hostCallLogLineMgn.AgentHostCallLogLineGet(state.hostCallLogLineMgn.AgentHostCallLogLineGidCompose(1))
 	testExpectNumber(loaded.kindCode, AgentHostCallKindInboundEnd, "kind parsed once")
-	failed = testReport("recording", "kinds, line write, take in order, end check, the tape saved by the finish stage and read by the load stage")
+	failed = testReport("host call log", "kinds, line write, take in order, end check, the host call log saved by the finish stage and read by the load stage")
 }
 
 func testClockAndLoad() (failed bool) {
@@ -229,11 +229,11 @@ func testClockAndLoad() (failed bool) {
 	testExpectText(call1.outputText.AgentBuiltinToolCallOutputTextStr, "700101 000010 | epoch=10", "first value")
 	testExpectText(call2.outputText.AgentBuiltinToolCallOutputTextStr, "700101 000020 | epoch=20", "second value")
 	testExpectText(call3.outputText.AgentBuiltinToolCallOutputTextStr, "700101 000020 | epoch=20", "the last value again")
-	testExpectNumber(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineMgnCountRead(), 4, "the format and clock records")
+	testExpectNumber(state.hostCallLogLineMgn.AgentHostCallLogLineMgnCountRead(), 4, "the format and clock records")
 	testToolTurnFinish(state)
 	state.settings.hostCallMode = AgentHostCallModeReplay
-	// The first line is the recording format.
-	state.hostCallRecording.replayPosition = 1
+	// The first line is the host call log format.
+	state.hostCallLog.replayPosition = 1
 	reply = testToolTurnStart(state)
 	var replayed *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindGetCurrentTime, "get_current_time")
 	agentBuiltinToolCallRunSystemUpdate(state)
@@ -259,12 +259,12 @@ func testWorkspace() (failed bool) {
 	testExpectText(write.outputText.AgentBuiltinToolCallOutputTextStr, "OK: wrote 4 bytes to /spiffs/f.txt", "write")
 	testExpectText(read.outputText.AgentBuiltinToolCallOutputTextStr, "a\tb\n", "read")
 	testExpectText(missing.outputText.AgentBuiltinToolCallOutputTextStr, "Error: file not found: /spiffs/none.txt", "missing")
-	var writeLine *AgentHostCallRecordingLineDef = state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGet(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGidCompose(0))
-	var foundLine *AgentHostCallRecordingLineDef = state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGet(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGidCompose(1))
-	var missingLine *AgentHostCallRecordingLineDef = state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGet(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGidCompose(2))
-	testExpectText(writeLine.lineEscapedText.AgentHostCallRecordingEscapedTextStr, "file-write\t/spiffs/f.txt\ta\\tb\\n\tok", "write record")
-	testExpectText(foundLine.lineEscapedText.AgentHostCallRecordingEscapedTextStr, "file-read\t/spiffs/f.txt\tfound\ta\\tb\\n", "found record")
-	testExpectText(missingLine.lineEscapedText.AgentHostCallRecordingEscapedTextStr, "file-read\t/spiffs/none.txt\tmissing\t", "missing record")
+	var writeLine *AgentHostCallLogLineDef = state.hostCallLogLineMgn.AgentHostCallLogLineGet(state.hostCallLogLineMgn.AgentHostCallLogLineGidCompose(0))
+	var foundLine *AgentHostCallLogLineDef = state.hostCallLogLineMgn.AgentHostCallLogLineGet(state.hostCallLogLineMgn.AgentHostCallLogLineGidCompose(1))
+	var missingLine *AgentHostCallLogLineDef = state.hostCallLogLineMgn.AgentHostCallLogLineGet(state.hostCallLogLineMgn.AgentHostCallLogLineGidCompose(2))
+	testExpectText(writeLine.lineEscapedText.AgentHostCallLogEscapedTextStr, "file-write\t/spiffs/f.txt\ta\\tb\\n\tok", "write record")
+	testExpectText(foundLine.lineEscapedText.AgentHostCallLogEscapedTextStr, "file-read\t/spiffs/f.txt\tfound\ta\\tb\\n", "found record")
+	testExpectText(missingLine.lineEscapedText.AgentHostCallLogEscapedTextStr, "file-read\t/spiffs/none.txt\tmissing\t", "missing record")
 	testToolTurnFinish(state)
 	state.settings.hostCallMode = AgentHostCallModeReplay
 	reply = testToolTurnStart(state)
@@ -325,8 +325,8 @@ func testWorkspaceNestedWrite() (failed bool) {
 	testExpectText(testNestedWriteReply(state, "/spiffs/nested/sub/new.txt"), "OK: wrote 6 bytes to /spiffs/nested/sub/new.txt", "nested write")
 	testExpectText(testNestedWriteReply(state, "/spiffs/nested/b c.txt"), "OK: wrote 6 bytes to /spiffs/nested/b c.txt", "write into an existing folder")
 	testNestedFileExpect("spiffs/nested/sub/new.txt", "nested host file written")
-	var nestedLine *AgentHostCallRecordingLineDef = state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGet(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGidCompose(0))
-	testExpectText(nestedLine.lineEscapedText.AgentHostCallRecordingEscapedTextStr, "file-write\t/spiffs/nested/sub/new.txt\thello\\n\tok", "nested write record")
+	var nestedLine *AgentHostCallLogLineDef = state.hostCallLogLineMgn.AgentHostCallLogLineGet(state.hostCallLogLineMgn.AgentHostCallLogLineGidCompose(0))
+	testExpectText(nestedLine.lineEscapedText.AgentHostCallLogEscapedTextStr, "file-write\t/spiffs/nested/sub/new.txt\thello\\n\tok", "nested write record")
 	var reply *AgentLlmReplyDef = testToolTurnStart(state)
 	var read *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindReadFile, "read_file")
 	read.path.AgentFileSystemPathSandboxTextStr = "/spiffs/nested/sub/new.txt"
@@ -334,7 +334,7 @@ func testWorkspaceNestedWrite() (failed bool) {
 	agentBuiltinToolCallRunSystemUpdate(state)
 	testExpectText(read.outputText.AgentBuiltinToolCallOutputTextStr, "hello\n", "nested read")
 	testToolTurnFinish(state)
-	failed = testReport("workspace-nested-write", "write_file makes the missing parent folders, read_file and the recording have the content")
+	failed = testReport("workspace-nested-write", "write_file makes the missing parent folders, read_file and the host call log have the content")
 }
 
 func testWorkspaceRefusedWrite() (failed bool) {
@@ -648,11 +648,11 @@ func testTokenRound(state *AgentState, usage str) (reply *AgentLlmReplyDef) {
 	testChatReplyLastExpect(state, "done", false, "a reply with counts")
 }
 
-// testLineLastExpect checks the last line of the recording.
+// testLineLastExpect checks the last line of the host call log.
 func testLineLastExpect(state *AgentState, want str) {
-	var lines *AgentHostCallRecordingLineMgn = &state.hostCallRecordingLineMgn
-	var last *AgentHostCallRecordingLineDef = lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineGidCompose(lines.AgentHostCallRecordingLineMgnCountRead() - 1))
-	testExpect(string.EqualityByByteValue(last.lineEscapedText.AgentHostCallRecordingEscapedTextStr, want), texts.Join([]str{"line '", last.lineEscapedText.AgentHostCallRecordingEscapedTextStr, "', want '", want, "'"}))
+	var lines *AgentHostCallLogLineMgn = &state.hostCallLogLineMgn
+	var last *AgentHostCallLogLineDef = lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineGidCompose(lines.AgentHostCallLogLineMgnCountRead() - 1))
+	testExpect(string.EqualityByByteValue(last.lineEscapedText.AgentHostCallLogEscapedTextStr, want), texts.Join([]str{"line '", last.lineEscapedText.AgentHostCallLogEscapedTextStr, "', want '", want, "'"}))
 }
 
 func testTokenCounts() (failed bool) {
@@ -675,11 +675,11 @@ func testTokenCounts() (failed bool) {
 	failed = testReport("token-counts", "each count or not reported, a miss below the request before, none after /new")
 }
 
-// testConversationFirstFormat: a replay of a recording of the first format
+// testConversationFirstFormat: a replay of a host call log of the first format
 // drops a full conversation and a failed turn, as that run did.
 func testConversationFirstFormat() (failed bool) {
 	var state *AgentState = testStateStart(AgentHostCallModeLive)
-	state.hostCallRecording.formatCode = AgentHostCallRecordingFormatFirst
+	state.hostCallLog.formatCode = AgentHostCallLogFormatFirst
 	for entryIndex := 0; entryIndex < 30; entryIndex++ {
 		var fillerGid AgentLlmConversationEntryGid = state.llmConversationEntryMgn.AgentLlmConversationEntryAllocate()
 		state.llmConversationEntryOrder.entryGids[entryIndex] = fillerGid
@@ -769,7 +769,7 @@ func testTickSystems() (failed bool) {
 	testExpectNumber(turn.phaseCode, AgentChatTurnPhaseLlmRequestBuild, "take hands over to the build")
 	var userEntry *AgentLlmConversationEntryDef = state.llmConversationEntryMgn.AgentLlmConversationEntryGet(state.llmConversationEntryOrder.entryGids[0])
 	testExpectText(userEntry.userRequestText.AgentChatUserRequestTextStr, "first\tline", "user request entry")
-	testExpectNumber(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineMgnCountRead(), 1, "inbound record")
+	testExpectNumber(state.hostCallLogLineMgn.AgentHostCallLogLineMgnCountRead(), 1, "inbound record")
 	agentLlmRequestBuildSystemUpdate(state)
 	testExpectNumber(turn.phaseCode, AgentChatTurnPhaseLlmHttpCall, "build hands over to the HTTP call")
 	var request *AgentLlmRequestDef = state.llmRequestMgn.AgentLlmRequestGet(turn.llmRequestGid)
@@ -838,8 +838,8 @@ func testTickSystems() (failed bool) {
 	testExpect(state.chatReplyOrder.replyCount == 0 && (64 - state.chatReplyMgn.freeCount) == 0, "print releases the replies")
 	agentChatUserRequestTakeSystemUpdate(state)
 	testExpect(state.chatUserRequestsExhausted && state.chatTurnGid.AgentChatTurnGidI64 == 0L, "no request left ends the loop")
-	var last *AgentHostCallRecordingLineDef = state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGet(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGidCompose(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineMgnCountRead() - 1))
-	testExpectText(last.lineEscapedText.AgentHostCallRecordingEscapedTextStr, "inbound-end", "inbound-end record")
+	var last *AgentHostCallLogLineDef = state.hostCallLogLineMgn.AgentHostCallLogLineGet(state.hostCallLogLineMgn.AgentHostCallLogLineGidCompose(state.hostCallLogLineMgn.AgentHostCallLogLineMgnCountRead() - 1))
+	testExpectText(last.lineEscapedText.AgentHostCallLogEscapedTextStr, "inbound-end", "inbound-end record")
 	failed = testReport("tick-systems", "take, build, reply parse into typed calls, run, turn end, print, the call limit and failed parses")
 }
 
@@ -852,7 +852,7 @@ func testLlmRequestRepeats() (failed bool) {
 	testTurnStart(state, 200, "{\"content\":[{\"type\":\"tool_use\",\"id\":\"a\",\"name\":\"write_file\",\"input\":{\"path\":\"/spiffs/once.txt\",\"content\":\"x\"}}],\"stop_reason\":\"tool_use\"}")
 	agentLlmReplyParseSystemUpdate(state)
 	agentBuiltinToolCallRunSystemUpdate(state)
-	var lineCount i32 = state.hostCallRecordingLineMgn.AgentHostCallRecordingLineMgnCountRead()
+	var lineCount i32 = state.hostCallLogLineMgn.AgentHostCallLogLineMgnCountRead()
 	agentLlmRequestBuildSystemUpdate(state)
 	testLlmHttpCallStandIn(state, 529, "")
 	agentLlmReplyParseSystemUpdate(state)
@@ -869,7 +869,7 @@ func testLlmRequestRepeats() (failed bool) {
 	testLlmRequestRepeat(state, 200, "{\"content\":[{\"type\":\"text\",\"text\":\"done\"}],\"stop_reason\":\"end_turn\"}")
 	testExpectNumber(turn.outcomeCode, AgentChatTurnOutcomeAnswered, "an answer after 4 repeats")
 	testExpectNumber(turn.llmHttpCallCount, 2, "repeats are no new calls")
-	testExpectNumber(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineMgnCountRead() - lineCount, 6, "no tool ran again: 4 repeat lines and the token counts of 2 replies")
+	testExpectNumber(state.hostCallLogLineMgn.AgentHostCallLogLineMgnCountRead() - lineCount, 6, "no tool ran again: 4 repeat lines and the token counts of 2 replies")
 	agentChatTurnEndSystemUpdate(state)
 	testChatReplyLastExpect(state, "done", false, "the answer after the repeats")
 	testExpectNumber(state.llmConversationEntryOrder.entryCount, 4, "a repeat leaves nothing in the conversation")
@@ -941,9 +941,9 @@ func testLlmOutputLimit() (failed bool) {
 	testExpectText(entry.assistantText.AgentLlmOutputTextStr, "One, two", "the conversation keeps the text as the LLM wrote it")
 	testTurnStart(state, 200, "{\"content\":[{\"type\":\"tool_use\",\"id\":\"a\",\"name\":\"write_file\",\"input\":{\"path\":\"/spiffs/whole.txt\",\"content\":\"x\"}},{\"type\":\"tool_use\",\"id\":\"b\",\"name\":\"write_file\",\"input\":{\"path\":\"/spiffs/cut.txt\",\"content\":\"x\"}}],\"stop_reason\":\"max_tokens\"}")
 	agentLlmReplyParseSystemUpdate(state)
-	var lineCount i32 = state.hostCallRecordingLineMgn.AgentHostCallRecordingLineMgnCountRead()
+	var lineCount i32 = state.hostCallLogLineMgn.AgentHostCallLogLineMgnCountRead()
 	agentBuiltinToolCallRunSystemUpdate(state)
-	testExpectNumber(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineMgnCountRead(), lineCount, "no call runs")
+	testExpectNumber(state.hostCallLogLineMgn.AgentHostCallLogLineMgnCountRead(), lineCount, "no call runs")
 	var turn *AgentChatTurnDef = state.chatTurnMgn.AgentChatTurnGet(state.chatTurnGid)
 	testExpectNumber(turn.phaseCode, AgentChatTurnPhaseLlmRequestBuild, "the turn goes on")
 	var outputs *AgentLlmConversationEntryDef = state.llmConversationEntryMgn.AgentLlmConversationEntryGet(state.llmConversationEntryOrder.entryGids[state.llmConversationEntryOrder.entryCount - 1])
@@ -1100,20 +1100,20 @@ func testChatTurnFailureEventReplay() (failed bool) {
 	var line str = texts.Join([]str{"chat-turn-failure-event\tturn-index=0\toutcome-code=11\tllm-request-failed=1\thttp-status=401\tllm-requests-sent=0\tlast-llm-request-repeats=0\toutput-limit-reached=0\tserver-text=\tunix-seconds=", i64.str(recorded)})
 	testLineLastExpect(state, line)
 	state = testStateStart(AgentHostCallModeReplay)
-	var lineEscapedText AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "inbound\tcli\t7\tfirst\\tline"}
-	state.hostCallRecording.LineWrite(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGet(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineAllocate()), AgentHostCallKindInbound, lineEscapedText, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""})
-	lineEscapedText.AgentHostCallRecordingEscapedTextStr = "chat-turn-failure-event\tturn-index=0\toutcome-code=11\tllm-request-failed=1\thttp-status=401\tllm-requests-sent=0\tlast-llm-request-repeats=0\toutput-limit-reached=0\tserver-text=\tunix-seconds=5"
-	state.hostCallRecording.LineWrite(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGet(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineAllocate()), AgentHostCallKindChatTurnFailureEvent, lineEscapedText, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""})
+	var lineEscapedText AgentHostCallLogEscapedText = AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: "inbound\tcli\t7\tfirst\\tline"}
+	state.hostCallLog.LineWrite(state.hostCallLogLineMgn.AgentHostCallLogLineGet(state.hostCallLogLineMgn.AgentHostCallLogLineAllocate()), AgentHostCallKindInbound, lineEscapedText, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: ""})
+	lineEscapedText.AgentHostCallLogEscapedTextStr = "chat-turn-failure-event\tturn-index=0\toutcome-code=11\tllm-request-failed=1\thttp-status=401\tllm-requests-sent=0\tlast-llm-request-repeats=0\toutput-limit-reached=0\tserver-text=\tunix-seconds=5"
+	state.hostCallLog.LineWrite(state.hostCallLogLineMgn.AgentHostCallLogLineGet(state.hostCallLogLineMgn.AgentHostCallLogLineAllocate()), AgentHostCallKindChatTurnFailureEvent, lineEscapedText, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: ""})
 	testTurnParseFails(state, 401, "{}", AgentChatTurnOutcomeLlmServerErrorLasting, 1, "the replay of a wrong key")
 	testExpect(state.chatTurnFailureEventMgn.objects[0].unixSeconds == 5L, "the replay takes the time from the line")
-	testExpectNumber(state.hostCallRecording.replayPosition, 2, "the replay read the line")
+	testExpectNumber(state.hostCallLog.replayPosition, 2, "the replay read the line")
 	state = testStateStart(AgentHostCallModeRecord)
-	state.hostCallRecording.formatCode = AgentHostCallRecordingFormatRequestRepeats
+	state.hostCallLog.formatCode = AgentHostCallLogFormatRequestRepeats
 	testTurnStart(state, 401, "{}")
 	agentLlmReplyParseSystemUpdate(state)
-	var lineCount i32 = state.hostCallRecordingLineMgn.AgentHostCallRecordingLineMgnCountRead()
+	var lineCount i32 = state.hostCallLogLineMgn.AgentHostCallLogLineMgnCountRead()
 	agentChatTurnEndSystemUpdate(state)
-	testExpectNumber(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineMgnCountRead(), lineCount, "format 4 has no line of the event")
+	testExpectNumber(state.hostCallLogLineMgn.AgentHostCallLogLineMgnCountRead(), lineCount, "format 4 has no line of the event")
 	testExpectNumber(state.llmConversationEntryOrder.entryCount, 2, "format 4 marks the failed turn in the conversation")
 	failed = testReport("turn-failure-event-replay", "the line of the event is compared and gives the time, format 4 keeps its mark")
 }

@@ -6,7 +6,7 @@ A port of the agent of [tnm/zclaw](https://github.com/tnm/zclaw) at commit
 zclaw does not share code with femtoclaw. It keeps the
 conversation in RAM, stores user memory and settings in NVS, has slash
 commands, cooldowns against repeated messages, a rate limiter, retries and
-personas. The port shares the host calls, the tape, the JSON helpers and the
+personas. The port shares the host calls, the host call log, the JSON helpers and the
 names of the types and functions for the same concepts with the other two.
 
 - [`zclaw-c/`](../zclaw-c) holds the C reference the host harness compiles: the
@@ -32,7 +32,7 @@ names of the types and functions for the same concepts with the other two.
   `TEST_BUILD` hooks, as upstream `test/host/test_agent.c` does, with the
   upstream mocks for queues, memory and logging. `shim-esp_timer.h`
   replaces the wall clock uptime of `test/host/esp_timer.h` with the
-  uptime from the tape.
+  uptime from the host call log.
 
 ## What is ported
 
@@ -92,7 +92,7 @@ then, as the C tool reads the cJSON item, so `delay` gets `valueint`. The
 history keeps the input as cJSON prints it and sends it back unchanged, or
 `{}` when `history_add` cut it, as C sends what `cJSON_Parse` rejects.
 
-## Tape
+## Host call log
 
 ```
 inbound	telegram	777	3000000	Hello zclaw
@@ -132,7 +132,7 @@ turn asks the model and check the rate limit in the HTTP call.
 | user_tools.h : user_tool_t as test/host/mock_user_tools.c keeps it | N009 agent-user-tool |
 | tools.h : tool_def_t; builtin_tools.def; tools_common.c : tools_validate_string_input, tools_validate_nvs_key, tools_validate_user_memory_key; the tool call of a reply | N010 agent-builtin-tool |
 | json_util.h : conversation_msg_t; agent.c : the history of history_add; the typed request and reply | N011 agent-llm |
-| (new) host calls: the tape, the host call modes and the live model post | N012 agent-host-call |
+| (new) host calls: the host call log, the host call modes and the live model post | N012 agent-host-call |
 | (new) the ++clock-override-file values | N013 agent-clock-override |
 | (new) the ++name=value arguments | N014 agent-settings |
 | (new) the turn and its phase | N015 agent-chat-turn |

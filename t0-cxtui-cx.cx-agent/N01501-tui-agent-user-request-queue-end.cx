@@ -1,7 +1,7 @@
 package main
 
 // tuiAgentUserRequestQueueEnd ends the user request order the way the tick
-// loop does, so a recording ends in inbound-end and a replay reads it.
+// loop does, so a host call log ends in inbound-end and a replay reads it.
 func tuiAgentUserRequestQueueEnd() { global gAgentState
 	var state *AgentState = &gAgentState
 	tuiAgentUserRequestOrderEmpty(state)

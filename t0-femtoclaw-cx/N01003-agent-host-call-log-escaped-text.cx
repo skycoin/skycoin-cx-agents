@@ -1,0 +1,8 @@
+package main
+
+// AgentHostCallLogEscapedText is host call log text, one line or the whole
+// host call log, or a line of the inbound file, its fields escaped by
+// AgentHostCallLog.FieldEscape and separated by tabs.
+type AgentHostCallLogEscapedText struct {
+	AgentHostCallLogEscapedTextStr str
+}

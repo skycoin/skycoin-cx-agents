@@ -148,7 +148,7 @@ Step 3. The model backend (backendstore).
     a browser)
   - -memo=false makes serve forward every request and keep nothing.
     Without it serve uses a store file (-store F -mode record|replay),
-    which is how recordings are made.
+    which is how host call logs are made.
 
 Step 4. Start an agent. Run from WORK, with the backend already running.
 
@@ -192,7 +192,7 @@ Under node (verified):
     cd $A
     make cx-wasm     # build/microagents/cx.wasm
   Or download cx.wasm from the skycoin-cx release v0.9.0-alpha2 or later.
-  Needs node. Replay an agent from a recorded tape:
+  Needs node. Replay an agent from a host call log:
 
     cd WORK     (holds run.tape, see 3d for how to make one)
     CX_WASM=$A/build/microagents/cx.wasm sh $A/microagents-cx.tools/cx-wasm.sh \
@@ -209,7 +209,7 @@ In a browser (hosted page, exists):
   This is the CX workstation: windows, a shell, a file manager, an
   editor, running cx.wasm in a Worker on an in-browser file system.
   The page returned HTTP 200. The browser tests of the project replay
-  all three agents there from tapes (headless Brave, skycoin-cx-
+  all three agents there from host call logs (headless Brave, skycoin-cx-
   playground browsertest, microagent-*-replay). I did not drive the
   page by hand.
   - The agent folders are not preinstalled on the page. Bring them in
@@ -337,7 +337,7 @@ private folder, not a shared folder.
   Output goes to $A/codingbench-cx.results as files NAME.AGENT.TASK.*
   (-results DIR names another folder; -scripted runs go to
   codingbench-cx.test):
-  .tape.txt (the recording), .report.txt (final answer), .output.txt,
+  .tape.txt (the host call log), .report.txt (final answer), .output.txt,
   .summary.txt, plus NAME.results.md with the table (solved yes/no,
   rounds, tokens, time, cost).
 
@@ -345,8 +345,8 @@ private folder, not a shared folder.
   Every file read and write, clock read, model request and inbound
   message goes through a host call. ++host-calls picks the behaviour:
     live    do it
-    record  do it and append to a tape (++recording-file=FILE, default tape.txt)
-    replay  take every answer from the tape. No model, no network, no
+    record  do it and append to a host call log (++recording-file=FILE, default tape.txt)
+    replay  take every answer from the host call log. No model, no network, no
             cost. Stops with exit code 3 if the agent asks for anything
             different (a changed request, another file).
 
@@ -406,7 +406,7 @@ private folder, not a shared folder.
   Put the image below spiffs/ and name it with ++image-paths (a comma list for
   several). The agent sends only the path; backendstore post reads the
   file, checks it (PNG, JPEG, GIF or WebP, up to 5 MB) and sends it to
-  the model. The tape keeps the path and the image's SHA-256.
+  the model. The host call log keeps the path and the image's SHA-256.
 
     cp photo.png WORK/spiffs/photo.png
     $CX --enable=file,net,osproc,clock $A/t0-femtoclaw-cx \
@@ -466,12 +466,12 @@ run_cx compile errors
   (see the worked example).
 
 FATAL net-request body ... differs from the N recorded bytes (exit 3)
-  A replay saw a different request from the tape. The request text, the
+  A replay saw a different request from the host call log. The request text, the
   files in spiffs/, the clock or ++code-tools-enabled differ from the
-  recording. Replay from a fresh WORK folder with the same arguments.
+  host call log. Replay from a fresh WORK folder with the same arguments.
 
 port ...:18080 is in use (another test run?)
-  Another run or recording owns the port. Only one recording at a time.
+  Another run owns the port. Only one agent can run in record mode at a time.
   Use another -listen port and the same port in ++model-backend-url.
 
 unknown library or operation "osproc"

@@ -11,7 +11,7 @@ import "sys/os"
 //
 //	++task=TEXT                 one-shot: TEXT is the only message, live by default
 //	++host-calls=MODE           live, record or replay (replay by default)
-//	++recording-file=FILE       the recording (tape.txt)
+//	++recording-file=FILE       the host call log (tape.txt)
 //	++inbound-file=FILE         messages of live and record mode (inbound.txt)
 //	++clock-override-file=FILE  clock values for live and record mode
 //	++host-client-command=CMD   backendstore, which posts and lists files
@@ -30,7 +30,7 @@ func agentSettingsRead(settings *AgentSettings, runState *run.State) { global os
 	var mode i32 = 0 - 1
 	var modelBackendUrl str = "http://127.0.0.1:18080"
 	var imagePathList str = ""
-	settings.recordingFilePath.AgentFileSystemPathHostTextStr = "tape.txt"
+	settings.hostCallLogFilePath.AgentFileSystemPathHostTextStr = "tape.txt"
 	settings.inboundFilePath.AgentFileSystemPathHostTextStr = "inbound.txt"
 	settings.hostClientCommand.AgentHostCallCommandLineTextStr = "backendstore"
 	settings.modelName.AgentModelIdentifierNameStr = "claude-opus-4-5"
@@ -92,7 +92,7 @@ func agentSettingsRead(settings *AgentSettings, runState *run.State) { global os
 					run.Abort(runState, string.Concatenation("unknown mode ", value))
 				}
 			} else if name == AgentSettingsArgumentRecordingFile {
-				settings.recordingFilePath.AgentFileSystemPathHostTextStr = value
+				settings.hostCallLogFilePath.AgentFileSystemPathHostTextStr = value
 			} else if name == AgentSettingsArgumentInboundFile {
 				settings.inboundFilePath.AgentFileSystemPathHostTextStr = value
 			} else if name == AgentSettingsArgumentClockOverrideFile {

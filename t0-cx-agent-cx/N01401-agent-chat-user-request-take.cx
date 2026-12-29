@@ -5,26 +5,26 @@ import "texts"
 import "sys/string"
 
 // agentChatUserRequestTakeSystemUpdate starts a turn when none is live: it
-// takes the next user request through the recording, allocates the turn and
+// takes the next user request through the host call log, allocates the turn and
 // appends the user request entry. Entries are only added: when a whole turn
 // may not fit, the turn ends at once with the reply that the conversation is
-// full, and only the user request /new starts a new conversation. A recording
-// of the first format released the full conversation, and its replay does so
-// too. The user request /llm-request-failed-repeat sends the failed LLM
+// full, and only the user request /new starts a new conversation. A host call
+// log of the first format released the full conversation, and its replay does
+// so too. The user request /llm-request-failed-repeat sends the failed LLM
 // request of the last turn again. It adds no entry, so the request has the
 // same bytes, and it goes on with the count of LLM requests of that turn, for
 // which the conversation has room. With no request left it sets
-// chatUserRequestsExhausted, which ends
-// the tick loop. A replay allocates the request from its inbound line, and
-// with ++task checks that the recorded request is the same.
+// chatUserRequestsExhausted, which ends the tick loop. A replay allocates the
+// request from its inbound line, and with ++task checks that the recorded
+// request is the same.
 func agentChatUserRequestTakeSystemUpdate(state *AgentState) {
 	if state.chatUserRequestsExhausted || state.chatTurnGid.AgentChatTurnGidI64 != 0L {
 		return
 	}
 	var mode i32 = state.settings.hostCallMode
-	var lines *AgentHostCallRecordingLineMgn = &state.hostCallRecordingLineMgn
+	var lines *AgentHostCallLogLineMgn = &state.hostCallLogLineMgn
 	var found bool = false
-	if mode == AgentHostCallModeReplay && string.ByteLength(state.settings.llmRequestFailedLogFilePath.AgentFileSystemPathHostTextStr) > 0 && state.hostCallRecording.replayPosition == lines.AgentHostCallRecordingLineMgnCountRead() {
+	if mode == AgentHostCallModeReplay && string.ByteLength(state.settings.llmRequestFailedLogFilePath.AgentFileSystemPathHostTextStr) > 0 && state.hostCallLog.replayPosition == lines.AgentHostCallLogLineMgnCountRead() {
 		// The conversation of the failed request is back, so the run goes on in its mode.
 		mode = state.settings.hostCallModeAfterLog
 		state.settings.hostCallMode = mode
@@ -32,32 +32,32 @@ func agentChatUserRequestTakeSystemUpdate(state *AgentState) {
 	var userRequestGid AgentChatUserRequestGid
 	if mode == AgentHostCallModeReplay {
 		var nextKind i32 = AgentHostCallKindUnknown
-		if state.hostCallRecording.replayPosition < lines.AgentHostCallRecordingLineMgnCountRead() {
-			var nextLine *AgentHostCallRecordingLineDef = lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineGidCompose(state.hostCallRecording.replayPosition))
+		if state.hostCallLog.replayPosition < lines.AgentHostCallLogLineMgnCountRead() {
+			var nextLine *AgentHostCallLogLineDef = lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineGidCompose(state.hostCallLog.replayPosition))
 			nextKind = nextLine.kindCode
 		}
 		if nextKind == AgentHostCallKindInboundEnd {
-			state.hostCallRecording.AgentHostCallRecordingReplayLineRemainingCheck(lines.AgentHostCallRecordingLineMgnCountRead(), AgentHostCallKindInboundEnd)
+			state.hostCallLog.AgentHostCallLogReplayLineRemainingCheck(lines.AgentHostCallLogLineMgnCountRead(), AgentHostCallKindInboundEnd)
 			// CX takes no call as a statement whose result is dropped, so end
 			// holds the empty rest of the inbound-end line.
-			var end AgentHostCallRecordingEscapedText = state.hostCallRecording.AgentHostCallRecordingReplayLineTake(lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineGidCompose(state.hostCallRecording.replayPosition)), AgentHostCallKindInboundEnd, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "inbound-end"})
+			var end AgentHostCallLogEscapedText = state.hostCallLog.AgentHostCallLogReplayLineTake(lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineGidCompose(state.hostCallLog.replayPosition)), AgentHostCallKindInboundEnd, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: "inbound-end"})
 		} else {
-			state.hostCallRecording.AgentHostCallRecordingReplayLineRemainingCheck(lines.AgentHostCallRecordingLineMgnCountRead(), AgentHostCallKindInbound)
-			var rest AgentHostCallRecordingEscapedText = state.hostCallRecording.AgentHostCallRecordingReplayLineTake(lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineGidCompose(state.hostCallRecording.replayPosition)), AgentHostCallKindInbound, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: string.Concatenation(state.hostCallRecording.kindNames[AgentHostCallKindInbound].AgentHostCallKindNameStr, "\t")})
-			var firstTab i32 = string.ByteIndexOfFirstSubstring(rest.AgentHostCallRecordingEscapedTextStr, "\t")
-			var tail AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: string.SubstringByByteRange(rest.AgentHostCallRecordingEscapedTextStr, firstTab + 1, string.ByteLength(rest.AgentHostCallRecordingEscapedTextStr))}
-			var secondTab i32 = string.ByteIndexOfFirstSubstring(tail.AgentHostCallRecordingEscapedTextStr, "\t")
+			state.hostCallLog.AgentHostCallLogReplayLineRemainingCheck(lines.AgentHostCallLogLineMgnCountRead(), AgentHostCallKindInbound)
+			var rest AgentHostCallLogEscapedText = state.hostCallLog.AgentHostCallLogReplayLineTake(lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineGidCompose(state.hostCallLog.replayPosition)), AgentHostCallKindInbound, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: string.Concatenation(state.hostCallLog.kindNames[AgentHostCallKindInbound].AgentHostCallKindNameStr, "\t")})
+			var firstTab i32 = string.ByteIndexOfFirstSubstring(rest.AgentHostCallLogEscapedTextStr, "\t")
+			var tail AgentHostCallLogEscapedText = AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: string.SubstringByByteRange(rest.AgentHostCallLogEscapedTextStr, firstTab + 1, string.ByteLength(rest.AgentHostCallLogEscapedTextStr))}
+			var secondTab i32 = string.ByteIndexOfFirstSubstring(tail.AgentHostCallLogEscapedTextStr, "\t")
 			if firstTab < 0 || secondTab < 0 {
 				run.Abort(&state.runState, "an inbound record needs channel, chat id and content")
 			}
 			userRequestGid = state.chatUserRequestMgn.AgentChatUserRequestAllocate()
 			var replayed *AgentChatUserRequestDef = state.chatUserRequestMgn.AgentChatUserRequestGet(userRequestGid)
-			replayed.channel.AgentChatChannelNameStr = state.hostCallRecording.FieldUnescape(string.SubstringByByteRange(rest.AgentHostCallRecordingEscapedTextStr, 0, firstTab))
-			replayed.conversationIdentifier.AgentChatConversationIdentifierStr = state.hostCallRecording.FieldUnescape(string.SubstringByByteRange(tail.AgentHostCallRecordingEscapedTextStr, 0, secondTab))
-			replayed.content.AgentChatUserRequestTextStr = state.hostCallRecording.FieldUnescape(string.SubstringByByteRange(tail.AgentHostCallRecordingEscapedTextStr, secondTab + 1, string.ByteLength(tail.AgentHostCallRecordingEscapedTextStr)))
+			replayed.channel.AgentChatChannelNameStr = state.hostCallLog.FieldUnescape(string.SubstringByByteRange(rest.AgentHostCallLogEscapedTextStr, 0, firstTab))
+			replayed.conversationIdentifier.AgentChatConversationIdentifierStr = state.hostCallLog.FieldUnescape(string.SubstringByByteRange(tail.AgentHostCallLogEscapedTextStr, 0, secondTab))
+			replayed.content.AgentChatUserRequestTextStr = state.hostCallLog.FieldUnescape(string.SubstringByByteRange(tail.AgentHostCallLogEscapedTextStr, secondTab + 1, string.ByteLength(tail.AgentHostCallLogEscapedTextStr)))
 			// The log of a run that sent a failed request again begins with the runs before it.
-			if state.settings.oneShot && state.hostCallRecording.replayPosition > state.inboundLineLastIndex && string.ByteLength(state.settings.llmRequestFailedLogFilePath.AgentFileSystemPathHostTextStr) == 0 && !string.EqualityByByteValue(replayed.content.AgentChatUserRequestTextStr, state.settings.oneShotTask.AgentChatUserRequestTextStr) {
-				run.Abort(&state.runState, "the tape's inbound message differs from ++task")
+			if state.settings.oneShot && state.hostCallLog.replayPosition > state.inboundLineLastIndex && string.ByteLength(state.settings.llmRequestFailedLogFilePath.AgentFileSystemPathHostTextStr) == 0 && !string.EqualityByByteValue(replayed.content.AgentChatUserRequestTextStr, state.settings.oneShotTask.AgentChatUserRequestTextStr) {
+				run.Abort(&state.runState, "the host call log's inbound message differs from ++task")
 			}
 			found = true
 		}
@@ -65,8 +65,8 @@ func agentChatUserRequestTakeSystemUpdate(state *AgentState) {
 		var position i32 = state.chatUserRequestOrder.nextIndex
 		if position >= state.chatUserRequestOrder.userRequestCount {
 			if mode == AgentHostCallModeRecord {
-				state.hostCallRecording.AppendFullCheck(lines.AgentHostCallRecordingLineMgnFullRead())
-				state.hostCallRecording.LineWrite(lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineAllocate()), AgentHostCallKindInboundEnd, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "inbound-end"}, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""})
+				state.hostCallLog.AppendFullCheck(lines.AgentHostCallLogLineMgnFullRead())
+				state.hostCallLog.LineWrite(lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineAllocate()), AgentHostCallKindInboundEnd, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: "inbound-end"}, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: ""})
 			}
 		} else {
 			userRequestGid = state.chatUserRequestOrder.userRequestGids[position]
@@ -74,8 +74,8 @@ func agentChatUserRequestTakeSystemUpdate(state *AgentState) {
 			found = true
 			if mode == AgentHostCallModeRecord {
 				var taken *AgentChatUserRequestDef = state.chatUserRequestMgn.AgentChatUserRequestGet(userRequestGid)
-				state.hostCallRecording.AppendFullCheck(lines.AgentHostCallRecordingLineMgnFullRead())
-				state.hostCallRecording.LineWrite(lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineAllocate()), AgentHostCallKindInbound, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: string.Concatenation(state.hostCallRecording.kindNames[AgentHostCallKindInbound].AgentHostCallKindNameStr, "\t")}, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: texts.Join([]str{state.hostCallRecording.FieldEscape(taken.channel.AgentChatChannelNameStr), "\t", state.hostCallRecording.FieldEscape(taken.conversationIdentifier.AgentChatConversationIdentifierStr), "\t", state.hostCallRecording.FieldEscape(taken.content.AgentChatUserRequestTextStr)})})
+				state.hostCallLog.AppendFullCheck(lines.AgentHostCallLogLineMgnFullRead())
+				state.hostCallLog.LineWrite(lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineAllocate()), AgentHostCallKindInbound, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: string.Concatenation(state.hostCallLog.kindNames[AgentHostCallKindInbound].AgentHostCallKindNameStr, "\t")}, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: texts.Join([]str{state.hostCallLog.FieldEscape(taken.channel.AgentChatChannelNameStr), "\t", state.hostCallLog.FieldEscape(taken.conversationIdentifier.AgentChatConversationIdentifierStr), "\t", state.hostCallLog.FieldEscape(taken.content.AgentChatUserRequestTextStr)})})
 			}
 		}
 	}
@@ -85,9 +85,9 @@ func agentChatUserRequestTakeSystemUpdate(state *AgentState) {
 	}
 	var order *AgentLlmConversationEntryOrder = &state.llmConversationEntryOrder
 	var request *AgentChatUserRequestDef = state.chatUserRequestMgn.AgentChatUserRequestGet(userRequestGid)
-	var firstFormat bool = state.hostCallRecording.formatCode < AgentHostCallRecordingFormatConversationKept
+	var firstFormat bool = state.hostCallLog.formatCode < AgentHostCallLogFormatConversationKept
 	var conversationStarted bool = !firstFormat && texts.EqualsWithoutSurroundingSpaces(request.content.AgentChatUserRequestTextStr, "/new")
-	var failedRequestRepeat bool = state.hostCallRecording.formatCode >= AgentHostCallRecordingFormatTurnFailureEvents && texts.EqualsWithoutSurroundingSpaces(request.content.AgentChatUserRequestTextStr, "/llm-request-failed-repeat")
+	var failedRequestRepeat bool = state.hostCallLog.formatCode >= AgentHostCallLogFormatTurnFailureEvents && texts.EqualsWithoutSurroundingSpaces(request.content.AgentChatUserRequestTextStr, "/llm-request-failed-repeat")
 	if conversationStarted || (firstFormat && order.entryCount + AgentChatTurnConversationEntryLimit > AgentLlmConversationEntryFirstFormatCapacity) {
 		var count i32 = order.entryCount
 		for entryIndex := 0; entryIndex < count; entryIndex++ {

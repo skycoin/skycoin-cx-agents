@@ -24,7 +24,7 @@ from [memovai/mimiclaw](https://github.com/memovai/mimiclaw).
   `build-reference.sh`, which rebuilds the upstream tree in `build/` and
   compiles the harness against it.
   `harness.c` feeds the reference inbound messages and clock reads from a
-  tape, maps `/spiffs/` to the working directory, sends model requests to
+  host call log, maps `/spiffs/` to the working directory, sends model requests to
   the backend store and prints outbound messages. The `shim-` headers stand
   in for ESP-IDF and FreeRTOS.
 
@@ -82,7 +82,7 @@ what each file holds.
 | memory/session_mgr.c : session_get_history_json | N007 agent-session |
 | tools/tool_registry.h : femto_tool_t; tools/tool_registry.c : tool_registry_init; llm/llm_proxy.h : llm_tool_call_t | N008 agent-builtin-tool |
 | llm/llm_proxy.h : llm_response_t; the typed request, reply and conversation | N009 agent-llm |
-| (new) host calls: the tape, the host call modes and the live file listing, model post and code tool run | N010 agent-host-call |
+| (new) host calls: the host call log, the host call modes and the live file listing, model post and code tool run | N010 agent-host-call |
 | (new) the ++clock-override-file values | N011 agent-clock-override |
 | (new) the ++name=value arguments; harness.c : code_tool_enabled | N012 agent-settings |
 | (new) the turn and its phase | N013 agent-chat-turn |
@@ -110,4 +110,4 @@ cx t0-femtoclaw-cx ++host-calls=record ++recording-file=tape.txt ++inbound-file=
 Run it in the directory that holds `spiffs/`, since CX confines file access
 to the working directory. `inbound.txt` has one message per line as channel,
 chat id and content separated by tabs, with `\n`, `\t` and `\\` escapes.
-`live` mode is `record` without the tape.
+`live` mode is `record` without the host call log.

@@ -9,7 +9,7 @@ import "texts"
 func tuiAgentTurnRun(userRequest AgentChatUserRequestText) { global gTuiState, gAgentState, TuiTerminalEscapeDim
 	var state *AgentState = &gAgentState
 	if state.chatUserRequestsExhausted {
-		tuiLinePrint(TuiTerminalEscapeDim, "the tape holds no further message")
+		tuiLinePrint(TuiTerminalEscapeDim, "the host call log holds no further message")
 		return
 	}
 	gTuiState.turnCount = gTuiState.turnCount + 1
@@ -18,7 +18,7 @@ func tuiAgentTurnRun(userRequest AgentChatUserRequestText) { global gTuiState, g
 	tuiAgentUserRequestOrderAppend(state, userRequest)
 	agentChatUserRequestTakeSystemUpdate(state)
 	if state.chatUserRequestsExhausted {
-		tuiLinePrint(TuiTerminalEscapeDim, "the tape holds no further message")
+		tuiLinePrint(TuiTerminalEscapeDim, "the host call log holds no further message")
 		return
 	}
 	for state.chatTurnGid.AgentChatTurnGidI64 != 0L {

@@ -12,7 +12,7 @@ const (
 	AgentBuiltinToolCallGidTypeTag = 5L
 	AgentLlmRequestGidTypeTag = 6L
 	AgentLlmReplyGidTypeTag = 7L
-	AgentHostCallRecordingLineGidTypeTag = 9L
+	AgentHostCallLogLineGidTypeTag = 9L
 	AgentClockOverrideGidTypeTag = 10L
 	AgentUserToolDefinitionGidTypeTag = 13L
 )

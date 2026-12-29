@@ -1,12 +1,12 @@
 package main
 
 // tuiAgentUserRequestQueueEnd ends the inbound queue the way the tick loop
-// does, so a recorded tape ends in inbound-end and a replay reads it.
+// does, so a recorded host call log ends in inbound-end and a replay reads it.
 func tuiAgentUserRequestQueueEnd() { global gAgentState
 	var state *AgentState = &gAgentState
-	var none []AgentHostCallRecordingEscapedText
-	state.hostCallRecording.userRequestLines = none
-	state.hostCallRecording.userRequestLineIndex = 0
+	var none []AgentHostCallLogEscapedText
+	state.hostCallLog.userRequestLines = none
+	state.hostCallLog.userRequestLineIndex = 0
 	if !state.chatUserRequestsExhausted {
 		agentChatUserRequestTakeSystemUpdate(state)
 	}

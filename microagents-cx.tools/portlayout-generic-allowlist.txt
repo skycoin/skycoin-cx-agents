@@ -21,11 +21,11 @@ t0-femtoclaw-cx/N00914-agent-llm-request-mgn-operations.cx
 t0-femtoclaw-cx/N00915-agent-llm-reply-mgn-operations.cx
 t0-femtoclaw-cx/N00916-agent-llm-conversation-entry-mgn-operations.cx
 t0-femtoclaw-cx/N00917-agent-llm-conversation-entry-order-operations.cx
-t0-femtoclaw-cx/N01004-agent-host-call-recording-outcome-code-values.cx
+t0-femtoclaw-cx/N01004-agent-host-call-log-outcome-code-values.cx
 t0-femtoclaw-cx/N01005-agent-host-call-kind-values.cx
 t0-femtoclaw-cx/N01006-agent-host-call-mode-values.cx
-t0-femtoclaw-cx/N01011-agent-host-call-recording-line-mgn-operations.cx
-t0-femtoclaw-cx/N01012-agent-host-call-recording-operations.cx
+t0-femtoclaw-cx/N01011-agent-host-call-log-line-mgn-operations.cx
+t0-femtoclaw-cx/N01012-agent-host-call-log-operations.cx
 t0-femtoclaw-cx/N01104-agent-clock-override-mgn-operations.cx
 t0-femtoclaw-cx/N01201-agent-settings-argument-code-values.cx
 t0-femtoclaw-cx/N01301-agent-chat-turn-phase-values.cx

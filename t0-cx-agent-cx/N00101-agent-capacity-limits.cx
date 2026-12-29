@@ -4,12 +4,12 @@ package main
 // the limits of a turn and a reply. Array lengths are literals, as CX takes
 // no constant there, so these repeat them for the checks. A turn adds at
 // most a user entry, two entries per LLM call and a last answer. The first
-// format capacities are the ones a recording of the first format was made
+// format capacities are the ones a host call log of the first format was made
 // with, which its replay needs. A request is repeated up to 3 times after a
 // temporary error, with a longer wait each time, and once after a reply that
 // cannot be used. Retry-After replaces a wait, up to the wait limit.
 const (
-	RecordingLineCapacity = 4096
+	AgentHostCallLogLineCapacity = 4096
 	AgentChatUserRequestCapacity = 64
 	AgentLlmConversationEntryCapacity = 1024
 	AgentLlmConversationEntryFirstFormatCapacity = 64

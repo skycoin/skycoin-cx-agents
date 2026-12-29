@@ -7,7 +7,7 @@ import "sys/app"
 // agentHostCallLiveModelRequestPost sends one model request through app.ModelRequest,
 // which the CX Playground app provides: it posts the body to the model
 // backend of its settings. A phone cannot start backendstore post, which
-// the port uses on the PC, and url is the URL the tape records.
+// the port uses on the PC, and url is the URL the host call log lines.
 func agentHostCallLiveModelRequestPost(textState *texts.State, hostClientCommand AgentHostCallCommandLineText, url AgentModelEndpointUrl, body AgentLlmHttpRequestBodyJsonText) (status i32, reply AgentLlmHttpResponseBodyJsonText, imageFields []str) {
 	var replyText str = ""
 	status, replyText = app.ModelRequest(body.AgentLlmHttpRequestBodyJsonTextStr)

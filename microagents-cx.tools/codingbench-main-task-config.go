@@ -181,13 +181,13 @@ func codingbenchMain() {
 	flag.StringVar(&c.backendstore, "backendstore", os.Getenv("BACKENDSTORE"), "backendstore binary")
 	flag.StringVar(&c.upstream, "upstream", "", "model API URL for record, e.g. https://api.anthropic.com/v1/messages")
 	flag.StringVar(&c.apiKeyEnv, "api-key-env", "ANTHROPIC_API_KEY", "environment variable with the upstream API key, \"\" for a local server with none")
-	flag.StringVar(&c.apiKeyFile, "api-key-file", "", "record: file with the upstream API key, read here and handed only to the recording serve, in -api-key-env")
+	flag.StringVar(&c.apiKeyFile, "api-key-file", "", "record: file with the upstream API key, read here and handed only to the serve of the record run, in -api-key-env")
 	flag.StringVar(&c.provider, "provider", "anthropic", "API of -upstream, anthropic or openai, see backendstore serve; with -scripted the stub speaks it")
 	flag.StringVar(&c.model, "model", "", "model every request goes to, instead of the one the port names")
-	flag.BoolVar(&c.memo, "memo", true, "keep the replies in the backend store; false passes every request through, the tapes still record them")
-	flag.BoolVar(&c.cache, "cache", true, "record with -upstream: serve marks the system prompt for prompt caching (anthropic only); the tapes keep the request unmarked")
+	flag.BoolVar(&c.memo, "memo", true, "keep the replies in the backend store; false passes every request through, the host call logs still hold them")
+	flag.BoolVar(&c.cache, "cache", true, "record with -upstream: serve marks the system prompt for prompt caching (anthropic only); the host call logs keep the request unmarked")
 	flag.Float64Var(&c.maxCostUSD, "max-cost-usd", 5, "record with -upstream: stop the run once the replies have cost more than this many US dollars, 0 for no limit")
-	flag.IntVar(&c.maxReplyTokens, "max-reply-tokens", defaultMaxReplyTokens, "record: max_tokens of every model request, the agents send 4096; another value is set by serve on the forwarded copy, and the tapes keep the agents' request")
+	flag.IntVar(&c.maxReplyTokens, "max-reply-tokens", defaultMaxReplyTokens, "record: max_tokens of every model request, the agents send 4096; another value is set by serve on the forwarded copy, and the host call logs keep the agents' request")
 	flag.StringVar(&c.reasoning, "reasoning", "default", "record with -provider openrouter: off or low turns the model's reasoning off or down in every request, default leaves it as the model has it")
 	flag.BoolVar(&c.scripted, "scripted", false, "record against the stub with each task's solution.json")
 	flag.IntVar(&c.repeats, "repeats", 1, "record: runs of each agent on each task")
@@ -843,7 +843,7 @@ func replayOne(c *config, t task, agent string, repeat int) (taskRunResult, erro
 	report, reportErr := os.ReadFile(c.runFile(agent, t.taskName, repeat, "report.txt"))
 	modelbackend.FileWriteTapeFoldersMake(tape, filepath.Join(work, "spiffs"))
 	if err := modelbackend.ImageTapeCheck(tape, work); err != nil {
-		return r, fmt.Errorf("the images of the task differ from the recording: %w", err)
+		return r, fmt.Errorf("the images of the task differ from the host call log: %w", err)
 	}
 	args := []string{cxEnable, c.portFolder(agent), "++host-calls=replay", "++recording-file=tape.txt", "++replay-file-writes=1", "++round-timings-file=port-metrics.txt"}
 	args = append(args, imageArguments(t)...)

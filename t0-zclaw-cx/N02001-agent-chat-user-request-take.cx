@@ -14,46 +14,46 @@ func agentChatUserRequestTakeSystemUpdate(state *AgentState) { global AgentHostC
 	if state.chatTurnGid.AgentChatTurnGidI64 != 0L || state.chatUserRequestsExhausted {
 		return
 	}
-	var recording *AgentHostCallRecording = &state.hostCallRecording
+	var hostCallLog *AgentHostCallLog = &state.hostCallLog
 	var channel str = ""
 	var conversationIdentifier i64 = 0L
 	var arrivalUptimeMicroseconds i64 = 0L
 	var content str = ""
-	if recording.Replaying(&state.hostCallRecordingLineMgn) {
-		kind, kindName := recording.KindPeek(&state.hostCallRecordingLineMgn)
+	if hostCallLog.Replaying(&state.hostCallLogLineMgn) {
+		kind, kindName := hostCallLog.KindPeek(&state.hostCallLogLineMgn)
 		if kind == AgentHostCallKindInboundEnd {
-			var end []str = recording.Take(&state.hostCallRecordingLineMgn, AgentHostCallKindInboundEnd, 1)
+			var end []str = hostCallLog.Take(&state.hostCallLogLineMgn, AgentHostCallKindInboundEnd, 1)
 			state.chatUserRequestsExhausted = true
 			return
 		}
-		var fields []str = recording.Take(&state.hostCallRecordingLineMgn, AgentHostCallKindInbound, 5)
+		var fields []str = hostCallLog.Take(&state.hostCallLogLineMgn, AgentHostCallKindInbound, 5)
 		if state.oneShot && !string.EqualityByByteValue(fields[4], state.oneShotUserRequest.AgentChatUserRequestTextStr) {
-			agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: "the tape's inbound message differs from ++task"})
+			agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: "the host call log's inbound message differs from ++task"})
 		}
 		channel = fields[1]
 		conversationIdentifier = string.ParseDecimalI64(fields[2])
 		arrivalUptimeMicroseconds = string.ParseDecimalI64(fields[3])
 		content = fields[4]
-		recording.userRequestLineIndex = recording.userRequestLineIndex + 1
+		hostCallLog.userRequestLineIndex = hostCallLog.userRequestLineIndex + 1
 	} else {
-		if recording.userRequestLineIndex >= len(recording.userRequestLines) {
-			if recording.mode == AgentHostCallModeRecord {
-				recording.Append(&state.textState, []str{"inbound-end"})
+		if hostCallLog.userRequestLineIndex >= len(hostCallLog.userRequestLines) {
+			if hostCallLog.mode == AgentHostCallModeRecord {
+				hostCallLog.Append(&state.textState, []str{"inbound-end"})
 			}
 			state.chatUserRequestsExhausted = true
 			return
 		}
-		var fields []str = recording.LineFieldsSplit(recording.userRequestLines[recording.userRequestLineIndex].AgentHostCallRecordingEscapedTextStr)
-		recording.userRequestLineIndex = recording.userRequestLineIndex + 1
+		var fields []str = hostCallLog.LineFieldsSplit(hostCallLog.userRequestLines[hostCallLog.userRequestLineIndex].AgentHostCallLogEscapedTextStr)
+		hostCallLog.userRequestLineIndex = hostCallLog.userRequestLineIndex + 1
 		if len(fields) != 4 {
-			agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"inbound line ", i32.str(recording.userRequestLineIndex), " needs source, chat id, uptime and text"})})
+			agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"inbound line ", i32.str(hostCallLog.userRequestLineIndex), " needs source, chat id, uptime and text"})})
 		}
 		channel = fields[0]
 		conversationIdentifier = string.ParseDecimalI64(fields[1])
 		arrivalUptimeMicroseconds = string.ParseDecimalI64(fields[2]) * 1000L
 		content = fields[3]
-		if recording.mode == AgentHostCallModeRecord {
-			recording.Append(&state.textState, []str{"inbound", channel, i64.str(conversationIdentifier), i64.str(arrivalUptimeMicroseconds), content})
+		if hostCallLog.mode == AgentHostCallModeRecord {
+			hostCallLog.Append(&state.textState, []str{"inbound", channel, i64.str(conversationIdentifier), i64.str(arrivalUptimeMicroseconds), content})
 		}
 	}
 	var userRequestGid AgentChatUserRequestGid = state.chatUserRequestMgn.AgentChatUserRequestAllocate()

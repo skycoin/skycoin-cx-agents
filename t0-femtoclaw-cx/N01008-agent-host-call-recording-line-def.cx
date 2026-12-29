@@ -1,7 +1,0 @@
-package main
-
-// AgentHostCallRecordingLineDef is one line of the tape a replay or a
-// resume reads, in the escaped field form.
-type AgentHostCallRecordingLineDef struct {
-	lineEscapedText AgentHostCallRecordingEscapedText
-}

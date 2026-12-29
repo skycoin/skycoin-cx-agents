@@ -1,0 +1,9 @@
+package main
+
+// AgentHostCallLogLineDef is one line of the host call log, its host call
+// kind parsed once when the host call log loads, and the line as the file holds
+// it, escaped.
+type AgentHostCallLogLineDef struct {
+	kindCode i32
+	lineEscapedText AgentHostCallLogEscapedText
+}

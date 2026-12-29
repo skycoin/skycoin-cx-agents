@@ -15,13 +15,13 @@ func tuiAgentTurnRun(userRequest AgentChatUserRequestText) { global gTuiState, g
 	gTuiState.turnCount = gTuiState.turnCount + 1
 	gTuiState.turnModelRoundCount = 0
 	var uptimeMilliseconds i64 = (time.UnixNano() - gTuiState.startNanoseconds) / 1000000L
-	var lines []AgentHostCallRecordingEscapedText
-	lines = append(lines, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: texts.Join([]str{ZclawChatChannelTelegram.AgentChatChannelNameStr, "\t1\t", i64.str(uptimeMilliseconds), "\t", state.hostCallRecording.FieldEscape(userRequest.AgentChatUserRequestTextStr)})})
-	state.hostCallRecording.userRequestLines = lines
-	state.hostCallRecording.userRequestLineIndex = 0
+	var lines []AgentHostCallLogEscapedText
+	lines = append(lines, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: texts.Join([]str{ZclawChatChannelTelegram.AgentChatChannelNameStr, "\t1\t", i64.str(uptimeMilliseconds), "\t", state.hostCallLog.FieldEscape(userRequest.AgentChatUserRequestTextStr)})})
+	state.hostCallLog.userRequestLines = lines
+	state.hostCallLog.userRequestLineIndex = 0
 	agentChatUserRequestTakeSystemUpdate(state)
 	if state.chatTurnGid.AgentChatTurnGidI64 == 0L {
-		tuiLinePrint(TuiTerminalEscapeDim, "the tape holds no further message")
+		tuiLinePrint(TuiTerminalEscapeDim, "the host call log holds no further message")
 		return
 	}
 	for state.chatTurnGid.AgentChatTurnGidI64 != 0L {

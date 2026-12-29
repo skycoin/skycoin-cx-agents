@@ -4,7 +4,7 @@ import "sys/time"
 
 // agentRunStageSetup is the setup stage main calls after agentRunStageInit:
 // it reads the settings, stamps the run start, fills the host call kind
-// names of the recording and fills the tool table once, in kind order, so
+// names of the host call log and fills the tool table once, in kind order, so
 // the slot of each definition is its kind. run_cx, check and desktop are
 // enabled only when ++code-tools-enabled names them. The names,
 // descriptions and input schemas are the ones of femtoclaw, except desktop,
@@ -13,7 +13,7 @@ func agentRunStageSetup(state *AgentState) {
 	agentSettingsRead(&state.settings, &state.runState)
 	state.runStartNanoseconds = time.UnixNano()
 	state.llmHttpCallLastEndNanoseconds = state.runStartNanoseconds
-	state.hostCallRecording.Init(state.runState)
+	state.hostCallLog.Init(state.runState)
 	var definitions *AgentBuiltinToolDefinitionMgn = &state.builtinToolDefinitionMgn
 	var definition *AgentBuiltinToolDefinitionDef = definitions.AgentBuiltinToolDefinitionGet(definitions.AgentBuiltinToolDefinitionAllocate())
 	definition.kindCode = AgentBuiltinToolKindGetCurrentTime

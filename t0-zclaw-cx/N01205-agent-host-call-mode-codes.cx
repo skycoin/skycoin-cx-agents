@@ -2,7 +2,7 @@ package main
 
 // How every network, clock and inbound operation is served, chosen at
 // start by ++host-calls=live|record|replay|resume. Resume becomes record
-// after it read its tape, and an unknown word stops the run.
+// after it read its host call log, and an unknown word stops the run.
 var AgentHostCallModeLive i32 = 0
 var AgentHostCallModeRecord i32 = 1
 var AgentHostCallModeReplay i32 = 2

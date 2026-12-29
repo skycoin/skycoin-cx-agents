@@ -1,7 +1,8 @@
 package main
 
 // AgentChatChannelName is the channel a request came from, telegram or
-// channel (the serial console), as the inbound file and the tape name it.
+// channel (the serial console), as the inbound file and the host call log
+// name it.
 type AgentChatChannelName struct {
 	AgentChatChannelNameStr str
 }

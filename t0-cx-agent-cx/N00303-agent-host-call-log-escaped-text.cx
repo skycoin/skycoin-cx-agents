@@ -1,0 +1,7 @@
+package main
+
+// AgentHostCallLogEscapedText is text of a host call log line, its fields
+// escaped by AgentHostCallLog.FieldEscape.
+type AgentHostCallLogEscapedText struct {
+	AgentHostCallLogEscapedTextStr str
+}

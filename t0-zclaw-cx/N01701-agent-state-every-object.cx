@@ -15,8 +15,8 @@ type AgentState struct {
 	textState texts.State
 	dateState dates.State
 	portReportLineCount i32
-	hostCallRecording AgentHostCallRecording
-	hostCallRecordingLineMgn AgentHostCallRecordingLineMgn
+	hostCallLog AgentHostCallLog
+	hostCallLogLineMgn AgentHostCallLogLineMgn
 	clockOverrideMgn AgentClockOverrideMgn
 	chatUserRequestMgn AgentChatUserRequestMgn
 	chatTurnMgn AgentChatTurnMgn

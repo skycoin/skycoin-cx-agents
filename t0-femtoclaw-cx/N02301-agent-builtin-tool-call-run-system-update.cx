@@ -24,8 +24,8 @@ func agentBuiltinToolCallRunSystemUpdate(state *AgentState) { global AgentHostCa
 	if turn.phaseCode != AgentChatTurnPhaseBuiltinToolCallRun {
 		return
 	}
-	var recording *AgentHostCallRecording = &state.hostCallRecording
-	var lines *AgentHostCallRecordingLineMgn = &state.hostCallRecordingLineMgn
+	var hostCallLog *AgentHostCallLog = &state.hostCallLog
+	var lines *AgentHostCallLogLineMgn = &state.hostCallLogLineMgn
 	var textState *texts.State = &state.textState
 	var reply *AgentLlmReplyDef = state.llmReplyMgn.Get(turn.llmReplyGid)
 	for callIndex := 0; callIndex < reply.builtinToolCallCount; callIndex++ {
@@ -64,12 +64,12 @@ func agentBuiltinToolCallRunSystemUpdate(state *AgentState) { global AgentHostCa
 		var fileContent str = ""
 		var fileFound bool = false
 		if readNeeded {
-			if recording.Replaying(lines) {
-				var readFields []str = recording.Take(lines, AgentHostCallKindFileRead, 4)
+			if hostCallLog.Replaying(lines) {
+				var readFields []str = hostCallLog.Take(lines, AgentHostCallKindFileRead, 4)
 				if !string.EqualityByByteValue(readFields[1], path) {
-					agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"file-read of '", path, "', the tape has '", readFields[1], "'"})})
+					agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"file-read of '", path, "', the host call log has '", readFields[1], "'"})})
 				}
-				fileFound = string.EqualityByByteValue(readFields[2], agentHostCallRecordingOutcomeWordFormat(AgentHostCallRecordingOutcomeFound).AgentHostCallRecordingEscapedTextStr)
+				fileFound = string.EqualityByByteValue(readFields[2], agentHostCallLogOutcomeWordFormat(AgentHostCallLogOutcomeFound).AgentHostCallLogEscapedTextStr)
 				fileContent = readFields[3]
 			} else {
 				readText, readFound := os.ReadAllText(string.SubstringByByteRange(path, 1, string.ByteLength(path)))
@@ -77,12 +77,12 @@ func agentBuiltinToolCallRunSystemUpdate(state *AgentState) { global AgentHostCa
 				if fileFound {
 					fileContent = readText
 				}
-				if recording.mode == AgentHostCallModeRecord {
-					var readOutcome i32 = AgentHostCallRecordingOutcomeMissing
+				if hostCallLog.mode == AgentHostCallModeRecord {
+					var readOutcome i32 = AgentHostCallLogOutcomeMissing
 					if fileFound {
-						readOutcome = AgentHostCallRecordingOutcomeFound
+						readOutcome = AgentHostCallLogOutcomeFound
 					}
-					recording.Append(textState, []str{"file-read", path, agentHostCallRecordingOutcomeWordFormat(readOutcome).AgentHostCallRecordingEscapedTextStr, fileContent})
+					hostCallLog.Append(textState, []str{"file-read", path, agentHostCallLogOutcomeWordFormat(readOutcome).AgentHostCallLogEscapedTextStr, fileContent})
 				}
 			}
 			if !fileFound {
@@ -121,32 +121,32 @@ func agentBuiltinToolCallRunSystemUpdate(state *AgentState) { global AgentHostCa
 		if writeNeeded {
 			var written bool = false
 			var local AgentFileSystemPathHostText = AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: string.SubstringByByteRange(path, 1, string.ByteLength(path))}
-			if recording.Replaying(lines) {
-				var writeFields []str = recording.Take(lines, AgentHostCallKindFileWrite, 4)
+			if hostCallLog.Replaying(lines) {
+				var writeFields []str = hostCallLog.Take(lines, AgentHostCallKindFileWrite, 4)
 				if !string.EqualityByByteValue(writeFields[1], path) {
-					agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"file-write to '", path, "', the tape has '", writeFields[1], "'"})})
+					agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"file-write to '", path, "', the host call log has '", writeFields[1], "'"})})
 				}
 				if !string.EqualityByByteValue(writeFields[2], writeContent) {
-					agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"file-write to '", path, "' differs from the tape"})})
+					agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"file-write to '", path, "' differs from the host call log"})})
 				}
-				written = string.EqualityByByteValue(writeFields[3], agentHostCallRecordingOutcomeWordFormat(AgentHostCallRecordingOutcomeOk).AgentHostCallRecordingEscapedTextStr)
-				if written && recording.replayFileWrites {
+				written = string.EqualityByByteValue(writeFields[3], agentHostCallLogOutcomeWordFormat(AgentHostCallLogOutcomeOk).AgentHostCallLogEscapedTextStr)
+				if written && hostCallLog.replayFileWrites {
 					written = agentFileSystemHostFileWrite(textState, local, writeContent)
-					if !written && agentHostCallLiveParentFolderMake(textState, recording.hostClientCommand, local) {
+					if !written && agentHostCallLiveParentFolderMake(textState, hostCallLog.hostClientCommand, local) {
 						written = agentFileSystemHostFileWrite(textState, local, writeContent)
 					}
 				}
 			} else {
 				written = agentFileSystemPathFileNameCheck(local) && agentFileSystemHostFileWrite(textState, local, writeContent)
-				if !written && agentHostCallLiveParentFolderMake(textState, recording.hostClientCommand, local) {
+				if !written && agentHostCallLiveParentFolderMake(textState, hostCallLog.hostClientCommand, local) {
 					written = agentFileSystemHostFileWrite(textState, local, writeContent)
 				}
-				if recording.mode == AgentHostCallModeRecord {
-					var writeOutcome i32 = AgentHostCallRecordingOutcomeFailed
+				if hostCallLog.mode == AgentHostCallModeRecord {
+					var writeOutcome i32 = AgentHostCallLogOutcomeFailed
 					if written {
-						writeOutcome = AgentHostCallRecordingOutcomeOk
+						writeOutcome = AgentHostCallLogOutcomeOk
 					}
-					recording.Append(textState, []str{"file-write", path, writeContent, agentHostCallRecordingOutcomeWordFormat(writeOutcome).AgentHostCallRecordingEscapedTextStr})
+					hostCallLog.Append(textState, []str{"file-write", path, writeContent, agentHostCallLogOutcomeWordFormat(writeOutcome).AgentHostCallLogEscapedTextStr})
 				}
 			}
 			if !written {
@@ -159,23 +159,23 @@ func agentBuiltinToolCallRunSystemUpdate(state *AgentState) { global AgentHostCa
 		}
 		if registered && kind == AgentBuiltinToolKindGetCurrentTime {
 			var seconds i64 = 0L
-			if recording.Replaying(lines) {
-				var clockFields []str = recording.Take(lines, AgentHostCallKindClock, 2)
+			if hostCallLog.Replaying(lines) {
+				var clockFields []str = hostCallLog.Take(lines, AgentHostCallKindClock, 2)
 				seconds = string.ParseDecimalI64(clockFields[1])
 			} else {
 				seconds = time.UnixMilli() / 1000L
 				var overrideCount i32 = state.clockOverrideMgn.Len()
 				if overrideCount > 0 {
-					var overrideIndex i32 = recording.clockOverrideIndex
+					var overrideIndex i32 = hostCallLog.clockOverrideIndex
 					if overrideIndex >= overrideCount {
 						overrideIndex = overrideCount - 1
 					}
 					var clockOverride *AgentClockOverrideDef = state.clockOverrideMgn.Get(state.clockOverrideMgn.GidOfSlot(overrideIndex))
 					seconds = clockOverride.unixSeconds
-					recording.clockOverrideIndex = recording.clockOverrideIndex + 1
+					hostCallLog.clockOverrideIndex = hostCallLog.clockOverrideIndex + 1
 				}
-				if recording.mode == AgentHostCallModeRecord {
-					recording.Append(textState, []str{"clock", i64.str(seconds)})
+				if hostCallLog.mode == AgentHostCallModeRecord {
+					hostCallLog.Append(textState, []str{"clock", i64.str(seconds)})
 				}
 			}
 			var now i32 = dates.SecondsWrap(seconds)
@@ -187,18 +187,18 @@ func agentBuiltinToolCallRunSystemUpdate(state *AgentState) { global AgentHostCa
 		if registered && kind == AgentBuiltinToolKindListDirectory {
 			var listing str = ""
 			var listed bool = false
-			if recording.Replaying(lines) {
-				var listFields []str = recording.Take(lines, AgentHostCallKindDirectoryList, 4)
-				listed = string.EqualityByByteValue(listFields[2], agentHostCallRecordingOutcomeWordFormat(AgentHostCallRecordingOutcomeOk).AgentHostCallRecordingEscapedTextStr)
+			if hostCallLog.Replaying(lines) {
+				var listFields []str = hostCallLog.Take(lines, AgentHostCallKindDirectoryList, 4)
+				listed = string.EqualityByByteValue(listFields[2], agentHostCallLogOutcomeWordFormat(AgentHostCallLogOutcomeOk).AgentHostCallLogEscapedTextStr)
 				listing = listFields[3]
 			} else {
-				listing, listed = agentHostCallLiveDirectoryList(recording.hostClientCommand)
-				if recording.mode == AgentHostCallModeRecord {
-					var listOutcome i32 = AgentHostCallRecordingOutcomeFailed
+				listing, listed = agentHostCallLiveDirectoryList(hostCallLog.hostClientCommand)
+				if hostCallLog.mode == AgentHostCallModeRecord {
+					var listOutcome i32 = AgentHostCallLogOutcomeFailed
 					if listed {
-						listOutcome = AgentHostCallRecordingOutcomeOk
+						listOutcome = AgentHostCallLogOutcomeOk
 					}
-					recording.Append(textState, []str{"dir-list", "/spiffs", agentHostCallRecordingOutcomeWordFormat(listOutcome).AgentHostCallRecordingEscapedTextStr, listing})
+					hostCallLog.Append(textState, []str{"dir-list", "/spiffs", agentHostCallLogOutcomeWordFormat(listOutcome).AgentHostCallLogEscapedTextStr, listing})
 				}
 			}
 			if !listed {
@@ -244,16 +244,16 @@ func agentBuiltinToolCallRunSystemUpdate(state *AgentState) { global AgentHostCa
 			if string.ByteLength(input.AgentBuiltinToolCallInputEchoJsonTextStr) == 0 {
 				input.AgentBuiltinToolCallInputEchoJsonTextStr = "{}"
 			}
-			if recording.Replaying(lines) {
-				var toolFields []str = recording.Take(lines, AgentHostCallKindToolRun, 4)
+			if hostCallLog.Replaying(lines) {
+				var toolFields []str = hostCallLog.Take(lines, AgentHostCallKindToolRun, 4)
 				if !string.EqualityByByteValue(toolFields[1], name) || !string.EqualityByByteValue(toolFields[2], input.AgentBuiltinToolCallInputEchoJsonTextStr) {
-					agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"tool-run of ", name, " ", input.AgentBuiltinToolCallInputEchoJsonTextStr, ", the tape has ", toolFields[1], " ", toolFields[2]})})
+					agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"tool-run of ", name, " ", input.AgentBuiltinToolCallInputEchoJsonTextStr, ", the host call log has ", toolFields[1], " ", toolFields[2]})})
 				}
 				output = toolFields[3]
 			} else {
-				output = agentHostCallLiveCodeToolRun(textState, recording.codeToolCommand, call.identifierName, input).AgentBuiltinToolCallOutputTextStr
-				if recording.mode == AgentHostCallModeRecord {
-					recording.Append(textState, []str{"tool-run", name, input.AgentBuiltinToolCallInputEchoJsonTextStr, output})
+				output = agentHostCallLiveCodeToolRun(textState, hostCallLog.codeToolCommand, call.identifierName, input).AgentBuiltinToolCallOutputTextStr
+				if hostCallLog.mode == AgentHostCallModeRecord {
+					hostCallLog.Append(textState, []str{"tool-run", name, input.AgentBuiltinToolCallInputEchoJsonTextStr, output})
 				}
 			}
 		}

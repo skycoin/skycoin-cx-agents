@@ -4,8 +4,8 @@ package main
 // ++host-calls=live|record|replay. A host call is any operation on the world
 // outside the agent: the clock, a file, a listing, the next inbound
 // message, a model request or a code tool. Live makes the call, record
-// makes it and appends it to the recording, and replay reads its result
-// from the recording instead. Like every kind cx-agent dispatches on, it
+// makes it and appends it to the host call log, and replay reads its result
+// from the host call log instead. Like every kind cx-agent dispatches on, it
 // is an integer, so a choice on a hot path never compares strings.
 const (
 	AgentHostCallModeLive = iota

@@ -10,7 +10,7 @@ func agentRunStageInit(state *AgentState) {
 	state.portReportLineCount = 0
 	texts.StateInit(&state.textState, "port-report.txt", &state.portReportLineCount)
 	dates.StateInit(&state.dateState, "port-report.txt", &state.portReportLineCount)
-	state.hostCallRecordingLineMgn.Init()
+	state.hostCallLogLineMgn.Init()
 	state.clockOverrideMgn.Init()
 	state.chatUserRequestMgn.Init()
 	state.chatTurnMgn.Init()

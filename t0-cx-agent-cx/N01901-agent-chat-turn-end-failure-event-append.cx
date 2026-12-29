@@ -39,9 +39,9 @@ func agentChatTurnEndFailureEventAppend(state *AgentState, turn *AgentChatTurnDe
 			event.unixSeconds = override.unixSeconds
 		}
 	}
-	if mode != AgentHostCallModeLive && state.hostCallRecording.formatCode >= AgentHostCallRecordingFormatTurnFailureEvents {
-		var lines *AgentHostCallRecordingLineMgn = &state.hostCallRecordingLineMgn
-		var hostCallLog *AgentHostCallRecording = &state.hostCallRecording
+	if mode != AgentHostCallModeLive && state.hostCallLog.formatCode >= AgentHostCallLogFormatTurnFailureEvents {
+		var lines *AgentHostCallLogLineMgn = &state.hostCallLogLineMgn
+		var hostCallLog *AgentHostCallLog = &state.hostCallLog
 		var statusText str = "none"
 		if event.llmHttpStatusCode > 0 {
 			statusText = i32.str(event.llmHttpStatusCode)
@@ -54,17 +54,17 @@ func agentChatTurnEndFailureEventAppend(state *AgentState, turn *AgentChatTurnDe
 		if event.llmOutputLimitReached {
 			outputLimitText = "1"
 		}
-		var expected AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: texts.Join([]str{hostCallLog.kindNames[AgentHostCallKindChatTurnFailureEvent].AgentHostCallKindNameStr, "\tturn-index=", i32.str(event.chatTurnIndex), "\toutcome-code=", i32.str(event.outcomeCode), "\tllm-request-failed=", requestFailedText, "\thttp-status=", statusText, "\tllm-requests-sent=", i32.str(event.llmRequestSentCount), "\tlast-llm-request-repeats=", i32.str(event.llmRequestRepeatCount), "\toutput-limit-reached=", outputLimitText, "\tserver-text=", hostCallLog.FieldEscape(event.llmHttpErrorExcerptText.AgentModelHttpErrorExcerptTextStr), "\tunix-seconds="})}
+		var expected AgentHostCallLogEscapedText = AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: texts.Join([]str{hostCallLog.kindNames[AgentHostCallKindChatTurnFailureEvent].AgentHostCallKindNameStr, "\tturn-index=", i32.str(event.chatTurnIndex), "\toutcome-code=", i32.str(event.outcomeCode), "\tllm-request-failed=", requestFailedText, "\thttp-status=", statusText, "\tllm-requests-sent=", i32.str(event.llmRequestSentCount), "\tlast-llm-request-repeats=", i32.str(event.llmRequestRepeatCount), "\toutput-limit-reached=", outputLimitText, "\tserver-text=", hostCallLog.FieldEscape(event.llmHttpErrorExcerptText.AgentModelHttpErrorExcerptTextStr), "\tunix-seconds="})}
 		if mode == AgentHostCallModeRecord {
-			hostCallLog.AppendFullCheck(lines.AgentHostCallRecordingLineMgnFullRead())
-			hostCallLog.LineWrite(lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineAllocate()), AgentHostCallKindChatTurnFailureEvent, expected, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: i64.str(event.unixSeconds)})
+			hostCallLog.AppendFullCheck(lines.AgentHostCallLogLineMgnFullRead())
+			hostCallLog.LineWrite(lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineAllocate()), AgentHostCallKindChatTurnFailureEvent, expected, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: i64.str(event.unixSeconds)})
 		} else {
-			hostCallLog.AgentHostCallRecordingReplayLineRemainingCheck(lines.AgentHostCallRecordingLineMgnCountRead(), AgentHostCallKindChatTurnFailureEvent)
-			var secondsText AgentHostCallRecordingEscapedText = hostCallLog.AgentHostCallRecordingReplayLineTake(lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineGidCompose(hostCallLog.replayPosition)), AgentHostCallKindChatTurnFailureEvent, expected)
-			if string.ByteLength(secondsText.AgentHostCallRecordingEscapedTextStr) == 0 {
+			hostCallLog.AgentHostCallLogReplayLineRemainingCheck(lines.AgentHostCallLogLineMgnCountRead(), AgentHostCallKindChatTurnFailureEvent)
+			var secondsText AgentHostCallLogEscapedText = hostCallLog.AgentHostCallLogReplayLineTake(lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineGidCompose(hostCallLog.replayPosition)), AgentHostCallKindChatTurnFailureEvent, expected)
+			if string.ByteLength(secondsText.AgentHostCallLogEscapedTextStr) == 0 {
 				run.Abort(&state.runState, "a chat-turn-failure-event line needs its time")
 			}
-			event.unixSeconds = string.ParseDecimalI64(secondsText.AgentHostCallRecordingEscapedTextStr)
+			event.unixSeconds = string.ParseDecimalI64(secondsText.AgentHostCallLogEscapedTextStr)
 		}
 	}
 	if !state.chatTurnFailureEventMgn.AgentChatTurnFailureEventMgnFullRead() {

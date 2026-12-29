@@ -7,7 +7,7 @@ import "sys/string"
 // agentRunStageLoad reads the files it names:
 //
 //	++host-calls=MODE           live, record, replay or resume (replay by default)
-//	++recording-file=FILE       the recording (tape.txt)
+//	++recording-file=FILE       the host call log (tape.txt)
 //	++recording-stream=1        record mode writes each line to the file at once
 //	++inbound-file=FILE         messages of live and record mode (inbound.txt)
 //	++clock-override-file=FILE  clock values of live and record mode, one per line
@@ -19,10 +19,10 @@ import "sys/string"
 //
 // The clock values are read in turn and the last one again when used up, so
 // a test can set the clock. In one-shot mode only the final reply is printed
-// (see agentRunStageFinish). Resume replays the recording while it has lines,
-// then goes on in record mode after them.
+// (see agentRunStageFinish). Resume replays the host call log while it has
+// lines, then goes on in record mode after them.
 func agentRunStageSetup(state *AgentState) { global AgentHostCallModeResume
-	var recording *AgentHostCallRecording = &state.hostCallRecording
+	var hostCallLog *AgentHostCallLog = &state.hostCallLog
 	state.oneShotUserRequest.AgentChatUserRequestTextStr = agentSettingsArgumentValueRead(agentSettingsArgumentWordFormat(AgentSettingsArgumentTask), "")
 	var imagePathList str = agentSettingsArgumentValueRead(agentSettingsArgumentWordFormat(AgentSettingsArgumentImagePaths), "")
 	state.imagePathsGiven = string.ByteLength(imagePathList) > 0
@@ -56,17 +56,17 @@ func agentRunStageSetup(state *AgentState) { global AgentHostCallModeResume
 	}
 	var modeWord str = agentSettingsArgumentValueRead(agentSettingsArgumentWordFormat(AgentSettingsArgumentHostCalls), defaultModeWord)
 	var mode i32 = agentHostCallModeResolve(modeWord)
-	recording.recordingFilePath.AgentFileSystemPathHostTextStr = agentSettingsArgumentValueRead(agentSettingsArgumentWordFormat(AgentSettingsArgumentRecordingFile), "tape.txt")
-	recording.hostClientCommand.AgentHostCallCommandLineTextStr = agentSettingsArgumentValueRead(agentSettingsArgumentWordFormat(AgentSettingsArgumentHostClientCommand), "backendstore")
+	hostCallLog.filePath.AgentFileSystemPathHostTextStr = agentSettingsArgumentValueRead(agentSettingsArgumentWordFormat(AgentSettingsArgumentRecordingFile), "tape.txt")
+	hostCallLog.hostClientCommand.AgentHostCallCommandLineTextStr = agentSettingsArgumentValueRead(agentSettingsArgumentWordFormat(AgentSettingsArgumentHostClientCommand), "backendstore")
 	state.modelBackendEndpointUrl = agentModelBackendEndpointUrlBuild(agentSettingsArgumentValueRead(agentSettingsArgumentWordFormat(AgentSettingsArgumentModelBackendUrl), "http://127.0.0.1:18080"))
-	recording.recordingText.AgentHostCallRecordingEscapedTextStr = ""
-	recording.recordingStream = string.EqualityByByteValue(agentSettingsArgumentValueRead(agentSettingsArgumentWordFormat(AgentSettingsArgumentRecordingStream), "0"), "1")
-	recording.resuming = mode == AgentHostCallModeResume
-	recording.lineIndex = 0
-	recording.clockOverrideIndex = 0
-	recording.userRequestLineIndex = 0
-	recording.mode = mode
-	recording.modeWord = modeWord
+	hostCallLog.logText.AgentHostCallLogEscapedTextStr = ""
+	hostCallLog.streamed = string.EqualityByByteValue(agentSettingsArgumentValueRead(agentSettingsArgumentWordFormat(AgentSettingsArgumentRecordingStream), "0"), "1")
+	hostCallLog.resuming = mode == AgentHostCallModeResume
+	hostCallLog.lineIndex = 0
+	hostCallLog.clockOverrideIndex = 0
+	hostCallLog.userRequestLineIndex = 0
+	hostCallLog.mode = mode
+	hostCallLog.modeWord = modeWord
 	state.clockOverrideFilePath.AgentFileSystemPathHostTextStr = agentSettingsArgumentValueRead(agentSettingsArgumentWordFormat(AgentSettingsArgumentClockOverrideFile), "")
 	state.inboundFilePath.AgentFileSystemPathHostTextStr = agentSettingsArgumentValueRead(agentSettingsArgumentWordFormat(AgentSettingsArgumentInboundFile), "inbound.txt")
 }

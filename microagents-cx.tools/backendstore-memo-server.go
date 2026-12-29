@@ -309,9 +309,9 @@ func runServe(args []string) error {
 	memo := flags.Bool("memo", true, "keep each reply in -store and answer from it; false forwards every request live and keeps nothing")
 	provider := flags.String("provider", modelbackend.ProviderAnthropic, "API of -upstream: anthropic (Messages), openai (chat completions, also Ollama and llama.cpp) or openrouter (chat completions)")
 	model := flags.String("model", "", "model every request goes to, instead of the one the port names")
-	cache := flags.Bool("cache", true, "anthropic provider: mark the system prompt of each forwarded request for prompt caching; the store and the tape keep the request unmarked")
+	cache := flags.Bool("cache", true, "anthropic provider: mark the system prompt of each forwarded request for prompt caching; the store and the host call log keep the request unmarked")
 	address := flags.String("listen", "127.0.0.1:0", "listen address")
-	maxTokens := flags.Int("max-tokens", 0, "max_tokens of every forwarded request instead of the port's, 0 keeps the port's; the store and the tape keep the port's request")
+	maxTokens := flags.Int("max-tokens", 0, "max_tokens of every forwarded request instead of the port's, 0 keeps the port's; the store and the host call log keep the port's request")
 	reasoning := flags.String("reasoning", "default", "openrouter provider: off or low sets the reasoning field of every forwarded request, default sends none")
 	addressFile := flags.String("address-file", "", "file that receives the server URL once it listens")
 	upstream := flags.String("upstream", "", "URL of the provider's API that a live request goes to, e.g. "+modelbackend.ProviderDefaultUpstream[modelbackend.ProviderAnthropic]+", "+modelbackend.ProviderDefaultUpstream[modelbackend.ProviderOpenAI]+" or "+modelbackend.ProviderDefaultUpstream[modelbackend.ProviderOpenRouter])
@@ -321,7 +321,7 @@ func runServe(args []string) error {
 	tokenFile := flags.String("token-file", "", "file holding a token every request must carry as its key (Authorization: Bearer or x-api-key); needed for a -listen address that is not loopback, since serve spends the provider key for whoever reaches it")
 	apiVersion := flags.String("api-version", "2023-06-01", "anthropic-version header sent to the anthropic provider")
 	tracePath := flags.String("trace", "", "file that receives an llm event and its tool events per request, the NDJSON trace of skycoin-cx-agents agenttrace-go")
-	tapePath := flags.String("tape", "", "file that receives a net-request and a net-reply tape record per request, for a client that writes no tape")
+	tapePath := flags.String("tape", "", "file that receives a net-request and a net-reply line per request in the form of a host call log, for a client that writes none")
 	metricsPath := flags.String("metrics", "", "file that receives the round times of the requests in the codingbench metrics format")
 	flags.Parse(args)
 	if _, known := modelbackend.ProviderDefaultUpstream[*provider]; !known {
@@ -453,7 +453,7 @@ func runPost(args []string) error {
 // below -root before a replay, which never reads them itself.
 func runImageCheck(args []string) error {
 	flags := flag.NewFlagSet("image-check", flag.ExitOnError)
-	tapePath := flags.String("tape", "tape.txt", "the tape to check")
+	tapePath := flags.String("tape", "tape.txt", "the host call log to check")
 	root := flags.String("root", ".", "folder holding spiffs/")
 	flags.Parse(args)
 	tape, err := os.ReadFile(*tapePath)
@@ -656,8 +656,8 @@ func runImport(args []string) error {
 	flags := flag.NewFlagSet("import", flag.ExitOnError)
 	tapePath := flags.String("tape", "tape.txt", "tape file")
 	storePath := flags.String("store", "store.bolt", "bbolt store file to create")
-	provider := flags.String("provider", modelbackend.ProviderAnthropic, "provider the tape was recorded with, part of the store key")
-	model := flags.String("model", "", "model the tape was recorded with when serve had -model, part of the store key")
+	provider := flags.String("provider", modelbackend.ProviderAnthropic, "provider the host call log was made with, part of the store key")
+	model := flags.String("model", "", "model the host call log was made with when serve had -model, part of the store key")
 	flags.Parse(args)
 	tape, err := os.ReadFile(*tapePath)
 	if err != nil {

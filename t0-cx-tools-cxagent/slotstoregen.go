@@ -77,7 +77,7 @@ var slotStoreKinds = []slotStoreKind{
 		[]string{operationInitialize, operationAllocate, operationGet, operationRelease}},
 	{"AgentLlmHttpCallTiming", 0x08, 1024, true, "N01016-agent-llm-http-call-timing-gid.cx", "N01018-agent-llm-http-call-timing-mgn.cx", "N01028-agent-llm-http-call-timing-initialize-allocate-get-gid-compose-count-read-full-read.cx",
 		[]string{operationInitialize, operationAllocate, operationGet, operationGidCompose, operationCountRead, operationFullRead}},
-	{"AgentHostCallRecordingLine", 0x09, 4096, true, "N00306-agent-host-call-recording-line-gid.cx", "N00308-agent-host-call-recording-line-mgn.cx", "N00311-agent-host-call-recording-line-initialize-allocate-get-gid-compose-count-read-full-read.cx",
+	{"AgentHostCallLogLine", 0x09, 4096, true, "N00306-agent-host-call-log-line-gid.cx", "N00308-agent-host-call-log-line-mgn.cx", "N00311-agent-host-call-log-line-initialize-allocate-get-gid-compose-count-read-full-read.cx",
 		[]string{operationInitialize, operationAllocate, operationGet, operationGidCompose, operationCountRead, operationFullRead}},
 	{"AgentClockOverride", 0x0A, 256, true, "N00802-agent-clock-override-gid.cx", "N00804-agent-clock-override-mgn.cx", "N00805-agent-clock-override-initialize-allocate-get-gid-compose-count-read-full-read.cx",
 		[]string{operationInitialize, operationAllocate, operationGet, operationGidCompose, operationCountRead, operationFullRead}},

@@ -10,18 +10,18 @@ import "texts"
 func tuiAgentTurnRun(userRequest AgentChatUserRequestText) { global gTuiState, gAgentState, TuiTerminalEscapeDim, FemtoChatChannelTelegram
 	var state *AgentState = &gAgentState
 	if state.chatUserRequestsExhausted {
-		tuiLinePrint(TuiTerminalEscapeDim, "the tape holds no further message")
+		tuiLinePrint(TuiTerminalEscapeDim, "the host call log holds no further message")
 		return
 	}
 	gTuiState.turnCount = gTuiState.turnCount + 1
 	gTuiState.turnModelRoundCount = 0
-	var lines []AgentHostCallRecordingEscapedText
-	lines = append(lines, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: texts.Join([]str{FemtoChatChannelTelegram.AgentChatChannelNameStr, "\t1\t", state.hostCallRecording.FieldEscape(userRequest.AgentChatUserRequestTextStr)})})
-	state.hostCallRecording.userRequestLines = lines
-	state.hostCallRecording.userRequestLineIndex = 0
+	var lines []AgentHostCallLogEscapedText
+	lines = append(lines, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: texts.Join([]str{FemtoChatChannelTelegram.AgentChatChannelNameStr, "\t1\t", state.hostCallLog.FieldEscape(userRequest.AgentChatUserRequestTextStr)})})
+	state.hostCallLog.userRequestLines = lines
+	state.hostCallLog.userRequestLineIndex = 0
 	agentChatUserRequestTakeSystemUpdate(state)
 	if state.chatUserRequestsExhausted {
-		tuiLinePrint(TuiTerminalEscapeDim, "the tape holds no further message")
+		tuiLinePrint(TuiTerminalEscapeDim, "the host call log holds no further message")
 		return
 	}
 	for state.chatTurnGid.AgentChatTurnGidI64 != 0L {

@@ -17,7 +17,7 @@ import "sys/time"
 // agentChatTurnLlmRequestRepeatSchedule allows one. A reply that reached the
 // output limit of the LLM may end in a cut tool call, so none of its calls
 // runs. The token counts of the usage object go into the reply and the
-// recording.
+// host call log.
 func agentLlmReplyParseSystemUpdate(state *AgentState) {
 	if state.chatTurnGid.AgentChatTurnGidI64 == 0L {
 		return
@@ -28,10 +28,10 @@ func agentLlmReplyParseSystemUpdate(state *AgentState) {
 	}
 	var reply *AgentLlmReplyDef = state.llmReplyMgn.AgentLlmReplyGet(turn.llmReplyGid)
 	var parsed bool = false
-	var firstFormat bool = state.hostCallRecording.formatCode < AgentHostCallRecordingFormatConversationKept
+	var firstFormat bool = state.hostCallLog.formatCode < AgentHostCallLogFormatConversationKept
 	var llmContextFull bool = false
 	var builtinToolCallsTooMany bool = false
-	var repeatsKnown bool = state.hostCallRecording.formatCode >= AgentHostCallRecordingFormatRequestRepeats
+	var repeatsKnown bool = state.hostCallLog.formatCode >= AgentHostCallLogFormatRequestRepeats
 	agentLlmReplyRetryAfterRecord(state, reply)
 	if reply.httpStatusCode == 200 {
 		var body AgentLlmHttpResponseBodyJsonText = reply.responseBodyJsonText

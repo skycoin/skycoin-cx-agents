@@ -4,37 +4,37 @@ import "texts"
 import "sys/string"
 import "sys/os"
 
-// Replaying reports whether a host call is served from the tape: in a
-// replay, and in a resume while the tape has lines left. The methods read
-// the tape lines of the append-only lines by slot in place, so each stays
-// a leaf.
-func (recording *AgentHostCallRecording) Replaying(lines *AgentHostCallRecordingLineMgn) (replaying bool) { global AgentHostCallModeReplay
-	replaying = recording.mode == AgentHostCallModeReplay || (recording.resuming && recording.lineIndex < lines.count)
+// Replaying reports whether a host call is served from the host call log: in a
+// replay, and in a resume while the host call log has lines left. The methods
+// read the append-only host call log lines by slot in place, so
+// each stays a leaf.
+func (hostCallLog *AgentHostCallLog) Replaying(lines *AgentHostCallLogLineMgn) (replaying bool) { global AgentHostCallModeReplay
+	replaying = hostCallLog.mode == AgentHostCallModeReplay || (hostCallLog.resuming && hostCallLog.lineIndex < lines.count)
 }
 
-// KindPeek returns the kind of the next unread tape line and the word it
-// starts with, or AgentHostCallKindUnknown and "" at the end. A net-image line
-// is skipped: the client that attached the image wrote it, and the host
-// checks it against the file before a replay starts.
-func (recording *AgentHostCallRecording) KindPeek(lines *AgentHostCallRecordingLineMgn) (kind i32, kindName AgentHostCallKindName) {
-	var kindNames []str = []str{"inbound", "inbound-end", "file-read", "file-write", "file-append", "dir-list", "clock", "net-request", "net-reply", "tool-run"}
+// KindPeek returns the kind of the next unread host call log line and the
+// word it starts with, or AgentHostCallKindUnknown and "" at the end. A
+// net-image line is skipped: the client that attached the image wrote it, and
+// the host checks it against the file before a replay starts.
+func (hostCallLog *AgentHostCallLog) KindPeek(lines *AgentHostCallLogLineMgn) (kind i32, kindName AgentHostCallKindName) {
+	var kindNames []str = []str{"inbound", "inbound-end", "clock", "net-request", "net-reply"}
 	kind = AgentHostCallKindUnknown
 	kindName.AgentHostCallKindNameStr = ""
 	var skipping bool = true
 	for skipping {
 		skipping = false
-		if recording.lineIndex < lines.count {
-			var next str = lines.objects[recording.lineIndex].lineEscapedText.AgentHostCallRecordingEscapedTextStr
+		if hostCallLog.lineIndex < lines.count {
+			var next str = lines.objects[hostCallLog.lineIndex].lineEscapedText.AgentHostCallLogEscapedTextStr
 			if string.ByteLength(next) > 10 {
 				if string.EqualityByByteValue(string.SubstringByByteRange(next, 0, 10), "net-image\t") {
-					recording.lineIndex = recording.lineIndex + 1
+					hostCallLog.lineIndex = hostCallLog.lineIndex + 1
 					skipping = true
 				}
 			}
 		}
 	}
-	if recording.lineIndex < lines.count {
-		var line str = lines.objects[recording.lineIndex].lineEscapedText.AgentHostCallRecordingEscapedTextStr
+	if hostCallLog.lineIndex < lines.count {
+		var line str = lines.objects[hostCallLog.lineIndex].lineEscapedText.AgentHostCallLogEscapedTextStr
 		var tab i32 = string.ByteIndexOfFirstSubstring(line, "\t")
 		kindName.AgentHostCallKindNameStr = line
 		if tab >= 0 {
@@ -48,19 +48,20 @@ func (recording *AgentHostCallRecording) KindPeek(lines *AgentHostCallRecordingL
 	}
 }
 
-// Take reads the next tape line, which must be of kind and have fieldCount
-// fields, as KindPeek finds it, and returns its fields unescaped. Anything
-// else means the replay left the tape, and the run stops with FATAL.
-func (recording *AgentHostCallRecording) Take(lines *AgentHostCallRecordingLineMgn, kind i32, fieldCount i32) (fields []str) {
-	var kindNames []str = []str{"inbound", "inbound-end", "file-read", "file-write", "file-append", "dir-list", "clock", "net-request", "net-reply", "tool-run", ""}
+// Take reads the next host call log line, which must be of kind and have
+// fieldCount fields, as KindPeek finds it, and returns its fields unescaped.
+// Anything else means the replay left the host call log, and the run stops
+// with FATAL.
+func (hostCallLog *AgentHostCallLog) Take(lines *AgentHostCallLogLineMgn, kind i32, fieldCount i32) (fields []str) {
+	var kindNames []str = []str{"inbound", "inbound-end", "clock", "net-request", "net-reply", ""}
 	var skipping bool = true
 	for skipping {
 		skipping = false
-		if recording.lineIndex < lines.count {
-			var next str = lines.objects[recording.lineIndex].lineEscapedText.AgentHostCallRecordingEscapedTextStr
+		if hostCallLog.lineIndex < lines.count {
+			var next str = lines.objects[hostCallLog.lineIndex].lineEscapedText.AgentHostCallLogEscapedTextStr
 			if string.ByteLength(next) > 10 {
 				if string.EqualityByByteValue(string.SubstringByByteRange(next, 0, 10), "net-image\t") {
-					recording.lineIndex = recording.lineIndex + 1
+					hostCallLog.lineIndex = hostCallLog.lineIndex + 1
 					skipping = true
 				}
 			}
@@ -69,8 +70,8 @@ func (recording *AgentHostCallRecording) Take(lines *AgentHostCallRecordingLineM
 	var found i32 = AgentHostCallKindUnknown
 	var foundName str = ""
 	var line str = ""
-	if recording.lineIndex < lines.count {
-		line = lines.objects[recording.lineIndex].lineEscapedText.AgentHostCallRecordingEscapedTextStr
+	if hostCallLog.lineIndex < lines.count {
+		line = lines.objects[hostCallLog.lineIndex].lineEscapedText.AgentHostCallLogEscapedTextStr
 		var tab i32 = string.ByteIndexOfFirstSubstring(line, "\t")
 		foundName = line
 		if tab >= 0 {
@@ -83,7 +84,7 @@ func (recording *AgentHostCallRecording) Take(lines *AgentHostCallRecordingLineM
 		}
 	}
 	if found != kind {
-		string.PrintLine(texts.Join([]str{"FATAL tape record ", i32.str(recording.lineIndex + 1), " is '", foundName, "', the port asked for '", kindNames[kind], "'"}))
+		string.PrintLine(texts.Join([]str{"FATAL host call log line ", i32.str(hostCallLog.lineIndex + 1), " is '", foundName, "', the port asked for '", kindNames[kind], "'"}))
 		os.Exit(3)
 	}
 	var rest str = line
@@ -116,16 +117,17 @@ func (recording *AgentHostCallRecording) Take(lines *AgentHostCallRecordingLineM
 		fields = append(fields, string.Concatenation(plain, field))
 	}
 	if len(fields) != fieldCount {
-		string.PrintLine(texts.Join([]str{"FATAL tape record ", i32.str(recording.lineIndex + 1), " has ", i32.str(len(fields)), " fields, want ", i32.str(fieldCount)}))
+		string.PrintLine(texts.Join([]str{"FATAL host call log line ", i32.str(hostCallLog.lineIndex + 1), " has ", i32.str(len(fields)), " fields, want ", i32.str(fieldCount)}))
 		os.Exit(3)
 	}
-	recording.lineIndex = recording.lineIndex + 1
+	hostCallLog.lineIndex = hostCallLog.lineIndex + 1
 }
 
-// Append adds a line of fields to the tape of a record run, each escaped to
-// fit one tab separated field, and with ++recording-stream=1 writes it to
-// the tape file at once, so a process that is ended leaves every line.
-func (recording *AgentHostCallRecording) Append(textState *texts.State, fields []str) {
+// Append adds a line of fields to the host call log of a record run, each
+// escaped to fit one tab separated field, and with ++recording-stream=1
+// writes it to the host call log file at once, so a process that is ended
+// leaves every line.
+func (hostCallLog *AgentHostCallLog) Append(textState *texts.State, fields []str) {
 	var line str = ""
 	for fieldIndex := 0; fieldIndex < len(fields); fieldIndex++ {
 		if fieldIndex > 0 {
@@ -154,17 +156,17 @@ func (recording *AgentHostCallRecording) Append(textState *texts.State, fields [
 		}
 		line = string.Concatenation(line, string.SubstringByByteRange(s, runStart, count))
 	}
-	recording.recordingText.AgentHostCallRecordingEscapedTextStr = string.Concatenation(recording.recordingText.AgentHostCallRecordingEscapedTextStr, string.Concatenation(line, "\n"))
-	if recording.recordingStream {
-		if !os.WriteUI8Slice(recording.recordingFileHandle, texts.BytesConvert(textState, string.Concatenation(line, "\n"))) {
-			string.PrintLine(string.Concatenation("FATAL cannot write tape ", recording.recordingFilePath.AgentFileSystemPathHostTextStr))
+	hostCallLog.logText.AgentHostCallLogEscapedTextStr = string.Concatenation(hostCallLog.logText.AgentHostCallLogEscapedTextStr, string.Concatenation(line, "\n"))
+	if hostCallLog.streamed {
+		if !os.WriteUI8Slice(hostCallLog.fileHandle, texts.BytesConvert(textState, string.Concatenation(line, "\n"))) {
+			string.PrintLine(string.Concatenation("FATAL cannot write host call log ", hostCallLog.filePath.AgentFileSystemPathHostTextStr))
 			os.Exit(3)
 		}
 	}
 }
 
-// FieldEscape makes s fit one tab separated field of one tape line.
-func (recording *AgentHostCallRecording) FieldEscape(s str) (escaped str) {
+// FieldEscape makes s fit one tab separated field of one host call log line.
+func (hostCallLog *AgentHostCallLog) FieldEscape(s str) (escaped str) {
 	var count i32 = string.ByteLength(s)
 	var runStart i32 = 0
 	escaped = ""
@@ -189,9 +191,9 @@ func (recording *AgentHostCallRecording) FieldEscape(s str) (escaped str) {
 	escaped = string.Concatenation(escaped, string.SubstringByByteRange(s, runStart, count))
 }
 
-// LineFieldsSplit splits one line in the escaped field form of the tape
-// at its tabs and unescapes each field.
-func (recording *AgentHostCallRecording) LineFieldsSplit(line str) (fields []str) {
+// LineFieldsSplit splits one line in the escaped field form of the host call
+// log at its tabs and unescapes each field.
+func (hostCallLog *AgentHostCallLog) LineFieldsSplit(line str) (fields []str) {
 	var rest str = line
 	var more bool = true
 	for more {

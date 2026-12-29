@@ -21,8 +21,8 @@ func agentChatTurnEndSystemUpdate(state *AgentState) { global AgentHostCallModeR
 	if turn.phaseCode != AgentChatTurnPhaseTurnEnd {
 		return
 	}
-	var recording *AgentHostCallRecording = &state.hostCallRecording
-	var lines *AgentHostCallRecordingLineMgn = &state.hostCallRecordingLineMgn
+	var hostCallLog *AgentHostCallLog = &state.hostCallLog
+	var lines *AgentHostCallLogLineMgn = &state.hostCallLogLineMgn
 	var textState *texts.State = &state.textState
 	if turn.llmReplyGid.AgentLlmReplyGidI64 != 0L {
 		var reply *AgentLlmReplyDef = state.llmReplyMgn.Get(turn.llmReplyGid)
@@ -50,8 +50,8 @@ func agentChatTurnEndSystemUpdate(state *AgentState) { global AgentHostCallModeR
 		var contents []str = []str{userRequest.content.AgentChatUserRequestTextStr, turn.outputText.AgentModelOutputTextStr}
 		for roleIndex := 0; roleIndex < 2; roleIndex++ {
 			var opened bool = false
-			if recording.Replaying(lines) {
-				peekedKind, peekedKindName := recording.KindPeek(lines)
+			if hostCallLog.Replaying(lines) {
+				peekedKind, peekedKindName := hostCallLog.KindPeek(lines)
 				opened = peekedKind == AgentHostCallKindClock
 			} else {
 				existing, existingFound := os.ReadAllText(local)
@@ -62,36 +62,36 @@ func agentChatTurnEndSystemUpdate(state *AgentState) { global AgentHostCallModeR
 			}
 			if opened {
 				var seconds i64 = 0L
-				if recording.Replaying(lines) {
-					var clockFields []str = recording.Take(lines, AgentHostCallKindClock, 2)
+				if hostCallLog.Replaying(lines) {
+					var clockFields []str = hostCallLog.Take(lines, AgentHostCallKindClock, 2)
 					seconds = string.ParseDecimalI64(clockFields[1])
 				} else {
 					seconds = time.UnixMilli() / 1000L
 					var overrideCount i32 = state.clockOverrideMgn.Len()
 					if overrideCount > 0 {
-						var overrideIndex i32 = recording.clockOverrideIndex
+						var overrideIndex i32 = hostCallLog.clockOverrideIndex
 						if overrideIndex >= overrideCount {
 							overrideIndex = overrideCount - 1
 						}
 						var clockOverride *AgentClockOverrideDef = state.clockOverrideMgn.Get(state.clockOverrideMgn.GidOfSlot(overrideIndex))
 						seconds = clockOverride.unixSeconds
-						recording.clockOverrideIndex = recording.clockOverrideIndex + 1
+						hostCallLog.clockOverrideIndex = hostCallLog.clockOverrideIndex + 1
 					}
-					if recording.mode == AgentHostCallModeRecord {
-						recording.Append(textState, []str{"clock", i64.str(seconds)})
+					if hostCallLog.mode == AgentHostCallModeRecord {
+						hostCallLog.Append(textState, []str{"clock", i64.str(seconds)})
 					}
 				}
 				var epoch i32 = dates.SecondsWrap(seconds)
 				var sessionLine str = texts.Join([]str{"{\"role\":", texts.JsonStringQuote(textState, agentModelConversationEntryRoleWordFormat(roles[roleIndex])), ",\"content\":", texts.JsonStringQuote(textState, contents[roleIndex]), ",\"ts\":", i32.str(epoch), "}\n"})
-				if recording.Replaying(lines) {
-					var appendFields []str = recording.Take(lines, AgentHostCallKindFileAppend, 3)
+				if hostCallLog.Replaying(lines) {
+					var appendFields []str = hostCallLog.Take(lines, AgentHostCallKindFileAppend, 3)
 					if !string.EqualityByByteValue(appendFields[1], path) {
-						agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"file-append to '", path, "', the tape has '", appendFields[1], "'"})})
+						agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"file-append to '", path, "', the host call log has '", appendFields[1], "'"})})
 					}
 					if !string.EqualityByByteValue(appendFields[2], sessionLine) {
-						agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"file-append to '", path, "' differs from the tape"})})
+						agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"file-append to '", path, "' differs from the host call log"})})
 					}
-					if recording.replayFileWrites {
+					if hostCallLog.replayFileWrites {
 						replayExisting, replayFound := os.ReadAllText(local)
 						if !replayFound {
 							replayExisting = ""
@@ -104,8 +104,8 @@ func agentChatTurnEndSystemUpdate(state *AgentState) { global AgentHostCallModeR
 						sessionExisting = ""
 					}
 					var appended bool = agentFileSystemHostFileWrite(textState, AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: local}, string.Concatenation(sessionExisting, sessionLine))
-					if recording.mode == AgentHostCallModeRecord {
-						recording.Append(textState, []str{"file-append", path, sessionLine})
+					if hostCallLog.mode == AgentHostCallModeRecord {
+						hostCallLog.Append(textState, []str{"file-append", path, sessionLine})
 					}
 				}
 			}

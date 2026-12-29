@@ -7,10 +7,10 @@ import "sys/string"
 // message. When the same request would fail again it names what helps instead.
 // A one-shot run ends after its message, so its failed request can only be sent
 // again from its host call log. The replay of a host call log before
-// AgentHostCallRecordingFormatTurnFailureEvents gives the text of those runs.
+// AgentHostCallLogFormatTurnFailureEvents gives the text of those runs.
 func agentChatTurnFailureAdviceTextCompose(event *AgentChatTurnFailureEventDef, formatCode i32, oneShot bool, hostCallLogKept bool) (advice str) {
 	var lasting bool = event.outcomeCode == AgentChatTurnOutcomeLlmServerErrorLasting
-	if formatCode < AgentHostCallRecordingFormatTurnFailureEvents {
+	if formatCode < AgentHostCallLogFormatTurnFailureEvents {
 		advice = " Your message and the results of the tools stay in the conversation. Write \"continue\" to try again."
 		if lasting || event.outcomeCode == AgentChatTurnOutcomeLlmRequestNotSent {
 			advice = " Your message and the results of the tools stay in the conversation. Write \"continue\" when the cause is removed, or send /new to start a new conversation."

@@ -7,9 +7,9 @@ import "sys/time"
 
 // json-bench-zclaw.cx measures the JSON layer of zclaw. It is compiled with
 // every file of the agent but its -main.cx, see json-bench.sh. It replays one
-// test tape (++recording-file) through the tick systems, takes the recorded
-// requests, replies and messages from the tape, and runs one part
-// ++bench-iterations times:
+// test host call log (++recording-file) through the tick systems, takes the
+// recorded requests, replies and messages from the host call log, and runs
+// one part ++bench-iterations times:
 //   build      texts.JsonPrint of every recorded request, a body of the size the HTTP call system encodes
 //   parse      texts.JsonParse of every recorded 200 reply, the one decode of the reply parse system
 //   system     texts.JsonStringQuote of the system prompt of every request
@@ -56,9 +56,9 @@ func main() { global gAgentState, ZclawMemoryStoreKeyRateLimitDayCount
 	var bodies []str
 	var replies []str
 	var messageTexts []str
-	for i := 0; i < state.hostCallRecordingLineMgn.AgentHostCallRecordingLineMgnCountRead(); i++ {
-		var line *AgentHostCallRecordingLineDef = &state.hostCallRecordingLineMgn.objects[i]
-		var fields []str = state.hostCallRecording.LineFieldsSplit(line.lineEscapedText.AgentHostCallRecordingEscapedTextStr)
+	for i := 0; i < state.hostCallLogLineMgn.AgentHostCallLogLineMgnCountRead(); i++ {
+		var line *AgentHostCallLogLineDef = &state.hostCallLogLineMgn.objects[i]
+		var fields []str = state.hostCallLog.LineFieldsSplit(line.lineEscapedText.AgentHostCallLogEscapedTextStr)
 		if string.EqualityByByteValue(fields[0], "net-request") {
 			bodies = append(bodies, fields[2])
 		} else if string.EqualityByByteValue(fields[0], "net-reply") && string.EqualityByByteValue(fields[1], "200") {

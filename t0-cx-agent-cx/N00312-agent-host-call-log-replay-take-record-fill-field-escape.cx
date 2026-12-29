@@ -1,0 +1,112 @@
+package main
+
+import "run"
+import "texts"
+import "sys/string"
+
+// Init fills the names of the host call kinds, once at start, and keeps
+// runState to stop the run with.
+func (hostCallLog *AgentHostCallLog) Init(runState run.State) {
+	hostCallLog.runState = runState
+	hostCallLog.formatCode = AgentHostCallLogFormatCurrent
+	hostCallLog.kindNames[AgentHostCallKindInbound].AgentHostCallKindNameStr = "inbound"
+	hostCallLog.kindNames[AgentHostCallKindInboundEnd].AgentHostCallKindNameStr = "inbound-end"
+	hostCallLog.kindNames[AgentHostCallKindFileRead].AgentHostCallKindNameStr = "file-read"
+	hostCallLog.kindNames[AgentHostCallKindFileWrite].AgentHostCallKindNameStr = "file-write"
+	hostCallLog.kindNames[AgentHostCallKindFileAppend].AgentHostCallKindNameStr = "file-append"
+	hostCallLog.kindNames[AgentHostCallKindDirectoryList].AgentHostCallKindNameStr = "dir-list"
+	hostCallLog.kindNames[AgentHostCallKindClock].AgentHostCallKindNameStr = "clock"
+	hostCallLog.kindNames[AgentHostCallKindNetRequest].AgentHostCallKindNameStr = "net-request"
+	hostCallLog.kindNames[AgentHostCallKindNetReply].AgentHostCallKindNameStr = "net-reply"
+	hostCallLog.kindNames[AgentHostCallKindToolRun].AgentHostCallKindNameStr = "tool-run"
+	hostCallLog.kindNames[AgentHostCallKindNetImage].AgentHostCallKindNameStr = "net-image"
+	hostCallLog.kindNames[AgentHostCallKindLogFormat].AgentHostCallKindNameStr = "recording-format"
+	hostCallLog.kindNames[AgentHostCallKindNetTokenCount].AgentHostCallKindNameStr = "net-token-count"
+	hostCallLog.kindNames[AgentHostCallKindNetPrefixCacheMiss].AgentHostCallKindNameStr = "net-prefix-cache-miss"
+	hostCallLog.kindNames[AgentHostCallKindNetRetryAfter].AgentHostCallKindNameStr = "net-retry-after"
+	hostCallLog.kindNames[AgentHostCallKindNetRequestRepeat].AgentHostCallKindNameStr = "net-request-repeat"
+	hostCallLog.kindNames[AgentHostCallKindChatTurnFailureEvent].AgentHostCallKindNameStr = "chat-turn-failure-event"
+	hostCallLog.kindNames[AgentHostCallKindUnknown].AgentHostCallKindNameStr = "unknown"
+}
+
+// AgentHostCallLogReplayLineRemainingCheck stops a replay that asks
+// for a line of kind past the last of lineCount lines. The caller then gets
+// the line at replayPosition from the line manager and hands it to
+// AgentHostCallLogReplayLineTake.
+func (hostCallLog *AgentHostCallLog) AgentHostCallLogReplayLineRemainingCheck(lineCount i32, kind i32) {
+	if hostCallLog.replayPosition >= lineCount {
+		run.Abort(&hostCallLog.runState, string.Concatenation("the host call log ended, cx-agent asked for ", hostCallLog.kindNames[kind].AgentHostCallKindNameStr))
+	}
+}
+
+// AgentHostCallLogReplayLineTake reads recorded, the line at
+// replayPosition of a replay. It must be of kind and start with expected,
+// which is the kind name and the fields the agent knows, each escaped and
+// followed by its tab. It returns the rest of the line, still escaped.
+// Anything else means the replay left the host call log.
+func (hostCallLog *AgentHostCallLog) AgentHostCallLogReplayLineTake(recorded *AgentHostCallLogLineDef, kind i32, expected AgentHostCallLogEscapedText) (rest AgentHostCallLogEscapedText) {
+	var position i32 = hostCallLog.replayPosition
+	var line AgentHostCallLogEscapedText = recorded.lineEscapedText
+	var recordedKind i32 = recorded.kindCode
+	if recordedKind != kind {
+		run.Abort(&hostCallLog.runState, texts.Join([]str{"host call log line ", i32.str(position + 1), " is '", hostCallLog.kindNames[recordedKind].AgentHostCallKindNameStr, "', cx-agent asked for '", hostCallLog.kindNames[kind].AgentHostCallKindNameStr, "'"}))
+	}
+	if !texts.StartsWith(line.AgentHostCallLogEscapedTextStr, expected.AgentHostCallLogEscapedTextStr) {
+		run.Abort(&hostCallLog.runState, texts.Join([]str{"host call log line ", i32.str(position + 1), " (", hostCallLog.kindNames[kind].AgentHostCallKindNameStr, ") differs from what cx-agent did at byte ", i32.str(texts.FirstDifferenceFind(line.AgentHostCallLogEscapedTextStr, expected.AgentHostCallLogEscapedTextStr)), " of the line"}))
+	}
+	rest.AgentHostCallLogEscapedTextStr = string.SubstringByByteRange(line.AgentHostCallLogEscapedTextStr, string.ByteLength(expected.AgentHostCallLogEscapedTextStr), string.ByteLength(line.AgentHostCallLogEscapedTextStr))
+	hostCallLog.replayPosition = position + 1
+}
+
+// AppendFullCheck stops a record run whose line manager is full. The caller
+// then allocates the line and hands it to LineWrite.
+func (hostCallLog *AgentHostCallLog) AppendFullCheck(full bool) {
+	if full {
+		run.Abort(&hostCallLog.runState, string.Concatenation("the host call log holds more lines than ", i32.str(AgentHostCallLogLineCapacity)))
+	}
+}
+
+// LineWrite fills appended, a new line of a record run: expected, as
+// AgentHostCallLogReplayLineTake takes it, followed by rest.
+func (hostCallLog *AgentHostCallLog) LineWrite(appended *AgentHostCallLogLineDef, kind i32, expected AgentHostCallLogEscapedText, rest AgentHostCallLogEscapedText) {
+	appended.kindCode = kind
+	appended.lineEscapedText.AgentHostCallLogEscapedTextStr = string.Concatenation(expected.AgentHostCallLogEscapedTextStr, rest.AgentHostCallLogEscapedTextStr)
+}
+
+// FieldEscape makes text fit one tab separated field of a host call log line:
+// backslash, newline, tab and carriage return become \\ \n \t \r.
+func (hostCallLog *AgentHostCallLog) FieldEscape(text str) (escaped str) {
+	escaped = texts.ReplaceAll(text, "\\", "\\\\")
+	escaped = texts.ReplaceAll(escaped, "\n", "\\n")
+	escaped = texts.ReplaceAll(escaped, "\t", "\\t")
+	escaped = texts.ReplaceAll(escaped, "\r", "\\r")
+}
+
+// FieldUnescape undoes FieldEscape, from left to right.
+func (hostCallLog *AgentHostCallLog) FieldUnescape(text str) (plain str) {
+	var at i32 = string.ByteIndexOfFirstSubstring(text, "\\")
+	plain = text
+	if at < 0 {
+		return
+	}
+	var rest str = text
+	plain = ""
+	for at >= 0 {
+		plain = string.Concatenation(plain, string.SubstringByByteRange(rest, 0, at))
+		// string on hot path: (replay) the escape code is compared as a one byte
+		// str, once per escape of a host call log line
+		var code str = string.SubstringByByteRange(rest, at + 1, at + 2)
+		if string.EqualityByByteValue(code, "n") {
+			plain = string.Concatenation(plain, "\n")
+		} else if string.EqualityByByteValue(code, "t") {
+			plain = string.Concatenation(plain, "\t")
+		} else if string.EqualityByByteValue(code, "r") {
+			plain = string.Concatenation(plain, "\r")
+		} else {
+			plain = string.Concatenation(plain, code)
+		}
+		rest = string.SubstringByByteRange(rest, at + 2, string.ByteLength(rest))
+		at = string.ByteIndexOfFirstSubstring(rest, "\\")
+	}
+	plain = string.Concatenation(plain, rest)
+}

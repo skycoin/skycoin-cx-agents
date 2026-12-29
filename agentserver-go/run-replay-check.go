@@ -34,7 +34,7 @@ func (s *server) replayTurn(runRecord api.Run, n int, executor string) (api.Chec
 	t := runRecord.Turns[n-1]
 	tape, err := os.ReadFile(filepath.Join(s.runDir(runRecord.Identifier), fmt.Sprintf("turn-%d.tape", n)))
 	if err != nil {
-		return values, "", api.ErrorMake(api.CodeRunStateInvalid, "turn %d of run %s has no tape (mode %s)", n, runRecord.Identifier, runRecord.Mode)
+		return values, "", api.ErrorMake(api.CodeRunStateInvalid, "turn %d of run %s has no host call log (mode %s)", n, runRecord.Identifier, runRecord.Mode)
 	}
 	scratch, err := os.MkdirTemp(filepath.Join(s.stateFolder, "scratch"), "replay-")
 	if err != nil {
@@ -70,7 +70,7 @@ func (s *server) replayTurn(runRecord api.Run, n int, executor string) (api.Chec
 	}
 	if len(t.Images) > 0 {
 		if err := modelbackend.ImageTapeCheck(tape, scratch); err != nil {
-			return values, "", api.ErrorMake(api.CodeRunStateInvalid, "turn %d: the images differ from the recording: %v", n, err)
+			return values, "", api.ErrorMake(api.CodeRunStateInvalid, "turn %d: the images differ from the host call log: %v", n, err)
 		}
 		args = append(args, "++image-paths="+strings.Join(t.Images, ","))
 	}
@@ -227,7 +227,7 @@ func replayable(runRecord api.Run) error {
 		return api.ErrorMake(api.CodeRunStateInvalid, "run %s is %s, replay it when it is done", runRecord.Identifier, runRecord.State)
 	}
 	if runRecord.Mode == api.ModeLive {
-		return api.ErrorMake(api.CodeRunStateInvalid, "run %s ran in live mode and has no tapes", runRecord.Identifier)
+		return api.ErrorMake(api.CodeRunStateInvalid, "run %s ran in live mode and has no host call logs", runRecord.Identifier)
 	}
 	if len(runRecord.Turns) == 0 {
 		return api.ErrorMake(api.CodeRunStateInvalid, "run %s has no turn", runRecord.Identifier)

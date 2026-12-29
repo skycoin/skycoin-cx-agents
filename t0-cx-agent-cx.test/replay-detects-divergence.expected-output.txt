@@ -10,4 +10,4 @@ Stub 798ea0fa5038: the tools returned 1 result(s):
 tab	here "quoted" back\slash é ✓  esc 😀
 for i < 10 && j > 2
 
-FATAL tape record 18 (net-request) differs from what cx-agent did at byte 4314 of the line
+FATAL host call log line 18 (net-request) differs from what cx-agent did at byte 4314 of the line

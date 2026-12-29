@@ -1,0 +1,26 @@
+package main
+
+// AgentHostCallLog is how the host calls are served and the host call log they
+// are recorded on: mode is an AgentHostCallMode, chosen by the ++host-calls
+// word modeWord, and a replay or a resume reads
+// the host call log lines of AgentHostCallLogLineMgn from lineIndex on. A
+// record run keeps logText and with ++recording-stream=1 also writes
+// each line to fileHandle at once. clockOverrideIndex is the next
+// ++clock-override-file value. userRequestLines are the lines of the
+// inbound file, in the escaped field form of the host call log.
+type AgentHostCallLog struct {
+	mode i32
+	modeWord str
+	resuming bool
+	replayFileWrites bool
+	filePath AgentFileSystemPathHostText
+	logText AgentHostCallLogEscapedText
+	streamed bool
+	fileHandle i32
+	lineIndex i32
+	clockOverrideIndex i32
+	userRequestLines []AgentHostCallLogEscapedText
+	userRequestLineIndex i32
+	hostClientCommand AgentHostCallCommandLineText
+	codeToolCommand AgentHostCallCommandLineText
+}

@@ -1,0 +1,14 @@
+package main
+
+// agentHostCallLogOutcomeWordFormat returns the word a host call log line
+// holds for an AgentHostCallLogOutcomeCode: found, missing, ok or failed.
+func agentHostCallLogOutcomeWordFormat(code i32) (word AgentHostCallLogEscapedText) {
+	word.AgentHostCallLogEscapedTextStr = "failed"
+	if code == AgentHostCallLogOutcomeFound {
+		word.AgentHostCallLogEscapedTextStr = "found"
+	} else if code == AgentHostCallLogOutcomeMissing {
+		word.AgentHostCallLogEscapedTextStr = "missing"
+	} else if code == AgentHostCallLogOutcomeOk {
+		word.AgentHostCallLogEscapedTextStr = "ok"
+	}
+}

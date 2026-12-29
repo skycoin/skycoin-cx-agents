@@ -112,7 +112,7 @@ func TestFunctionalImageTapeCheck(t *testing.T) {
 	}
 	imageFileWrite(t, root, "images/a.png", 100)
 	err := ImageTapeCheck(tape, root)
-	if err == nil || !strings.Contains(err.Error(), "the tape recorded "+hexSHA256(data)) {
+	if err == nil || !strings.Contains(err.Error(), "the host call log has "+hexSHA256(data)) {
 		t.Fatalf("changed image: %v", err)
 	}
 	if err := os.Remove(filepath.Join(root, "spiffs", "images", "a.png")); err != nil {

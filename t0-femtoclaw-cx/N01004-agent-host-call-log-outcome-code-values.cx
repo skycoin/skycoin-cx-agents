@@ -1,0 +1,11 @@
+package main
+
+// AgentHostCallLogOutcomeCode is the outcome of a file host call. A
+// host call log line holds it as the word agentHostCallLogOutcomeWordFormat
+// gives.
+const (
+	AgentHostCallLogOutcomeFound = iota
+	AgentHostCallLogOutcomeMissing
+	AgentHostCallLogOutcomeOk
+	AgentHostCallLogOutcomeFailed
+)

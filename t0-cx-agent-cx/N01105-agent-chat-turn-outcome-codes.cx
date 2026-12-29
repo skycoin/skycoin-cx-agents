@@ -3,7 +3,7 @@ package main
 // AgentChatTurnOutcomeCode is how a turn ended, which picks its reply and,
 // for a failed turn, the cause in its event. The host call log holds these
 // numbers, so a new one goes to the end. The replay of a
-// recording before AgentHostCallRecordingFormatRequestRepeats knows
+// host call log before AgentHostCallLogFormatRequestRepeats knows
 // LlmReplyUnusable in place of the outcomes after LlmHttpCallLimitReached.
 const (
 	AgentChatTurnOutcomeAnswered = iota

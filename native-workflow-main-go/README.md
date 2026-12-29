@@ -27,7 +27,7 @@ how to connect them.
   `http://127.0.0.1:8000/v1/chat/completions`, not just the server's base URL.
 
 The provider key belongs to `backendstore`. It is not part of a task, prompt,
-image, tape, or agent subprocess environment.
+image, host call log, or agent subprocess environment.
 
 ## Run one fresh role
 
@@ -117,7 +117,7 @@ while launching from the repository root can therefore break image resolution.
 Use absolute executable/source paths; the launcher handles this.
 
 `--max-tokens` controls the proxy's reply-token override (default 16000 here).
-The native tape can still show the agent's original request limit: the override
+The native host call log can still show the agent's original request limit: the override
 is applied at forwarding time. Sampling settings are not exposed by this launcher;
 record the actual serving settings separately. A token limit is not a dollar cap.
 
@@ -326,7 +326,7 @@ history is evidence of a search defect, not three independent quality comparison
 ## Evidence and local verification
 
 Each launch writes `spiffs/`, `tape.txt`, `transcript.txt`, `timings.txt`, stdout,
-stderr, the proxy log/address, and `run.json`. Tapes record image digests, not a
+stderr, the proxy log/address, and `run.json`. Host call logs record image digests, not a
 portable copy of image bytes: preserve the corresponding input files as well.
 Treat prompts and transcripts as private experiment artifacts; inspect/redact them
 before publishing. Record the repo revision, native binary hashes, model/serving

@@ -5,7 +5,7 @@ package main
 // request, which starts a run with llmRequestFailedLogFilePath.
 type AgentSettings struct {
 	hostCallMode i32
-	recordingFilePath AgentFileSystemPathHostText
+	hostCallLogFilePath AgentFileSystemPathHostText
 	inboundFilePath AgentFileSystemPathHostText
 	clockOverrideFilePath AgentFileSystemPathHostText
 	hostClientCommand AgentHostCallCommandLineText

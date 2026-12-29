@@ -124,7 +124,7 @@ cx-agent is a coding agent of our own in CX. It uses the three ports as a
 reference but not as a model for its structure. It takes the arguments of
 femtoclaw (`++task`, `++host-calls=live|record|replay`, `++recording-file`, `++model-backend-url`,
 `++host-client-command`, `++code-tools-enabled`, `++code-tool-command`, `++transcript-file`, `++round-timings-file`,
-`++replay-file-writes`) and writes the same tape, so codingbench, the record and replay
+`++replay-file-writes`) and writes the same host call log, so codingbench, the record and replay
 scripts and the TUI run it unchanged. Its tools are `get_current_time`,
 `read_file`, `write_file`, `edit_file`, `list_dir`, and `run_cx` and `check`
 with `++code-tools-enabled`.
@@ -140,21 +140,21 @@ outside it. Three parts work on it:
 
 - The tick systems decide what the agent does next, by the phase of the
   live `AgentChatTurn`.
-- The recording, `AgentHostCallRecording`, holds every host call and its
+- The host call log, `AgentHostCallLog`, holds every host call and its
   result. Record mode appends to it and replay mode answers from it and
   stops at the first difference.
 - The load and finish stages, `agentRunStageLoad` and
   `agentRunStageFinish`, are the only code that loads or saves state: the
-  recording, the inbound file, the `++clock-override-file` values, the
+  host call log, the inbound file, the `++clock-override-file` values, the
   round timings and the transcript. The run saves once, at its end.
 
 A whole file is read or written only by `agentFileSystemFileContentRead`
 and `agentFileSystemFileContentWrite`, and the finish stage streams the
-recording a line at a time. A host call is any operation on the world outside the agent: the
+host call log a line at a time. A host call is any operation on the world outside the agent: the
 clock, a file, a listing, the next inbound message, a model request or a
 code tool. `AgentHostCallMode` chooses whether each is made live, made and
-recorded, or replayed from the recording, and `AgentHostCallKind` names the kind
-of host call on each line of the recording.
+recorded, or replayed from the host call log, and `AgentHostCallKind` names the kind
+of host call on each line of the host call log.
 
 Every object the agent keeps is allocated in a manager that `AgentState`
 owns, and is named by a Gid, never by a pointer or an index held at rest.
@@ -180,7 +180,7 @@ table lists one that nothing calls. `main` runs the init stage,
 | `AgentLlmRequest` | 1 | one HTTP call to the LLM on its way out |
 | `AgentLlmReply` | 1 | the reply of that call |
 | `AgentLlmHttpCallTiming` | 1024 | the times of one call, append-only |
-| `AgentHostCallRecordingLine` | 4096 | one line of the recording, append-only |
+| `AgentHostCallLogLine` | 4096 | one line of the host call log, append-only |
 | `AgentClockOverride` | 256 | a stand-in time of `++clock-override-file`, append-only |
 | `AgentChatReply` | 64 | a reply of the agent |
 | `AgentChatTurnFailureEvent` | 256 | the event that a turn failed, append-only |
@@ -196,8 +196,8 @@ message, so there each message, and each New chat, has its own conversation.
 
 On a 64 bit host the arrays of entries and tool calls take 369,664 bytes without
 their texts, and took 34,624 with the earlier capacities of 64 and 256. A
-recording holds each request whole and is written when the run ends, so
-recording a long conversation needs a larger `--heap-max`.
+host call log holds each request whole and is written when the run ends, so
+a long conversation in record mode needs a larger `--heap-max`.
 
 The host call log is a text file with one host call or the result of one per
 line, in the order they happened. Its first line names the format, now 5. A log
@@ -277,15 +277,15 @@ A text that ends at the output limit of the LLM (`max_tokens`) is shown with a
 note that it is not complete. A tool call in such a reply may be cut, so none of
 its calls runs. The LLM reads that as their result and can send them again.
 
-From format 4 on the recording holds each attempt. `net-retry-after` holds the
+From format 4 on the host call log holds each attempt. `net-retry-after` holds the
 seconds the server asked for, and `net-request-repeat` the number of the repeat
 and its wait. A replay checks both and does not wait. A `net-reply` with status
 0, 1 or 2 has no HTTP status, as the connection failed, the 5 minutes passed or
-the request was not sent. The replay of an older recording ends the turn at the
+the request was not sent. The replay of an older host call log ends the turn at the
 first failure, as that run did.
 
 The token counts that the LLM service reports are in the reply, in the terminal
-after each round, and from format 3 on in the recording. `net-token-count` holds
+after each round, and from format 3 on in the host call log. `net-token-count` holds
 the input that was not cached, the cached input read and written, and the output.
 A count that the service leaves out reads `not reported`, so it differs from 0.
 The whole request before is the unchanged beginning of the next one. When the
@@ -296,8 +296,8 @@ beginning, so a round with more blocks than that also misses.
 
 `AgentChatUserRequestOrder`, `AgentLlmConversationEntryOrder` and
 `AgentChatReplyOrder` keep the Gids of requests, entries and replies in
-order, since a free list does not. `AgentHostCallRecording` reads and
-writes the recording of the host calls.
+order, since a free list does not. `AgentHostCallLog` reads and
+writes the host call log.
 
 The project folder `t0-cx-agent-cx` carries its tier, 0, as it uses no
 other folder of the repository. Every file in it holds one function, one
@@ -332,9 +332,9 @@ and a json system of the JSON string quote and decode) and `t0-run-abort`
 declares its own `State`, which the agent holds and hands in as the first
 argument of the operations that use it, and has no main, no system and no
 global. A library imports no module of the repository, only the sys
-packages of cx, and only the agent imports libraries. The recording field
-escape is the tape format of the agent, so it is `FieldEscape` and
-`FieldUnescape` of `AgentHostCallRecording`. Inside one
+packages of cx, and only the agent imports libraries. The host call log field
+escape belongs to that log, so it is `FieldEscape` and
+`FieldUnescape` of `AgentHostCallLog`. Inside one
 module a call chain is at most three levels: `main`, then a stage or a
 system, then a manager or object function, which calls nothing else in
 the module. Flat code in a system is preferred over a helper, and a
@@ -357,7 +357,7 @@ the raw reply body is decoded once by `agentLlmReplyParseSystemUpdate` into
 the typed `AgentLlmReply` and its tool calls, in one pass. The assistant's
 content blocks and a tool call's input go back out as the bytes the LLM sent.
 
-`t0-cx-agent-cx.test` holds the part tests and a recorded tape that the runner
+`t0-cx-agent-cx.test` holds the part tests and a host call log that the runner
 replays twice, on the old loop and on vm, and once changed by a byte.
 `t0-cx-tools-cxagent/steps-compare.sh RUN` prints the operations cx-agent and
 femtoclaw run to replay each task of a scripted stub run, from a cx built with

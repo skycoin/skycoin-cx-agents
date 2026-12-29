@@ -14,7 +14,7 @@ import "sys/time"
 // in conversation order. A user entry carries the images of ++image-paths
 // as references, which the client that posts the request fills in, and a
 // tool calls entry sends the content blocks back as the LLM sent them. The
-// call goes through the recording: a replay checks that the body is byte
+// call goes through the host call log: a replay checks that the body is byte
 // for byte the recorded one and takes the recorded reply. The status and
 // the raw reply body go into the HTTP-in object for the reply parse.
 func agentLlmHttpCallSystemUpdate(state *AgentState) {
@@ -28,7 +28,7 @@ func agentLlmHttpCallSystemUpdate(state *AgentState) {
 	var request *AgentLlmRequestDef = state.llmRequestMgn.AgentLlmRequestGet(turn.llmRequestGid)
 	var textsState *texts.State = &state.textsState
 	var mode i32 = state.settings.hostCallMode
-	var lines *AgentHostCallRecordingLineMgn = &state.hostCallRecordingLineMgn
+	var lines *AgentHostCallLogLineMgn = &state.hostCallLogLineMgn
 	var body AgentLlmHttpRequestBodyJsonText = AgentLlmHttpRequestBodyJsonText{AgentLlmHttpRequestBodyJsonTextStr: texts.Join([]str{"{\"model\":", texts.JsonStringQuote(textsState, request.llmIdentifierName.AgentModelIdentifierNameStr), ",\"max_tokens\":", i32.str(request.replyTokenLimitCount), ",\"system\":", texts.JsonStringQuote(textsState, request.instructionsText.AgentLlmInstructionsTextStr), ",\"tools\":"})}
 	var tools str = "["
 	var written i32 = 0
@@ -84,11 +84,11 @@ func agentLlmHttpCallSystemUpdate(state *AgentState) {
 	var encodeStart i64 = request.encodeStartNanoseconds
 	state.llmRequestMgn.AgentLlmRequestRelease(turn.llmRequestGid)
 	turn.llmRequestGid.AgentLlmRequestGidI64 = 0L
-	var bodyRecording AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""}
-	var requestRecordingPrefix AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""}
+	var bodyEscapedText AgentHostCallLogEscapedText = AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: ""}
+	var requestLinePrefix AgentHostCallLogEscapedText = AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: ""}
 	if mode != AgentHostCallModeLive {
-		bodyRecording.AgentHostCallRecordingEscapedTextStr = state.hostCallRecording.FieldEscape(body.AgentLlmHttpRequestBodyJsonTextStr)
-		requestRecordingPrefix.AgentHostCallRecordingEscapedTextStr = texts.Join([]str{"net-request\t", state.hostCallRecording.FieldEscape(endpointUrl.AgentModelEndpointUrlStr), "\t"})
+		bodyEscapedText.AgentHostCallLogEscapedTextStr = state.hostCallLog.FieldEscape(body.AgentLlmHttpRequestBodyJsonTextStr)
+		requestLinePrefix.AgentHostCallLogEscapedTextStr = texts.Join([]str{"net-request\t", state.hostCallLog.FieldEscape(endpointUrl.AgentModelEndpointUrlStr), "\t"})
 	}
 	var networkStart i64 = time.UnixNano()
 	var status i32 = AgentModelHttpStatusConnectionFailed
@@ -98,27 +98,27 @@ func agentLlmHttpCallSystemUpdate(state *AgentState) {
 		var skipping bool = true
 		for skipping {
 			skipping = false
-			if state.hostCallRecording.replayPosition < lines.AgentHostCallRecordingLineMgnCountRead() {
-				var nextLine *AgentHostCallRecordingLineDef = lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineGidCompose(state.hostCallRecording.replayPosition))
+			if state.hostCallLog.replayPosition < lines.AgentHostCallLogLineMgnCountRead() {
+				var nextLine *AgentHostCallLogLineDef = lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineGidCompose(state.hostCallLog.replayPosition))
 				if nextLine.kindCode == AgentHostCallKindNetImage {
-					state.hostCallRecording.replayPosition = state.hostCallRecording.replayPosition + 1
+					state.hostCallLog.replayPosition = state.hostCallLog.replayPosition + 1
 					skipping = true
 				}
 			}
 		}
-		state.hostCallRecording.AgentHostCallRecordingReplayLineRemainingCheck(lines.AgentHostCallRecordingLineMgnCountRead(), AgentHostCallKindNetRequest)
-		var unmatched AgentHostCallRecordingEscapedText = state.hostCallRecording.AgentHostCallRecordingReplayLineTake(lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineGidCompose(state.hostCallRecording.replayPosition)), AgentHostCallKindNetRequest, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: string.Concatenation(requestRecordingPrefix.AgentHostCallRecordingEscapedTextStr, bodyRecording.AgentHostCallRecordingEscapedTextStr)})
-		if string.ByteLength(unmatched.AgentHostCallRecordingEscapedTextStr) > 0 {
-			run.Abort(&state.runState, texts.Join([]str{"net-request body of ", i32.str(string.ByteLength(bodyRecording.AgentHostCallRecordingEscapedTextStr)), " escaped bytes is shorter than the recorded one"}))
+		state.hostCallLog.AgentHostCallLogReplayLineRemainingCheck(lines.AgentHostCallLogLineMgnCountRead(), AgentHostCallKindNetRequest)
+		var unmatched AgentHostCallLogEscapedText = state.hostCallLog.AgentHostCallLogReplayLineTake(lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineGidCompose(state.hostCallLog.replayPosition)), AgentHostCallKindNetRequest, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: string.Concatenation(requestLinePrefix.AgentHostCallLogEscapedTextStr, bodyEscapedText.AgentHostCallLogEscapedTextStr)})
+		if string.ByteLength(unmatched.AgentHostCallLogEscapedTextStr) > 0 {
+			run.Abort(&state.runState, texts.Join([]str{"net-request body of ", i32.str(string.ByteLength(bodyEscapedText.AgentHostCallLogEscapedTextStr)), " escaped bytes is shorter than the recorded one"}))
 		}
-		state.hostCallRecording.AgentHostCallRecordingReplayLineRemainingCheck(lines.AgentHostCallRecordingLineMgnCountRead(), AgentHostCallKindNetReply)
-		var rest AgentHostCallRecordingEscapedText = state.hostCallRecording.AgentHostCallRecordingReplayLineTake(lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineGidCompose(state.hostCallRecording.replayPosition)), AgentHostCallKindNetReply, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: string.Concatenation(state.hostCallRecording.kindNames[AgentHostCallKindNetReply].AgentHostCallKindNameStr, "\t")})
-		var tab i32 = string.ByteIndexOfFirstSubstring(rest.AgentHostCallRecordingEscapedTextStr, "\t")
+		state.hostCallLog.AgentHostCallLogReplayLineRemainingCheck(lines.AgentHostCallLogLineMgnCountRead(), AgentHostCallKindNetReply)
+		var rest AgentHostCallLogEscapedText = state.hostCallLog.AgentHostCallLogReplayLineTake(lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineGidCompose(state.hostCallLog.replayPosition)), AgentHostCallKindNetReply, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: string.Concatenation(state.hostCallLog.kindNames[AgentHostCallKindNetReply].AgentHostCallKindNameStr, "\t")})
+		var tab i32 = string.ByteIndexOfFirstSubstring(rest.AgentHostCallLogEscapedTextStr, "\t")
 		if tab < 0 {
 			run.Abort(&state.runState, "a net-reply record needs a status and a body")
 		}
-		status = string.ParseDecimalI32(string.SubstringByByteRange(rest.AgentHostCallRecordingEscapedTextStr, 0, tab))
-		responseBody.AgentLlmHttpResponseBodyJsonTextStr = state.hostCallRecording.FieldUnescape(string.SubstringByByteRange(rest.AgentHostCallRecordingEscapedTextStr, tab + 1, string.ByteLength(rest.AgentHostCallRecordingEscapedTextStr)))
+		status = string.ParseDecimalI32(string.SubstringByByteRange(rest.AgentHostCallLogEscapedTextStr, 0, tab))
+		responseBody.AgentLlmHttpResponseBodyJsonTextStr = state.hostCallLog.FieldUnescape(string.SubstringByByteRange(rest.AgentHostCallLogEscapedTextStr, tab + 1, string.ByteLength(rest.AgentHostCallLogEscapedTextStr)))
 	} else {
 		if agentFileSystemFileContentWrite(AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: "net-request.json"}, AgentFileSystemFileContentText{AgentFileSystemFileContentTextStr: body.AgentLlmHttpRequestBodyJsonTextStr}) {
 			runError, exitCode, output := osproc.Run(texts.Join([]str{state.settings.hostClientCommand.AgentHostCallCommandLineTextStr, " post -url ", endpointUrl.AgentModelEndpointUrlStr, " -body net-request.json"}), 0, AgentLlmHttpCallTimeLimitMilliseconds, ".")
@@ -142,9 +142,9 @@ func agentLlmHttpCallSystemUpdate(state *AgentState) {
 					if mode == AgentHostCallModeRecord {
 						// The groups after the status are one net-image line per image the
 						// client attached: path, SHA-256, size and media type.
-						var imagePrefix AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: string.Concatenation(state.hostCallRecording.kindNames[AgentHostCallKindNetImage].AgentHostCallKindNameStr, "\t")}
+						var imagePrefix AgentHostCallLogEscapedText = AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: string.Concatenation(state.hostCallLog.kindNames[AgentHostCallKindNetImage].AgentHostCallKindNameStr, "\t")}
 						var groups str = string.Concatenation(string.SubstringByByteRange(statusLine, tab + 1, string.ByteLength(statusLine)), "\t")
-						var fields AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""}
+						var fields AgentHostCallLogEscapedText = AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: ""}
 						var fieldCount i32 = 0
 						var groupTab i32 = string.ByteIndexOfFirstSubstring(groups, "\t")
 						for groupTab >= 0 {
@@ -152,15 +152,15 @@ func agentLlmHttpCallSystemUpdate(state *AgentState) {
 							groups = string.SubstringByByteRange(groups, groupTab + 1, string.ByteLength(groups))
 							if fieldCount > 0 {
 								if fieldCount > 1 {
-									fields.AgentHostCallRecordingEscapedTextStr = string.Concatenation(fields.AgentHostCallRecordingEscapedTextStr, "\t")
+									fields.AgentHostCallLogEscapedTextStr = string.Concatenation(fields.AgentHostCallLogEscapedTextStr, "\t")
 								}
-								fields.AgentHostCallRecordingEscapedTextStr = string.Concatenation(fields.AgentHostCallRecordingEscapedTextStr, field)
+								fields.AgentHostCallLogEscapedTextStr = string.Concatenation(fields.AgentHostCallLogEscapedTextStr, field)
 							}
 							fieldCount++
 							if fieldCount == 5 {
-								state.hostCallRecording.AppendFullCheck(lines.AgentHostCallRecordingLineMgnFullRead())
-								state.hostCallRecording.LineWrite(lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineAllocate()), AgentHostCallKindNetImage, imagePrefix, fields)
-								fields.AgentHostCallRecordingEscapedTextStr = ""
+								state.hostCallLog.AppendFullCheck(lines.AgentHostCallLogLineMgnFullRead())
+								state.hostCallLog.LineWrite(lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineAllocate()), AgentHostCallKindNetImage, imagePrefix, fields)
+								fields.AgentHostCallLogEscapedTextStr = ""
 								fieldCount = 0
 							}
 							groupTab = string.ByteIndexOfFirstSubstring(groups, "\t")
@@ -175,10 +175,10 @@ func agentLlmHttpCallSystemUpdate(state *AgentState) {
 			status = AgentModelHttpStatusRequestNotSent
 		}
 		if mode == AgentHostCallModeRecord {
-			state.hostCallRecording.AppendFullCheck(lines.AgentHostCallRecordingLineMgnFullRead())
-			state.hostCallRecording.LineWrite(lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineAllocate()), AgentHostCallKindNetRequest, requestRecordingPrefix, bodyRecording)
-			state.hostCallRecording.AppendFullCheck(lines.AgentHostCallRecordingLineMgnFullRead())
-			state.hostCallRecording.LineWrite(lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineAllocate()), AgentHostCallKindNetReply, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: string.Concatenation(state.hostCallRecording.kindNames[AgentHostCallKindNetReply].AgentHostCallKindNameStr, "\t")}, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: texts.Join([]str{i32.str(status), "\t", state.hostCallRecording.FieldEscape(responseBody.AgentLlmHttpResponseBodyJsonTextStr)})})
+			state.hostCallLog.AppendFullCheck(lines.AgentHostCallLogLineMgnFullRead())
+			state.hostCallLog.LineWrite(lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineAllocate()), AgentHostCallKindNetRequest, requestLinePrefix, bodyEscapedText)
+			state.hostCallLog.AppendFullCheck(lines.AgentHostCallLogLineMgnFullRead())
+			state.hostCallLog.LineWrite(lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineAllocate()), AgentHostCallKindNetReply, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: string.Concatenation(state.hostCallLog.kindNames[AgentHostCallKindNetReply].AgentHostCallKindNameStr, "\t")}, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: texts.Join([]str{i32.str(status), "\t", state.hostCallLog.FieldEscape(responseBody.AgentLlmHttpResponseBodyJsonTextStr)})})
 		}
 	}
 	if status != AgentModelHttpStatusRequestNotSent {

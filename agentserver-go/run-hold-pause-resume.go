@@ -182,7 +182,7 @@ func (s *server) runPause(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if found.record.Mode == api.ModeReplay {
-		return api.ErrorMake(api.CodeRunStateInvalid, "run %s is a replay, it reads its tape and needs no pause", found.record.Identifier)
+		return api.ErrorMake(api.CodeRunStateInvalid, "run %s is a replay, it reads its host call log and needs no pause", found.record.Identifier)
 	}
 	switch found.record.State {
 	case api.RunStateRunning:

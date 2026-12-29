@@ -27,7 +27,7 @@ $C run send RUN 'hello' -follow      # the next turn of the conversation
 $C run llm-request-failed-repeat RUN  # sends the failed LLM request of the last turn again
 $C run pause RUN; $C run resume RUN  # holds at the next model request or tool run
 $C revert RUN -before run            # the folder as it was before the run
-$C replay RUN; $C check RUN          # replay the tapes; compare old, vm and cx.wasm
+$C replay RUN; $C check RUN          # replay the host call logs; compare old, vm and cx.wasm
 ```
 
 The backend `stub` answers every request for free with modelstub-go, so all
@@ -50,7 +50,7 @@ key_file /home/me/.config/anthropic.key
 
 `agent-server -backends backends.txt`, then `run start -backend haiku`. The
 key file must be mode 0600. The key goes only into the header of the
-forwarded request: never into a log, tape, trace, cache entry, export, API
+forwarded request: never into a log, host call log, trace, cache entry, export, API
 answer or child environment. Each run has a cost limit (`-max-cost-usd`,
 default 1). It is a soft limit. Before each model request the server
 compares what the run has spent so far with it, so the request that
@@ -76,7 +76,7 @@ proxy socks5h://127.0.0.1:4445
 A run is one conversation; each message is one turn, one cx process. The
 agent's `++host-client-command` and `++code-tool-command` are this binary in client mode with
 a per-turn token, so every model request and every `run_cx` goes through
-the server. Turns record a tape with `++recording-stream=1`, which replays under
+the server. Turns record a host call log with `++recording-stream=1`, which replays under
 plain cx with `++host-calls=replay`.
 
 `-turn-runner in-process` runs each turn inside the server instead, for a
@@ -84,7 +84,7 @@ host that cannot start a process. The model requests and code tool calls
 are answered in Go by the code the client mode reaches. A stop or a
 checkpoint cancels the turn through the stop context cx takes for each
 program run. Turns of different runs run at the same time, up to
-`-max-runs`, and the tape is byte for byte the one the process runner
+`-max-runs`, and the host call log is byte for byte the one the process runner
 writes.
 
 With `-turn-runner in-process` the server needs no cx binary: without
@@ -97,7 +97,7 @@ because the turn calling a code tool holds the built in cx until it ends.
 - Pause holds the next model request or tool run in the server. A hold past
   `-hold-seconds` (100), a server stop or a crash makes a checkpoint: the
   process ends and spiffs/ goes back to the turn start. Resume runs the turn
-  again with `++host-calls=resume` on the tape it left, so it takes the same path.
+  again with `++host-calls=resume` on the host call log it left, so it takes the same path.
 - File history (`sandbox create -history off|snapshots|operations`, default
   operations, cap 256 MiB): content addressed versions, a snapshot before
   and after each turn, and the content after each write of the `cx --trace`.
@@ -107,15 +107,15 @@ because the turn calling a code tool holds the built in cx until it ends.
 - Model cache: the 200 replies under the SHA-256 of provider, endpoint,
   model, reply limit, reasoning and the exact request. `-cache use` (default),
   `refresh` or `off`.
-- `replay` and `check` run the tapes again from the start snapshots in a
-  scratch folder and compare exit code, output, the tape read through, the
+- `replay` and `check` run the host call logs again from the start snapshots in a
+  scratch folder and compare exit code, output, the host call log read through, the
   rebuilt tree and the chain of file writes.
 - `export` writes a tar with a manifest of hashes; `import` checks it.
 - Images: `run start -image /spiffs/a.png,...` and `run send -image ...`
   attach sandbox images to the message. The agent sends only the paths;
   the server reads the files when it answers the model request, and the
-  tape and the trace name each image by its SHA-256. A replay is refused
-  when an image of the start snapshot differs from the tape.
+  host call log and the trace name each image by its SHA-256. A replay is refused
+  when an image of the start snapshot differs from the host call log.
 
 ## A plugin loop
 
@@ -125,7 +125,7 @@ printed, change it and run it again. A `run_cx` program runs in a copy of
 /spiffs and its writes are discarded, so a plugin that keeps state prints
 it, and the agent saves it to a file the next version reads. The test
 `TestIntegrationCxAgentPluginLoop` drives this loop on the stub model and
-replays it from the tapes. Loading and reloading a plugin inside a running
+replays it from the host call logs. Loading and reloading a plugin inside a running
 program, with its objects kept, is the design in
 skycoin/skycoin-cx docs/RuntimeModules.md and is not built yet.
 

@@ -184,7 +184,7 @@ func TestIntegrationImageReplayRefusesAChangedImage(t *testing.T) {
 		t.Fatal("the replay with a changed image passed")
 	}
 	lines, _ := os.ReadFile(status)
-	if !strings.Contains(string(lines), "FAIL") || !strings.Contains(string(lines), "the tape recorded") {
+	if !strings.Contains(string(lines), "FAIL") || !strings.Contains(string(lines), "the host call log has") {
 		t.Fatalf("status %s", lines)
 	}
 }

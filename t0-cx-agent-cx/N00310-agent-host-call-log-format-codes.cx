@@ -1,0 +1,12 @@
+package main
+
+// AgentHostCallLogFormatCode is the format of a host call log, which its
+// first line names. A host call log without that line has the first format.
+const (
+	AgentHostCallLogFormatFirst = 1
+	AgentHostCallLogFormatConversationKept = 2
+	AgentHostCallLogFormatTokenCounts = 3
+	AgentHostCallLogFormatRequestRepeats = 4
+	AgentHostCallLogFormatTurnFailureEvents = 5
+	AgentHostCallLogFormatCurrent = 5
+)

@@ -4,23 +4,23 @@ import "texts"
 import "sys/string"
 
 // agentLlmReplyRetryAfterRecord keeps the seconds the LLM server asks to wait
-// in the recording, in a line after the net-reply line, or reads them from
+// in the host call log, in a line after the net-reply line, or reads them from
 // there in a replay. A reply without them has no such line.
 func agentLlmReplyRetryAfterRecord(state *AgentState, reply *AgentLlmReplyDef) {
-	var lines *AgentHostCallRecordingLineMgn = &state.hostCallRecordingLineMgn
-	var recording *AgentHostCallRecording = &state.hostCallRecording
-	var prefix AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: string.Concatenation(recording.kindNames[AgentHostCallKindNetRetryAfter].AgentHostCallKindNameStr, "\tseconds=")}
+	var lines *AgentHostCallLogLineMgn = &state.hostCallLogLineMgn
+	var hostCallLog *AgentHostCallLog = &state.hostCallLog
+	var prefix AgentHostCallLogEscapedText = AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: string.Concatenation(hostCallLog.kindNames[AgentHostCallKindNetRetryAfter].AgentHostCallKindNameStr, "\tseconds=")}
 	if state.settings.hostCallMode == AgentHostCallModeRecord && reply.retryAfterPresent {
-		recording.AppendFullCheck(lines.AgentHostCallRecordingLineMgnFullRead())
-		recording.LineWrite(lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineAllocate()), AgentHostCallKindNetRetryAfter, prefix, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: i32.str(reply.retryAfterSeconds)})
+		hostCallLog.AppendFullCheck(lines.AgentHostCallLogLineMgnFullRead())
+		hostCallLog.LineWrite(lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineAllocate()), AgentHostCallKindNetRetryAfter, prefix, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: i32.str(reply.retryAfterSeconds)})
 	}
-	if state.settings.hostCallMode != AgentHostCallModeReplay || recording.replayPosition >= lines.AgentHostCallRecordingLineMgnCountRead() {
+	if state.settings.hostCallMode != AgentHostCallModeReplay || hostCallLog.replayPosition >= lines.AgentHostCallLogLineMgnCountRead() {
 		return
 	}
-	var line *AgentHostCallRecordingLineDef = lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineGidCompose(recording.replayPosition))
+	var line *AgentHostCallLogLineDef = lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineGidCompose(hostCallLog.replayPosition))
 	if line.kindCode == AgentHostCallKindNetRetryAfter {
-		var seconds AgentHostCallRecordingEscapedText = recording.AgentHostCallRecordingReplayLineTake(line, AgentHostCallKindNetRetryAfter, prefix)
-		reply.retryAfterSeconds = string.ParseDecimalI32(seconds.AgentHostCallRecordingEscapedTextStr)
+		var seconds AgentHostCallLogEscapedText = hostCallLog.AgentHostCallLogReplayLineTake(line, AgentHostCallKindNetRetryAfter, prefix)
+		reply.retryAfterSeconds = string.ParseDecimalI32(seconds.AgentHostCallLogEscapedTextStr)
 		reply.retryAfterPresent = true
 	}
 }

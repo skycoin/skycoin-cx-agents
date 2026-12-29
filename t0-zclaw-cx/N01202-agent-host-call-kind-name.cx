@@ -1,6 +1,6 @@
 package main
 
-// AgentHostCallKindName is the word that starts a tape record, such as
+// AgentHostCallKindName is the word that starts a host call log line, such as
 // net-request. The C reference and codingbench read the same words.
 type AgentHostCallKindName struct {
 	AgentHostCallKindNameStr str

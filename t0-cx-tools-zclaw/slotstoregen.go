@@ -77,7 +77,7 @@ var slotStoreKinds = []slotStoreKind{
 		[]string{operationInitialize, operationAllocate, operationGet, operationRelease}},
 	{"AgentLlmReply", 0x07, 1, false, "N01109-agent-llm-reply-gid.cx", "N01111-agent-llm-reply-mgn.cx", "N01117-agent-llm-reply-initialize-allocate-get-release.cx",
 		[]string{operationInitialize, operationAllocate, operationGet, operationRelease}},
-	{"AgentHostCallRecordingLine", 0x09, 4096, true, "N01206-agent-host-call-recording-line-gid.cx", "N01208-agent-host-call-recording-line-mgn.cx", "N01210-agent-host-call-recording-line-initialize-allocate-get-count-read-full-read.cx",
+	{"AgentHostCallLogLine", 0x09, 4096, true, "N01206-agent-host-call-log-line-gid.cx", "N01208-agent-host-call-log-line-mgn.cx", "N01210-agent-host-call-log-line-initialize-allocate-get-count-read-full-read.cx",
 		[]string{operationInitialize, operationAllocate, operationGet, operationCountRead, operationFullRead}},
 	{"AgentClockOverride", 0x0A, 256, true, "N01301-agent-clock-override-gid.cx", "N01303-agent-clock-override-mgn.cx", "N01304-agent-clock-override-initialize-allocate-get-gid-compose-count-read-full-read.cx",
 		[]string{operationInitialize, operationAllocate, operationGet, operationGidCompose, operationCountRead, operationFullRead}},

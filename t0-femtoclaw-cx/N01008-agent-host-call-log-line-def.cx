@@ -1,0 +1,7 @@
+package main
+
+// AgentHostCallLogLineDef is one line of the host call log a replay or a
+// resume reads, in the escaped field form.
+type AgentHostCallLogLineDef struct {
+	lineEscapedText AgentHostCallLogEscapedText
+}

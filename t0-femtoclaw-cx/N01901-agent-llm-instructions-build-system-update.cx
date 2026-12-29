@@ -12,10 +12,10 @@ import "sys/time"
 // context of append_turn_context_prompt of agent/agent_loop.c, then adds the
 // session history and the user request as conversation entries. The file,
 // directory and clock host calls are made in place: a replay takes each from
-// the tape, and a live or record run makes it, and a record run adds it to
-// the tape. A size cut that C makes without a word is reported, and so is a
-// recent notes separator that C writes past its buffer, which the port does
-// not follow.
+// the host call log, and a live or record run makes it, and a record run adds
+// it to the host call log. A size cut that C makes without a word is
+// reported, and so is a recent notes separator that C writes past its buffer,
+// which the port does not follow.
 func agentLlmInstructionsBuildSystemUpdate(state *AgentState) { global AgentHostCallModeRecord, FemtoSoulFilePath, FemtoUserFilePath, FemtoMemoryLongTermFilePath, FemtoMemoryBufferBytes, FemtoMemoryDirectoryPath, FemtoSessionDirectoryPath, FemtoAgentHistoryEntryMaximumCount
 	if state.chatTurnGid.AgentChatTurnGidI64 == 0L {
 		return
@@ -24,8 +24,8 @@ func agentLlmInstructionsBuildSystemUpdate(state *AgentState) { global AgentHost
 	if turn.phaseCode != AgentChatTurnPhaseLlmInstructionsBuild {
 		return
 	}
-	var recording *AgentHostCallRecording = &state.hostCallRecording
-	var lines *AgentHostCallRecordingLineMgn = &state.hostCallRecordingLineMgn
+	var hostCallLog *AgentHostCallLog = &state.hostCallLog
+	var lines *AgentHostCallLogLineMgn = &state.hostCallLogLineMgn
 	var userRequest *AgentChatUserRequestDef = state.chatUserRequestMgn.Get(turn.userRequestGid)
 	var prompt AgentModelSystemPromptText = agentModelSystemPromptHeadFormat(state.codeToolRunCx, state.codeToolCheck)
 	var promptPaths []AgentFileSystemPathSandboxText = []AgentFileSystemPathSandboxText{FemtoSoulFilePath, FemtoUserFilePath, FemtoMemoryLongTermFilePath}
@@ -34,12 +34,12 @@ func agentLlmInstructionsBuildSystemUpdate(state *AgentState) { global AgentHost
 		var path str = promptPaths[promptIndex].AgentFileSystemPathSandboxTextStr
 		var content str = ""
 		var found bool = false
-		if recording.Replaying(lines) {
-			var fields []str = recording.Take(lines, AgentHostCallKindFileRead, 4)
+		if hostCallLog.Replaying(lines) {
+			var fields []str = hostCallLog.Take(lines, AgentHostCallKindFileRead, 4)
 			if !string.EqualityByByteValue(fields[1], path) {
-				agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"file-read of '", path, "', the tape has '", fields[1], "'"})})
+				agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"file-read of '", path, "', the host call log has '", fields[1], "'"})})
 			}
-			found = string.EqualityByByteValue(fields[2], agentHostCallRecordingOutcomeWordFormat(AgentHostCallRecordingOutcomeFound).AgentHostCallRecordingEscapedTextStr)
+			found = string.EqualityByByteValue(fields[2], agentHostCallLogOutcomeWordFormat(AgentHostCallLogOutcomeFound).AgentHostCallLogEscapedTextStr)
 			content = fields[3]
 		} else {
 			var local str = path
@@ -51,12 +51,12 @@ func agentLlmInstructionsBuildSystemUpdate(state *AgentState) { global AgentHost
 			if found {
 				content = text
 			}
-			if recording.mode == AgentHostCallModeRecord {
-				var outcome i32 = AgentHostCallRecordingOutcomeMissing
+			if hostCallLog.mode == AgentHostCallModeRecord {
+				var outcome i32 = AgentHostCallLogOutcomeMissing
 				if found {
-					outcome = AgentHostCallRecordingOutcomeFound
+					outcome = AgentHostCallLogOutcomeFound
 				}
-				recording.Append(&state.textState, []str{"file-read", path, agentHostCallRecordingOutcomeWordFormat(outcome).AgentHostCallRecordingEscapedTextStr, content})
+				hostCallLog.Append(&state.textState, []str{"file-read", path, agentHostCallLogOutcomeWordFormat(outcome).AgentHostCallLogEscapedTextStr, content})
 			}
 		}
 		if promptIndex < 2 {
@@ -82,35 +82,35 @@ func agentLlmInstructionsBuildSystemUpdate(state *AgentState) { global AgentHost
 	var notesReading bool = true
 	for day := 0; notesReading && day < 3 && notesOffset < notesSize - 1; day++ {
 		var seconds i64 = 0L
-		if recording.Replaying(lines) {
-			var clockFields []str = recording.Take(lines, AgentHostCallKindClock, 2)
+		if hostCallLog.Replaying(lines) {
+			var clockFields []str = hostCallLog.Take(lines, AgentHostCallKindClock, 2)
 			seconds = string.ParseDecimalI64(clockFields[1])
 		} else {
 			seconds = time.UnixMilli() / 1000L
 			var overrideCount i32 = state.clockOverrideMgn.Len()
 			if overrideCount > 0 {
-				var overrideIndex i32 = recording.clockOverrideIndex
+				var overrideIndex i32 = hostCallLog.clockOverrideIndex
 				if overrideIndex >= overrideCount {
 					overrideIndex = overrideCount - 1
 				}
 				var clockOverride *AgentClockOverrideDef = state.clockOverrideMgn.Get(state.clockOverrideMgn.GidOfSlot(overrideIndex))
 				seconds = clockOverride.unixSeconds
-				recording.clockOverrideIndex = recording.clockOverrideIndex + 1
+				hostCallLog.clockOverrideIndex = hostCallLog.clockOverrideIndex + 1
 			}
-			if recording.mode == AgentHostCallModeRecord {
-				recording.Append(&state.textState, []str{"clock", i64.str(seconds)})
+			if hostCallLog.mode == AgentHostCallModeRecord {
+				hostCallLog.Append(&state.textState, []str{"clock", i64.str(seconds)})
 			}
 		}
 		var now i32 = dates.SecondsWrap(seconds)
 		var notePath str = texts.Join([]str{FemtoMemoryDirectoryPath.AgentFileSystemPathSandboxTextStr, "/", dates.Format(dates.SecondsWrap(i32.i64(now) - i32.i64(day) * 86400L)), ".md"})
 		var note str = ""
 		var noteFound bool = false
-		if recording.Replaying(lines) {
-			var noteFields []str = recording.Take(lines, AgentHostCallKindFileRead, 4)
+		if hostCallLog.Replaying(lines) {
+			var noteFields []str = hostCallLog.Take(lines, AgentHostCallKindFileRead, 4)
 			if !string.EqualityByByteValue(noteFields[1], notePath) {
-				agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"file-read of '", notePath, "', the tape has '", noteFields[1], "'"})})
+				agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"file-read of '", notePath, "', the host call log has '", noteFields[1], "'"})})
 			}
-			noteFound = string.EqualityByByteValue(noteFields[2], agentHostCallRecordingOutcomeWordFormat(AgentHostCallRecordingOutcomeFound).AgentHostCallRecordingEscapedTextStr)
+			noteFound = string.EqualityByByteValue(noteFields[2], agentHostCallLogOutcomeWordFormat(AgentHostCallLogOutcomeFound).AgentHostCallLogEscapedTextStr)
 			note = noteFields[3]
 		} else {
 			var noteLocal str = notePath
@@ -122,12 +122,12 @@ func agentLlmInstructionsBuildSystemUpdate(state *AgentState) { global AgentHost
 			if noteFound {
 				note = noteText
 			}
-			if recording.mode == AgentHostCallModeRecord {
-				var noteOutcome i32 = AgentHostCallRecordingOutcomeMissing
+			if hostCallLog.mode == AgentHostCallModeRecord {
+				var noteOutcome i32 = AgentHostCallLogOutcomeMissing
 				if noteFound {
-					noteOutcome = AgentHostCallRecordingOutcomeFound
+					noteOutcome = AgentHostCallLogOutcomeFound
 				}
-				recording.Append(&state.textState, []str{"file-read", notePath, agentHostCallRecordingOutcomeWordFormat(noteOutcome).AgentHostCallRecordingEscapedTextStr, note})
+				hostCallLog.Append(&state.textState, []str{"file-read", notePath, agentHostCallLogOutcomeWordFormat(noteOutcome).AgentHostCallLogEscapedTextStr, note})
 			}
 		}
 		if noteFound {
@@ -158,18 +158,18 @@ func agentLlmInstructionsBuildSystemUpdate(state *AgentState) { global AgentHost
 	// Past that the C code writes beyond its buffer, which no test reaches.
 	var listing str = ""
 	var listed bool = false
-	if recording.Replaying(lines) {
-		var listFields []str = recording.Take(lines, AgentHostCallKindDirectoryList, 4)
-		listed = string.EqualityByByteValue(listFields[2], agentHostCallRecordingOutcomeWordFormat(AgentHostCallRecordingOutcomeOk).AgentHostCallRecordingEscapedTextStr)
+	if hostCallLog.Replaying(lines) {
+		var listFields []str = hostCallLog.Take(lines, AgentHostCallKindDirectoryList, 4)
+		listed = string.EqualityByByteValue(listFields[2], agentHostCallLogOutcomeWordFormat(AgentHostCallLogOutcomeOk).AgentHostCallLogEscapedTextStr)
 		listing = listFields[3]
 	} else {
-		listing, listed = agentHostCallLiveDirectoryList(recording.hostClientCommand)
-		if recording.mode == AgentHostCallModeRecord {
-			var listOutcome i32 = AgentHostCallRecordingOutcomeFailed
+		listing, listed = agentHostCallLiveDirectoryList(hostCallLog.hostClientCommand)
+		if hostCallLog.mode == AgentHostCallModeRecord {
+			var listOutcome i32 = AgentHostCallLogOutcomeFailed
 			if listed {
-				listOutcome = AgentHostCallRecordingOutcomeOk
+				listOutcome = AgentHostCallLogOutcomeOk
 			}
-			recording.Append(&state.textState, []str{"dir-list", "/spiffs", agentHostCallRecordingOutcomeWordFormat(listOutcome).AgentHostCallRecordingEscapedTextStr, listing})
+			hostCallLog.Append(&state.textState, []str{"dir-list", "/spiffs", agentHostCallLogOutcomeWordFormat(listOutcome).AgentHostCallLogEscapedTextStr, listing})
 		}
 	}
 	var skills str = ""
@@ -187,12 +187,12 @@ func agentLlmInstructionsBuildSystemUpdate(state *AgentState) { global AgentHost
 			if matches {
 				var skillContent str = ""
 				var opened bool = false
-				if recording.Replaying(lines) {
-					var skillFields []str = recording.Take(lines, AgentHostCallKindFileRead, 4)
+				if hostCallLog.Replaying(lines) {
+					var skillFields []str = hostCallLog.Take(lines, AgentHostCallKindFileRead, 4)
 					if !string.EqualityByByteValue(skillFields[1], skillPath) {
-						agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"file-read of '", skillPath, "', the tape has '", skillFields[1], "'"})})
+						agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"file-read of '", skillPath, "', the host call log has '", skillFields[1], "'"})})
 					}
-					opened = string.EqualityByByteValue(skillFields[2], agentHostCallRecordingOutcomeWordFormat(AgentHostCallRecordingOutcomeFound).AgentHostCallRecordingEscapedTextStr)
+					opened = string.EqualityByByteValue(skillFields[2], agentHostCallLogOutcomeWordFormat(AgentHostCallLogOutcomeFound).AgentHostCallLogEscapedTextStr)
 					skillContent = skillFields[3]
 				} else {
 					var skillLocal str = string.SubstringByByteRange(skillPath, 1, skillPathLength)
@@ -201,12 +201,12 @@ func agentLlmInstructionsBuildSystemUpdate(state *AgentState) { global AgentHost
 					if opened {
 						skillContent = skillText
 					}
-					if recording.mode == AgentHostCallModeRecord {
-						var skillOutcome i32 = AgentHostCallRecordingOutcomeMissing
+					if hostCallLog.mode == AgentHostCallModeRecord {
+						var skillOutcome i32 = AgentHostCallLogOutcomeMissing
 						if opened {
-							skillOutcome = AgentHostCallRecordingOutcomeFound
+							skillOutcome = AgentHostCallLogOutcomeFound
 						}
-						recording.Append(&state.textState, []str{"file-read", skillPath, agentHostCallRecordingOutcomeWordFormat(skillOutcome).AgentHostCallRecordingEscapedTextStr, skillContent})
+						hostCallLog.Append(&state.textState, []str{"file-read", skillPath, agentHostCallLogOutcomeWordFormat(skillOutcome).AgentHostCallLogEscapedTextStr, skillContent})
 					}
 				}
 				firstLine, afterFirst, lineFound := agentSkillFileLineRead(skillContent, 0, 128)
@@ -230,12 +230,12 @@ func agentLlmInstructionsBuildSystemUpdate(state *AgentState) { global AgentHost
 	var sessionPath AgentFileSystemPathSandboxText = AgentFileSystemPathSandboxText{AgentFileSystemPathSandboxTextStr: texts.Join([]str{FemtoSessionDirectoryPath.AgentFileSystemPathSandboxTextStr, "/tg_", userRequest.conversationIdentifier.AgentChatConversationIdentifierStr, ".jsonl"})}
 	var session AgentFileSystemFileContentText = AgentFileSystemFileContentText{AgentFileSystemFileContentTextStr: ""}
 	var sessionFound bool = false
-	if recording.Replaying(lines) {
-		var sessionFields []str = recording.Take(lines, AgentHostCallKindFileRead, 4)
+	if hostCallLog.Replaying(lines) {
+		var sessionFields []str = hostCallLog.Take(lines, AgentHostCallKindFileRead, 4)
 		if !string.EqualityByByteValue(sessionFields[1], sessionPath.AgentFileSystemPathSandboxTextStr) {
-			agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"file-read of '", sessionPath.AgentFileSystemPathSandboxTextStr, "', the tape has '", sessionFields[1], "'"})})
+			agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"file-read of '", sessionPath.AgentFileSystemPathSandboxTextStr, "', the host call log has '", sessionFields[1], "'"})})
 		}
-		sessionFound = string.EqualityByByteValue(sessionFields[2], agentHostCallRecordingOutcomeWordFormat(AgentHostCallRecordingOutcomeFound).AgentHostCallRecordingEscapedTextStr)
+		sessionFound = string.EqualityByByteValue(sessionFields[2], agentHostCallLogOutcomeWordFormat(AgentHostCallLogOutcomeFound).AgentHostCallLogEscapedTextStr)
 		session.AgentFileSystemFileContentTextStr = sessionFields[3]
 	} else {
 		var sessionLocal str = sessionPath.AgentFileSystemPathSandboxTextStr
@@ -247,12 +247,12 @@ func agentLlmInstructionsBuildSystemUpdate(state *AgentState) { global AgentHost
 		if sessionFound {
 			session.AgentFileSystemFileContentTextStr = sessionText
 		}
-		if recording.mode == AgentHostCallModeRecord {
-			var sessionOutcome i32 = AgentHostCallRecordingOutcomeMissing
+		if hostCallLog.mode == AgentHostCallModeRecord {
+			var sessionOutcome i32 = AgentHostCallLogOutcomeMissing
 			if sessionFound {
-				sessionOutcome = AgentHostCallRecordingOutcomeFound
+				sessionOutcome = AgentHostCallLogOutcomeFound
 			}
-			recording.Append(&state.textState, []str{"file-read", sessionPath.AgentFileSystemPathSandboxTextStr, agentHostCallRecordingOutcomeWordFormat(sessionOutcome).AgentHostCallRecordingEscapedTextStr, session.AgentFileSystemFileContentTextStr})
+			hostCallLog.Append(&state.textState, []str{"file-read", sessionPath.AgentFileSystemPathSandboxTextStr, agentHostCallLogOutcomeWordFormat(sessionOutcome).AgentHostCallLogEscapedTextStr, session.AgentFileSystemFileContentTextStr})
 		}
 	}
 	var historyEntries []AgentSessionHistoryEntry = agentSessionHistoryEntriesRead(&state.textState, sessionPath, session, sessionFound, FemtoAgentHistoryEntryMaximumCount)

@@ -6,8 +6,8 @@ import "texts"
 // AgentState is the whole agent, all of its state in RAM and the only
 // place state lives. It owns every manager, so every managed object of the
 // agent is named by a Gid and allocated in one of them. The tick systems
-// hold no data: each reads and writes this state only. The recording of
-// the host calls is AgentHostCallRecording, and every whole file goes
+// hold no data: each reads and writes this state only. The host call log of
+// the host calls is AgentHostCallLog, and every whole file goes
 // through agentFileSystemFileContentRead and
 // agentFileSystemFileContentWrite. Every array is sized here, so the agent
 // allocates no value after start. textsState and runState are the State
@@ -23,7 +23,7 @@ import "texts"
 // inboundLineLastIndex is the last user request in a loaded host call log.
 type AgentState struct {
 	settings AgentSettings
-	hostCallRecording AgentHostCallRecording
+	hostCallLog AgentHostCallLog
 	textsState texts.State
 	runState run.State
 	runStartNanoseconds i64
@@ -48,7 +48,7 @@ type AgentState struct {
 	llmRequestMgn AgentLlmRequestMgn
 	llmReplyMgn AgentLlmReplyMgn
 	llmHttpCallTimingMgn AgentLlmHttpCallTimingMgn
-	hostCallRecordingLineMgn AgentHostCallRecordingLineMgn
+	hostCallLogLineMgn AgentHostCallLogLineMgn
 	clockOverrideMgn AgentClockOverrideMgn
 	chatReplyMgn AgentChatReplyMgn
 	chatTurnFailureEventMgn AgentChatTurnFailureEventMgn

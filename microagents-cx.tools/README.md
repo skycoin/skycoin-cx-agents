@@ -54,16 +54,16 @@ bbolt dependency stays out of the app's vendor tree.
 Every file read, write and append, directory listing, model request, clock
 read and inbound message of a port goes through a host call in the port chosen
 at start with `++host-calls=live|record|replay`. Live does the operation. Record
-does it and appends a record to the tape. Replay takes the result from the next tape
+does it and appends a record to the host call log. Replay takes the result from the next line of the log
 record and stops with exit code 3 when the port asks for something else: a
 different kind of operation, another file, or a model request that is not
 byte for byte the recorded one. A file write or append in replay is
-checked against the tape instead of written. With `++replay-file-writes=1` a replay also
-applies them, which rebuilds the files a recording left, for the coding
+checked against the host call log instead of written. With `++replay-file-writes=1` a replay also
+applies them, which rebuilds the files of the logged run, for the coding
 benchmark. The ports use no random numbers. Each agent README lists the
 records its port adds.
 
-The tape is text, one record per line, fields separated by tabs, with `\n`,
+The host call log is text, one record per line, fields separated by tabs, with `\n`,
 `\t`, `\r` and `\\` escaped:
 
 ```
@@ -96,7 +96,7 @@ goes through it. The writer escapes what cJSON escapes.
 
 The tree parser is not slower than the string scanner it replaced. Measured
 2026-11-28 (skycoin-cx-playground-android #64), parsing
-the five largest model replies of the femtoclaw and zclaw tapes 100 times
+the five largest model replies of the femtoclaw and zclaw host call logs 100 times
 and reading their fields, the median of 7 runs on the old loop took 4.9 ms
 a reply for femtoclaw (6.2 before) and 5.2 ms for zclaw (6.3), and the
 median of 5 runs on cx.wasm 24.0 ms (28.9) and 25.7 ms (33.6), the start
@@ -105,7 +105,7 @@ of cx taken off.
 Nothing is passed over in silence. Where C ignores a problem, the port
 answers with the same bytes and adds a line to `port-report.txt` in its
 working folder, since cx cannot write to stderr. A test fails when that
-file differs from `TEST.expected-report.txt`, which recording writes. The
+file differs from `TEST.expected-report.txt`, which record mode writes. The
 reports are a reply cJSON rejects, a member the agent asked for that is
 missing or of another kind, a session line C skips, and every place where
 cJSON or C goes past RFC 8259:
@@ -128,7 +128,7 @@ The last row is output: femtoclaw copies a file that is not
 UTF-8 into the next request, and zclaw cuts a reply text to its 1023 byte
 buffer inside a character. The port writes the same bytes and reports it.
 `TestFunctionalTapeJSONIsStrict` checks every model request, reply and session line
-of every committed tape with a strict RFC 8259 checker written apart from
+of every committed host call log with a strict RFC 8259 checker written apart from
 cJSON. It lets a reply fail only where a `[[raw ...]]` directive sent it,
 and a request hold bytes that are not UTF-8 only where the port reported
 that C copied them.
@@ -159,7 +159,7 @@ HTTP. The key is the hex SHA-256 of the provider, the model and the exact
 request body, and the value is
 the exact response body, with its status, in a bbolt file. Record forwards a
 miss to `-upstream` and stores the reply whatever its status, so a replay
-fails where the recording failed. Replay answers a miss with 502,
+fails where the logged run failed. Replay answers a miss with 502,
 logs it, and exits non-zero when stopped. `backendstore stub` is a
 deterministic stand in for the model whose reply depends only on the request
 bytes. It asks for `get_current_time` when the message mentions the time and
@@ -186,7 +186,7 @@ the flat SPIFFS namespace, for the `dir-list` host call and the harness.
 `backendstore mkdir` makes the missing folders above a file that `write_file`
 could not open. It makes none for a path that leaves the root or passes a
 file or a symlink. `backendstore import` fills a store from the model records
-of a tape.
+of a host call log.
 
 ## Trace of a run
 
@@ -202,7 +202,7 @@ the writer, the readers and the line diff.
 - `cx --trace=FILE` (skycoin-cx #725, not yet in the cx that go.mod
   pins) writes the file commands and osproc runs in a text form.
 - `backendstore trace -o run.ndjson model.ndjson cx-trace.txt` joins them
-  by time into one NDJSON trace. It also reads a tape, see
+  by time into one NDJSON trace. It also reads a host call log, see
   `agenttrace.TapeEventsRead`.
 
 Every event has `seq`, `kind` (`run`, `llm`, `tool`, `file` or `proc`),
@@ -230,7 +230,7 @@ do not change with it.
 | `-model M` | sends every request to model M instead of the one the port names |
 | `-api-key-env NAME` | the variable that holds the key, `ANTHROPIC_API_KEY` by default, `""` for a local server with none |
 | `-memo=false` | turns the store off: every request goes to the provider and nothing is kept. It takes no `-store` and no `-mode` |
-| `-cache=false` | stops marking the system prompt of a request forwarded to the anthropic provider for prompt caching, which is on by default. The store and the tape keep the unmarked request either way |
+| `-cache=false` | stops marking the system prompt of a request forwarded to the anthropic provider for prompt caching, which is on by default. The store and the host call log keep the unmarked request either way |
 | `-token-file F` | requires the token in F as the key of every request, as `Authorization: Bearer` or `x-api-key`, and `backendstore stop -token-file F` to stop it. serve has no other authentication: on loopback without a token, any local program can spend the provider key. A `-listen` address that is not loopback is refused without a token |
 
 In the translation the system prompt becomes the first message, a
@@ -242,25 +242,25 @@ The store key includes the provider and the model, so the replies of two
 providers or two models never answer each other. A store recorded with
 `-provider openai` is answered only by `serve -provider openai`, and
 `import -provider` and `-model` fill a store under the same key as the
-recording. The port's tape records the replies whatever the store does,
+record run. The port's host call log holds the replies whatever the store does,
 so a run with `-memo=false` still replays.
 
 `backendstore stub -format openai` is the stub in the OpenAI format, the
 fake provider of the tests. `codingbench` takes `-provider`, `-model` and
 `-memo` and passes them to `serve`, and with `-scripted` its stub speaks
-the chosen format. Recording a test takes `++provider` and `++model-name`.
+the chosen format. A record run of a test takes `++provider` and `++model-name`.
 
 | Test | What passes |
 |---|---|
 | `backendstore` unit tests | each translation, an Anthropic request through OpenAI and back unchanged, record and replay through the stub of each format, distinct keys per provider and model, and `-memo=false` forwarding every request with `-model` |
-| `providers/openai-stub-memo-on` | femtoclaw and zclaw recorded through the OpenAI stub replay twice to the recorded bytes, their tapes have the record kinds of the Anthropic tapes in the same order, and the reference agents get every request answered by the OpenAI store |
-| `providers/anthropic-stub-memo-off`, `providers/openai-stub-memo-off` | the same recordings with the store off replay the same way and leave no store |
+| `providers/openai-stub-memo-on` | femtoclaw and zclaw recorded through the OpenAI stub replay twice to the recorded bytes, their host call logs have the record kinds of the Anthropic host call logs in the same order, and the reference agents get every request answered by the OpenAI store |
+| `providers/anthropic-stub-memo-off`, `providers/openai-stub-memo-off` | the same host call logs with the store off replay the same way and leave no store |
 
 The providers tests are the lines of
 [`microagents-cx.test/providers.table`](../microagents-cx.test/providers.table).
 
 The switches are on the desktop commands only. The Android app and the
-browser playground replay tapes and never call a model, so they have no
+browser playground replay host call logs and never call a model, so they have no
 provider or store to choose. A live model on those platforms is open as a
 decision.
 
@@ -325,8 +325,8 @@ test on cx built for js/wasm, under Node with the Go toolchain's
 cx the port folder rather than its files, since js/wasm limits the
 arguments and the environment together to 12 KB. cx-wasm.sh passes
 `--file-system=os`, since cx.wasm defaults to an empty ram disk and the
-ports read their tapes and write their reports in the run folder. The three
-providers tests are skipped there: they record, and a recording port runs
+ports read their host call logs and write their reports in the run folder. The three
+providers tests are skipped there: they record, and a port in record mode runs
 `backendstore` with `osproc.Run`, which js/wasm cannot do.
 
 The ports do not run on the vm. `cx --executor=vm` stops with "opcode
@@ -352,14 +352,14 @@ and the rest passed.
 | Test | What passes |
 |---|---|
 | file-layout | R13: every file of an agent folder, n0001-name.cx numbered in byte order, holds one function, one type with its methods, or one constant group, uses only names from files that sort before it, and has its line in FILES.txt |
-| replay-determinism | two replays of the port from the tape print byte identical output, equal to the recorded output |
-| before-after | the reference core, fed the inbound messages and clock reads of the tape (and for zclaw the uptimes), prints the same bytes as the port, and every one of its model requests is found in the store the port recorded |
-| replay-detects-divergence | a tape with one byte changed (SOUL.md for femtoclaw, an inbound message for zclaw) stops the replay at the first model request it changes |
+| replay-determinism | two replays of the port from the host call log print byte identical output, equal to the recorded output |
+| before-after | the reference core, fed the inbound messages and clock reads of the host call log (and for zclaw the uptimes), prints the same bytes as the port, and every one of its model requests is found in the store the port recorded |
+| replay-detects-divergence | a host call log with one byte changed (SOUL.md for femtoclaw, an inbound message for zclaw) stops the replay at the first model request it changes |
 | store-detects-divergence | the reference with one byte of its input changed (USER.md, or an inbound message for zclaw) gets replay misses from the store |
 | tool-*, pair-*, chain-* | generated from `tests.table`: before-after and replay-determinism in one, see below |
 | go-test | the unit tests of backendstore and codingbench, and testgen and codingbench build |
 | generated-tests | every generated test matches its table and is recorded |
-| codingbench/scripted-stub/AGENT/TASK | one per agent and task: the replay of the tape rebuilds files the checks accept, as recorded, the reference agent leaves files judged the same, and the starting files fail the checks |
+| codingbench/scripted-stub/AGENT/TASK | one per agent and task: the replay of the host call log rebuilds files the checks accept, as recorded, the reference agent leaves files judged the same, and the starting files fail the checks |
 
 The old loop run of 2026-11-29, with the 278 generated tests summed per
 kind and the providers tests left out:
@@ -432,10 +432,10 @@ the stub:
 
 A generated test is a before and after and a replay determinism test in
 one: two replays of the port print identical bytes equal to
-`TEST.expected-output.txt`, and the reference, fed the tape's
+`TEST.expected-output.txt`, and the reference, fed the host call log's
 inbound messages and clock reads and started on the same files, prints the
 same bytes while every model request it makes is found in a store filled
-from the tape. The store is built from the tape at run time (`backendstore
+from the host call log. The store is built from the host call log at run time (`backendstore
 import`), so generated tests keep no bbolt file. `testgen -check` fails
 when a test differs from its table.
 
@@ -619,12 +619,12 @@ ended its turn with its error reply ("Sorry, I encountered an error." in
 femtoclaw, a reply starting with "Error: " in zclaw).
 `++transcript-file=FILE` writes every outbound message in the form the agent
 prints without `++task`. Record and replay work as before, and a replay with
-`++task` stops with exit 3 when the tape's message is another one.
+`++task` stops with exit 3 when the host call log's message is another one.
 
 codingbench records with `++task` and keeps the report as
 `NAME.AGENT.TASK.report.txt` and the transcript as `.output.txt`, and
 `summary.txt` gains `exit=N`. Replay of such a run replays one-shot too:
-the report and the exit status must match the recording, and the
+the report and the exit status must match the logged run, and the
 transcript must match the recorded output and what the C reference
 prints. Runs recorded before one-shot mode have no report file and replay
 through the inbound file as before, byte for byte.
@@ -658,7 +658,7 @@ forwards each request like a port's, so pi goes through the same store,
 stub, provider translation, cache and cost cap. pi asks for a streamed
 reply, so serve drops `"stream": true`, forwards and stores the request
 without it, and sends the reply back as Anthropic server-sent events.
-`serve -tape FILE -metrics FILE` writes the tape records and round times a
+`serve -tape FILE -metrics FILE` writes the host call log lines and round times a
 port writes itself: the network time is serve's answer time, and the time
 before a round is pi's own work since the previous reply. The final reply
 is the text of pi's last assistant message, and `.output.txt` keeps pi's
@@ -668,7 +668,7 @@ With `-scripted` the solution steps become pi tool calls (`read_file` to
 read, `write_file` to write, `edit_file` to edit with one edit, `list_dir`
 to ls), and the stub accepts pi's messages, whose text and tool results are
 lists of text blocks. Replay of a pi run needs neither pi nor bubblewrap:
-it applies the write and edit calls of the tape whose results were not
+it applies the write and edit calls of the host call log whose results were not
 errors to the starting files and judges them again, which must give the
 recorded verdict. An edit is either an `edits` list or one `oldText` and
 `newText` pair, both of which pi takes. When pi, Node or bubblewrap is missing, every pi run is a
@@ -677,7 +677,7 @@ SKIP line that says which.
 ### Keys and cost
 
 `-api-key-file FILE` reads the key in codingbench and puts it only into
-the environment of the recording serve, as `-api-key-env`. Every other
+the environment of the serve of the record run, as `-api-key-env`. Every other
 process codingbench starts, the ports, pi, cx and rsvg-convert, runs
 without that variable, and the key is never on a command line.
 
@@ -687,7 +687,7 @@ A run is the files `NAME.AGENT.TASK.tape.txt`, `.output.txt` and
 `.repeat-K` before the part), its settings in `NAME.run.txt` and its tables
 in `NAME.results.md`. Record mode with `-upstream` forwards every model
 request to a real model, with the key from `ANTHROPIC_API_KEY`
-(`-api-key-env` names another variable), and keeps each tape in the run.
+(`-api-key-env` names another variable), and keeps each host call log in the run.
 `-model M` is the model every request goes to, whatever the port names.
 The run's `NAME.run.txt` lists the tasks it recorded, and replay runs only
 those.
@@ -697,7 +697,7 @@ the system prompt and the end of the messages of each request it forwards to the
 with `cache_control`, so what a request holds is written to
 the prompt cache once and the next request reads it. A system string becomes one
 text block, and the last block of a block array gets the mark. Only the
-copy sent upstream changes, so the tape, the store and replay keep the
+copy sent upstream changes, so the host call log, the store and replay keep the
 port's request byte for byte. The prefix is about 3500 tokens for
 femtoclaw, above the 512 token minimum of the
 current models. `-max-cost-usd D` (default 5) prices the usage of every
@@ -719,9 +719,9 @@ into the same table before the run. A model with no price needs
 `-max-cost-usd 0`, which records with no limit.
 
 Replay needs no model or network. For each agent and task it replays every
-tape with `++replay-file-writes=1`, judges the rebuilt files again and compares the
+host call log with `++replay-file-writes=1`, judges the rebuilt files again and compares the
 verdict with the recorded one, and runs the reference agent on the task
-against a store filled from the tape, which must leave files judged the
+against a store filled from the host call log, which must leave files judged the
 same. It also judges the starting files, which must not pass the checks
 already. `-status FILE` writes one line per agent and task: agent, task,
 PASS, FAIL or SKIP, and a message. `run-tests.cx` turns those lines into
@@ -764,7 +764,7 @@ with no `package main` or with `import "fmt"`, and the agents have no tool
 that runs cx, so they never see the error. In 5 Haiku runs of
 `write-program-primes-below-30` the model tried `web_search` for CX
 syntax, found no answer and stopped without writing the file. A median round is the network
-time of the recording, through `backendstore post` and the local serve.
+time of the record run, through `backendstore post` and the local serve.
 
 ```
 build/microagents/codingbench -mode compare -run models-5-5 -compare haiku-5-5,sonnet-5-5
@@ -847,14 +847,14 @@ Its full table is [scripted-stub.results.md](../codingbench-cx.test/scripted-stu
 
 Its replay, which `run-tests.sh` runs, finds every file the port wrote
 again and the reference agent solving every task as well. Wall time is the
-recording, with the stub and the backend store on the same host.
+record run, with the stub and the backend store on the same host.
 
 ### Code tools, the CX reference and rejudge
 
 Every task message ends with `codingbench-cx/cx-reference.txt`, a short
 reference of the language: program form, types, functions, loops,
 slices, the string functions, printing and reading a file. It names no
-task. A port replay takes the message from its tape, so runs recorded
+task. A port replay takes the message from its host call log, so runs recorded
 before the reference replay unchanged.
 
 `-code-tools run_cx,check` gives the agents two tools, and the run
@@ -876,8 +876,8 @@ as before.
 Both run through one command, `backendstore tool -name NAME -input FILE
 -cx CX -spiffs DIR -checks DIR -task TASK`, which prints the output. A
 CX port calls it from `liveToolRun` (`agentHostCallLiveCodeToolRun` in femtoclaw) with `++code-tool-command` and keeps
-each output on its tape as a `tool-run` record (`toolRun`, the tool call run system in femtoclaw). A replay
-takes the output from the tape and runs no cx. The C reference registers
+each output on its host call log as a `tool-run` record (`toolRun`, the tool call run system in femtoclaw). A replay
+takes the output from the host call log and runs no cx. The C reference registers
 the same tools when `CODE_TOOLS` names them and takes their output from
 the same records, so port and reference send byte identical requests.
 pi gets them from the extension `pi-code-tools.js`, loaded with `-e`,
@@ -912,14 +912,14 @@ its expected output reaches the check tool, runs programs that write
 files, read outside their folder, or call the net and osproc libraries
 through run_cx, check and the judge, and compares the code tool
 definitions and outputs of femtoclaw and pi on the
-`scripted-stub-code-tools` tapes. It rebuilds and judges every first run
+`scripted-stub-code-tools` host call logs. It rebuilds and judges every first run
 of `haiku-5-5-feedback-run-cx-check` twice against the recorded verdicts,
-and checks that a changed tape or request is caught. The tests that run
+and checks that a changed host call log or request is caught. The tests that run
 CX use `build/microagents/cx`, or the cx `CODINGBENCH_CX` names.
 
 `-mode rejudge -run NAME` judges a recorded run again with the current
 checks. It rebuilds each run's files from the `file-write` records of a
-port's tape or from pi's write and edit calls, with no model and no cx
+port's host call log or from pi's write and edit calls, with no model and no cx
 process for the agent, and updates the summaries, `NAME.metrics.tsv` and
 `NAME.results.md` when a verdict changes. `-keep DIR` leaves every rebuilt
 tree in DIR for an audit.
@@ -994,15 +994,15 @@ total	TOTAL_NS	TAIL_NS
 | Measure | CX ports | C references |
 |---|---|---|
 | encode | `llmRequestBody` (the request build and HTTP call systems in femtoclaw), the request body built and printed | from the start of `llm_chat_tools` to the HTTP call: the cJSON tree built and printed |
-| network | `netPost` (the HTTP call system in femtoclaw): in a recording `backendstore post`, in a replay the reply taken from the tape | `esp_http_client_perform`, `backendstore post` to the replay store |
+| network | `netPost` (the HTTP call system in femtoclaw): in a record run `backendstore post`, in a replay the reply taken from the host call log | `esp_http_client_perform`, `backendstore post` to the replay store |
 | decode | `llmParseReply` (the reply parse system in femtoclaw) | from the end of the HTTP call to the end of `llm_chat_tools`: cJSON_Parse and the reply fields |
 | other | the total less encode, network and decode: tools, files and agent logic | the same |
 
 The two do not encode the same way. The C core copies the message tree
 with `cJSON_Duplicate`, parses the tools JSON and prints the whole tree.
 femtoclaw encodes its typed conversation once per call. In a replay the CX ports send
-nothing, so their network time is the tape lookup and the TSV says
-`tape` in `network_source`. The C references and the recording send a
+nothing, so their network time is the host call log lookup and the TSV says
+`tape` in `network_source`. The C references and the record run send a
 real HTTP request to a server on the same host, `http`. The total starts
 when the harness starts its agent, so it leaves out the start of cx;
 `wall_us` is the whole process. On cx.wasm the times have a
@@ -1010,7 +1010,7 @@ resolution of 1 ms: `time.UnixNano` reads the wall clock, which Go on
 js/wasm takes from `Date`, so a round shorter than that can show 0 or 1
 ms.
 
-Tokens come from the `usage` field of each reply on the tape. The
+Tokens come from the `usage` field of each reply on the host call log. The
 scripted stub has no model, so it puts an estimate there:
 `input_tokens` is ceil(request body bytes / 4) and `output_tokens` is
 ceil(bytes of the reply's content array as JSON / 4). A run with
@@ -1020,11 +1020,11 @@ every table and chart. With a real model the TSV says `reply`, or
 for a scripted run, else the model the first reply names, else `-model`.
 `tokens_cache_write` and `tokens_cache_read` are the
 `cache_creation_input_tokens` and `cache_read_input_tokens` of the usage,
-which `tokens_in` does not include. A recording with `-upstream` also
+which `tokens_in` does not include. A record run with `-upstream` also
 writes them and the cost in dollars to each summary.txt.
 
 Times differ from run to run, so they never go into the files replay
-compares. A recording writes them to `NAME.AGENT.TASK.summary.txt`, of
+compares. A record run writes them to `NAME.AGENT.TASK.summary.txt`, of
 which replay reads only `solved=`, and to `NAME.metrics.tsv`. A replay
 with `-metrics FILE` writes the rows of its two harnesses there, and
 `run-tests.cx` passes `build/microagents/codingbench-RUN-HARNESS-metrics.tsv`.
@@ -1034,7 +1034,7 @@ After the old loop and the cx.wasm runs,
 build/microagents/codingbench -mode report -run scripted-stub -metrics build/microagents/codingbench-scripted-stub-cx-old-loop-metrics.tsv,build/microagents/codingbench-scripted-stub-cx-wasm-metrics.tsv
 ```
 
-merges them into `NAME.metrics.tsv`, keeping the recording rows, rewrites
+merges them into `NAME.metrics.tsv`, keeping the rows of the record run, rewrites
 the metrics section of `NAME.results.md` (pass rate per model, agent and
 harness, totals per agent, harness and network tag, and one row per task,
 agent and harness) and writes the charts to `NAME.chart.html`. The chart
@@ -1076,20 +1076,20 @@ error reply, and nothing is sent. The OpenAI and OpenRouter translations
 send an image as an `image_url` part with a data URL.
 
 The client prints the hash of each image it attached after the status, and
-the agent records it on its tape before the request:
+the agent records it on its host call log before the request:
 
 ```
 net-image	/spiffs/images/shapes.png	05ff8d69cf68ee0a766ff17dc4d5fab4dd39e41499cfd2088d523b1aec9d5144	274	image/png
 net-request	http://127.0.0.1:18080/v1/messages	{..."content":[{"type":"image","source":{"type":"spiffs","path":"/spiffs/images/shapes.png"}},{"type":"text","text":"..."}]...}
 ```
 
-The tape keeps the request as the agent wrote it, so it holds no image
+The host call log keeps the request as the agent wrote it, so it holds no image
 bytes. A replay skips the net-image records, and the host checks them
 against the files before it starts (`backendstore image-check -tape T
 -root DIR`, codingbench replay and the agent server's replay), so a
 changed image fails the replay. A trace names each image by its SHA-256 and
 size: `serve -trace` replaces the base64 data of a request with them, and a
-trace read from a tape takes them from the net-image records
+trace read from a host call log takes them from the net-image records
 (`backendstore trace RUN.tape.txt`).
 
 The image task set is `imagebench-cx`, run with
@@ -1113,19 +1113,19 @@ replay of both runs is identical on the old loop, vm and cx.wasm.
 The Android app posts with `app.ModelRequest`, which does not read images
 yet, so `++image-paths` works on the desktop only.
 
-## Recording
+## Record runs
 
 ```
 build/microagents/cx --enable=file,osproc,clock microagents-cx.tools/run-tests.cx ++cx=/abs/path/to/cx ++record=femtoclaw/before-after
 ```
 
 This runs the port in record mode on `TEST.inbound.txt` and the spiffs
-files of the test and writes its tape and expected output, and for a test
+files of the test and writes its host call log and expected output, and for a test
 that is not generated its store, back into the test. It records against the
 stub. For a real model add `++upstream=https://api.anthropic.com/v1/messages`
 and set `ANTHROPIC_API_KEY`, and `++provider` and `++model-name` choose the
-provider and model. Recording listens on 127.0.0.1:18080, since femtoclaw
-puts that URL in its tape records, so only one recording can run on a
+provider and model. A record run listens on 127.0.0.1:18080, since femtoclaw
+puts that URL in its host call log lines, so only one record run can run on a
 host at a time; the providers tests record too. When the port is taken,
 the runner says so (`port 127.0.0.1:18080 is in use (another test run?)`)
 instead of a server that exits at once.
@@ -1255,7 +1255,7 @@ the model as it is, needs `-provider openrouter`). serve sets `max_tokens`
 and OpenRouter's `reasoning` field (`{"effort":"none"}` for off,
 `{"effort":"low"}` for low,
 [docs](https://openrouter.ai/docs/use-cases/reasoning-tokens)) on the
-forwarded copy only, so the store keys and tapes keep the agents' request
+forwarded copy only, so the store keys and host call logs keep the agents' request
 and replays match as before. Both settings go into NAME.run.txt when they
 are not the default.
 
@@ -1286,7 +1286,7 @@ runs suggest and do not prove. The two
 bars differ (one run against two of two for the default), and the three
 Qwen rows are single runs of a model that varies from run to run. Reports:
 [models-qwen-reply-limit-error-types.conditions.md](../codingbench-cx.results/models-qwen-reply-limit-error-types.conditions.md).
-Every new tape replays to its recorded verdict for pi, and the port verdict
+Every new host call log replays to its recorded verdict for pi, and the port verdict
 of femtoclaw too. Their reference column needs the before
 binaries, which were not built.
 

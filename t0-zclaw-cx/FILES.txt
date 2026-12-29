@@ -115,16 +115,16 @@ N01117-agent-llm-reply-initialize-allocate-get-release.cx  This file holds the m
 N01118-agent-llm-conversation-entry-initialize-allocate-get-release.cx  This file holds the methods of AgentLlmConversationEntryMgn: Initialize, Allocate, Get and Release. Generated.
 N01119-agent-llm-conversation-entry-order-append.cx  This file holds the method Append of AgentLlmConversationEntryOrder, which drops the oldest entry of a full history.
 N01201-agent-host-call-command-line-text.cx  This file holds the type AgentHostCallCommandLineText, a host command the port runs.
-N01202-agent-host-call-kind-name.cx  This file holds the type AgentHostCallKindName, the word that starts a tape record.
-N01203-agent-host-call-recording-escaped-text.cx  This file holds the type AgentHostCallRecordingEscapedText, tape text or a line of the inbound file, its fields escaped.
-N01204-agent-host-call-kind-codes.cx  This file holds the constants AgentHostCallKindInbound to AgentHostCallKindUnknown, the kind of host call a tape record holds.
+N01202-agent-host-call-kind-name.cx  This file holds the type AgentHostCallKindName, the word that starts a host call log line.
+N01203-agent-host-call-log-escaped-text.cx  This file holds the type AgentHostCallLogEscapedText, host call log text or a line of the inbound file, its fields escaped.
+N01204-agent-host-call-kind-codes.cx  This file holds the constants AgentHostCallKindInbound to AgentHostCallKindUnknown, the kind of host call a host call log line holds.
 N01205-agent-host-call-mode-codes.cx  This file holds the variables AgentHostCallModeLive to AgentHostCallModeUnknown, how every network, clock and inbound operation is served.
-N01206-agent-host-call-recording-line-gid.cx  This file holds the type AgentHostCallRecordingLineGid, which names one tape line in its manager. Generated.
-N01207-agent-host-call-recording-line-def.cx  This file holds the type AgentHostCallRecordingLineDef, one line of the tape a replay reads.
-N01208-agent-host-call-recording-line-mgn.cx  This file holds the type AgentHostCallRecordingLineMgn, the append-only manager of the tape lines, 4096 at most. Generated.
-N01209-agent-host-call-recording.cx  This file holds the type AgentHostCallRecording, the mode of the host calls and the tape they are recorded on.
-N01210-agent-host-call-recording-line-initialize-allocate-get-count-read-full-read.cx  This file holds the methods of AgentHostCallRecordingLineMgn: Initialize, Allocate, Get, CountRead and FullRead. Generated.
-N01211-agent-host-call-recording-replaying-kind-peek-take-append-field-escape-split.cx  This file holds the methods Replaying, KindPeek, Take, Append, FieldEscape and LineFieldsSplit of AgentHostCallRecording, which read and write the tape.
+N01206-agent-host-call-log-line-gid.cx  This file holds the type AgentHostCallLogLineGid, which names one host call log line in its manager. Generated.
+N01207-agent-host-call-log-line-def.cx  This file holds the type AgentHostCallLogLineDef, one line of the host call log a replay reads.
+N01208-agent-host-call-log-line-mgn.cx  This file holds the type AgentHostCallLogLineMgn, the append-only manager of the host call log lines, 4096 at most. Generated.
+N01209-agent-host-call-log.cx  This file holds the type AgentHostCallLog, the mode of the host calls and the host call log they are recorded on.
+N01210-agent-host-call-log-line-initialize-allocate-get-count-read-full-read.cx  This file holds the methods of AgentHostCallLogLineMgn: Initialize, Allocate, Get, CountRead and FullRead. Generated.
+N01211-agent-host-call-log-replaying-kind-peek-take-append-field-escape-split.cx  This file holds the methods Replaying, KindPeek, Take, Append, FieldEscape and LineFieldsSplit of AgentHostCallLog, which read and write the host call log.
 N01212-agent-host-call-mode-resolve.cx  This file holds the function agentHostCallModeResolve, which returns the mode of a ++host-calls word.
 N01213-agent-host-call-live-model-request-post.cx  This file holds the function agentHostCallLiveModelRequestPost, which posts a request through backendstore.
 N01301-agent-clock-override-gid.cx  This file holds the type AgentClockOverrideGid, which names one clock value in its manager. Generated.
@@ -140,14 +140,14 @@ N01503-agent-chat-turn-def.cx  This file holds the type AgentChatTurnDef, the tu
 N01504-agent-chat-turn-mgn.cx  This file holds the type AgentChatTurnMgn, the manager of the turn, one at a time. Generated.
 N01505-agent-chat-turn-initialize-allocate-get-release.cx  This file holds the methods of AgentChatTurnMgn: Initialize, Allocate, Get and Release. Generated.
 N01601-agent-execution-fatal-reason-text.cx  This file holds the type AgentExecutionFatalReasonText, why a run stops with FATAL.
-N01602-agent-execution-fatal-stop.cx  This file holds the function agentExecutionFatalStop, which ends a run whose replay left its tape.
+N01602-agent-execution-fatal-stop.cx  This file holds the function agentExecutionFatalStop, which ends a run whose replay left its host call log.
 N01701-agent-state-every-object.cx  This file holds the type AgentState, the one state of zclaw, which owns every manager and so every object.
 N01702-agent-state-global.cx  This file holds the variable gAgentState, the AgentState of the run.
 N01801-agent-chat-reply-push.cx  This file holds the function agentChatReplyPush, the port of send_response with the queues of the host harness.
 N01901-agent-run-stage-init.cx  This file holds the function agentRunStageInit, the init stage, which empties every manager and resets the state.
 N01902-agent-run-stage-setup.cx  This file holds the function agentRunStageSetup, the setup stage, which reads the command line and fills the tool registry.
-N01903-agent-run-stage-load.cx  This file holds the function agentRunStageLoad, the load stage, which reads the tape, the clock values and the user requests.
-N01904-agent-run-stage-finish.cx  This file holds the function agentRunStageFinish, the finish stage, which writes or checks the tape and ends a one-shot run.
+N01903-agent-run-stage-load.cx  This file holds the function agentRunStageLoad, the load stage, which reads the host call log, the clock values and the user requests.
+N01904-agent-run-stage-finish.cx  This file holds the function agentRunStageFinish, the finish stage, which writes or checks the host call log and ends a one-shot run.
 N02001-agent-chat-user-request-take.cx  This file holds the function agentChatUserRequestTakeSystemUpdate, the tick system that takes a user request and starts a turn.
 N02101-agent-chat-command-answer.cx  This file holds the function agentChatCommandAnswerSystemUpdate, the tick system that answers a command or hands the request to the model.
 N02201-agent-llm-request-build.cx  This file holds the function agentLlmRequestBuildSystemUpdate, the tick system that fills the typed request of a round.

@@ -3,7 +3,7 @@ package run
 import "sys/string"
 import "sys/os"
 
-// Abort ends the run when a replay leaves its recording or the agent cannot
+// Abort ends the run when a replay leaves its host call log or the agent cannot
 // go on: it prints FATAL and reasonText, and exits with the exit code of
 // state.
 func Abort(state *State, reasonText str) {
