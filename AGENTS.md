@@ -41,7 +41,21 @@ only shrinks.
 
 Name the program. Never write "the agent" or "the tool" when a reader cannot
 tell which one is meant. Write cx-agent, femtoclaw, zclaw, the agent server or
-the name of the person. The same holds for messages, reports and pull requests.
+the name of the person.
+
+- The first sentence names its subject. Do not open with "it" or "this" for
+  something in an earlier message.
+- Write "the X" only after X has a name or an explanation in the same text.
+- Explain a term before you use it, or in the same sentence.
+- One word means one thing. CX is the language, cx is the program that
+  compiles and runs CX source files, and CX OS is the desktop in the browser.
+- Every verb has its object, and every actor has a name. Look the name of a
+  function up in the source.
+- A number says what was measured, on which computer, and compared with what.
+- A list holds things of one kind.
+- Say where a thing is. A file has a path, a pull request has a repository and
+  a number.
+- These rules hold for messages, reports, pull requests, comments and documents.
 
 File tools behave like their POSIX counterparts. They do nothing the caller did
 not ask for, such as making a missing directory.
