@@ -1,0 +1,15 @@
+package main
+
+import "sys/string"
+
+// agentFileSystemOutcomeLogFieldFormat writes the outcome of a file write or a
+// directory create as the last field of its host call log line: ok, failed, or
+// failed with a colon and the reason.
+func agentFileSystemOutcomeLogFieldFormat(hostCallLog *AgentHostCallLog, succeeded bool, reason AgentFileSystemFailureReasonText) (field AgentHostCallLogEscapedText) {
+	field.AgentHostCallLogEscapedTextStr = "failed"
+	if succeeded {
+		field.AgentHostCallLogEscapedTextStr = "ok"
+	} else if string.ByteLength(reason.AgentFileSystemFailureReasonTextStr) > 0 {
+		field.AgentHostCallLogEscapedTextStr = string.Concatenation("failed: ", hostCallLog.FieldEscape(reason.AgentFileSystemFailureReasonTextStr))
+	}
+}

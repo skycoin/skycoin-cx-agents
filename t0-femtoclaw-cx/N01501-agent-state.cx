@@ -42,6 +42,7 @@ type AgentState struct {
 	inboundFilePath AgentFileSystemPathHostText
 	codeToolRunCx bool
 	codeToolCheck bool
+	directoryCreateEnabled bool
 	imagePaths []AgentFileSystemPathSandboxText
 	imagePathsGiven bool
 }

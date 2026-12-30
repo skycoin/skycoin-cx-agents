@@ -11,7 +11,10 @@ import "sys/os"
 // ++clock-override-file values and the user requests: ++task as one, else the
 // lines of the ++inbound-file file. The mode the setup chose becomes the mode
 // of the run here, a resume becoming record, and an unknown mode stops the
-// run.
+// run. The tool registry is filled once the host call log is loaded, as
+// tool_registry_init of tools/tool_registry.c does. A host call log of a run
+// that offered mkdir begins with the line recording-format 2, and one without
+// that line replays with the tools and texts of the C agent.
 func agentRunStageLoad(state *AgentState) { global AgentHostCallModeReplay, AgentHostCallModeRecord, AgentHostCallModeLive, FemtoChatChannelTelegram
 	var hostCallLog *AgentHostCallLog = &state.hostCallLog
 	var mode i32 = hostCallLog.mode
@@ -55,6 +58,26 @@ func agentRunStageLoad(state *AgentState) { global AgentHostCallModeReplay, Agen
 			var logLine *AgentHostCallLogLineDef = state.hostCallLogLineMgn.Get(lineGid)
 			logLine.lineEscapedText.AgentHostCallLogEscapedTextStr = logLines[lineIndex]
 		}
+	}
+	if state.hostCallLogLineMgn.Len() > 0 {
+		var firstLine *AgentHostCallLogLineDef = state.hostCallLogLineMgn.Get(state.hostCallLogLineMgn.GidOfSlot(0))
+		var firstText str = firstLine.lineEscapedText.AgentHostCallLogEscapedTextStr
+		state.directoryCreateEnabled = string.EqualityByByteValue(firstText, "recording-format\t2")
+		if state.directoryCreateEnabled {
+			hostCallLog.lineIndex = 1
+		} else if string.ByteIndexOfFirstSubstring(firstText, "recording-format\t") == 0 {
+			agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"the host call log begins with '", firstText, "', and this femtoclaw reads up to format 2"})})
+		}
+	} else if mode == AgentHostCallModeRecord && state.directoryCreateEnabled {
+		hostCallLog.Append(&state.textState, []str{"recording-format", "2"})
+	}
+	var definitions []AgentBuiltinToolDefinitionDef = agentBuiltinToolDefinitionsBuild(state.codeToolRunCx, state.codeToolCheck, state.directoryCreateEnabled)
+	for definitionIndex := 0; definitionIndex < len(definitions); definitionIndex++ {
+		var definitionGid AgentBuiltinToolDefinitionGid = state.builtinToolDefinitionMgn.Alloc()
+		var definition *AgentBuiltinToolDefinitionDef = state.builtinToolDefinitionMgn.Get(definitionGid)
+		definition.identifierName = definitions[definitionIndex].identifierName
+		definition.description = definitions[definitionIndex].description
+		definition.inputSchemaJson = definitions[definitionIndex].inputSchemaJson
 	}
 	if mode == AgentHostCallModeReplay {
 		hostCallLog.mode = AgentHostCallModeReplay

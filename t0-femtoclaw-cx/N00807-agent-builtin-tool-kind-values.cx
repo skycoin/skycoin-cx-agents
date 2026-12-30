@@ -9,6 +9,7 @@ const (
 	AgentBuiltinToolKindWriteFile
 	AgentBuiltinToolKindEditFile
 	AgentBuiltinToolKindListDirectory
+	AgentBuiltinToolKindDirectoryCreate
 	AgentBuiltinToolKindChatReplySend
 	AgentBuiltinToolKindRunCx
 	AgentBuiltinToolKindTaskCheck

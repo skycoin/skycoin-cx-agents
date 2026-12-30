@@ -67,7 +67,7 @@ var slotStoreKinds = []slotStoreKind{
 		[]string{operationInitialize, operationAllocate, operationGet, operationRelease}},
 	{"AgentLlmConversationEntry", 0x03, 1024, false, "N01012-agent-llm-conversation-entry-gid.cx", "N01014-agent-llm-conversation-entry-mgn.cx", "N01027-agent-llm-conversation-entry-initialize-allocate-get-release-full-read.cx",
 		[]string{operationInitialize, operationAllocate, operationGet, operationRelease, operationFullRead}},
-	{"AgentBuiltinToolDefinition", 0x04, 8, true, "N00911-agent-builtin-tool-definition-gid.cx", "N00913-agent-builtin-tool-definition-mgn.cx", "N00915-agent-builtin-tool-definition-initialize-allocate-get-gid-compose-count-read.cx",
+	{"AgentBuiltinToolDefinition", 0x04, 9, true, "N00911-agent-builtin-tool-definition-gid.cx", "N00913-agent-builtin-tool-definition-mgn.cx", "N00915-agent-builtin-tool-definition-initialize-allocate-get-gid-compose-count-read.cx",
 		[]string{operationInitialize, operationAllocate, operationGet, operationGidCompose, operationCountRead}},
 	{"AgentBuiltinToolCall", 0x05, 2048, false, "N00908-agent-builtin-tool-call-gid.cx", "N00910-agent-builtin-tool-call-mgn.cx", "N00914-agent-builtin-tool-call-initialize-allocate-get-release-count-read-full-read.cx",
 		[]string{operationInitialize, operationAllocate, operationGet, operationRelease, operationCountRead, operationFullRead}},

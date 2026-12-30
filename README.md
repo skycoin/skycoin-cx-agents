@@ -129,8 +129,18 @@ femtoclaw (`++task`, `++host-calls=live|record|replay`, `++recording-file`, `++m
 `++host-client-command`, `++code-tools-enabled`, `++code-tool-command`, `++transcript-file`, `++round-timings-file`,
 `++replay-file-writes`) and writes the same host call log, so codingbench, the record and replay
 scripts and the TUI run it unchanged. Its tools are `get_current_time`,
-`read_file`, `write_file`, `edit_file`, `list_dir`, and `run_cx` and `check`
-with `++code-tools-enabled`.
+`read_file`, `write_file`, `edit_file`, `list_dir`, `mkdir`, and `run_cx` and
+`check` with `++code-tools-enabled`.
+
+`write_file` and `mkdir` answer as open(2) and mkdir(2) of Linux do.
+`write_file` does not make a missing directory, and `mkdir` makes one directory
+whose parent exists:
+
+```
+Error: cannot open file for writing: /spiffs/new/a.txt: No such file or directory
+Error: cannot create directory: /spiffs/new/sub: No such file or directory
+Error: cannot create directory: /spiffs/new: File exists
+```
 
 ```
 cx --enable=file,net,osproc,clock t0-cx-agent-cx ++task="Write /spiffs/hello.cx" ++model-backend-url=http://127.0.0.1:18080 ++host-client-command=build/microagents/backendstore
@@ -178,7 +188,7 @@ table lists one that nothing calls. `main` runs the init stage,
 | `AgentChatUserRequest` | 64 | a request a person sent to the agent |
 | `AgentChatTurn` | 1 | the turn answering one request |
 | `AgentLlmConversationEntry` | 1024 | one entry of the conversation, with the tool calls it names |
-| `AgentBuiltinToolDefinition` | 8 | a built-in tool as the model sees it, append-only |
+| `AgentBuiltinToolDefinition` | 9 | a built-in tool as the model sees it, append-only |
 | `AgentBuiltinToolCall` | 2048 | a tool call, arguments decoded once |
 | `AgentLlmRequest` | 1 | one HTTP call to the LLM on its way out |
 | `AgentLlmReply` | 1 | the reply of that call |
@@ -203,9 +213,10 @@ host call log holds each request whole and is written when the run ends, so
 a long conversation in record mode needs a larger `--heap-max`.
 
 The host call log is a text file with one host call or the result of one per
-line, in the order they happened. Its first line names the format, now 5. A log
+line, in the order they happened. Its first line names the format, now 6. A log
 without that line has format 1, and its replay drops a full conversation and a
-failed turn as the agent of that time did.
+failed turn as the cx-agent of that time did. Before format 6 cx-agent had no
+`mkdir`, so a replay of an older log leaves it out of the requests.
 
 ### Failed turns
 

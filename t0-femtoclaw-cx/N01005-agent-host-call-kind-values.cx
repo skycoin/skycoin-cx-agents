@@ -15,5 +15,6 @@ const (
 	AgentHostCallKindNetRequest
 	AgentHostCallKindNetReply
 	AgentHostCallKindToolRun
+	AgentHostCallKindDirectoryCreate
 	AgentHostCallKindUnknown
 )

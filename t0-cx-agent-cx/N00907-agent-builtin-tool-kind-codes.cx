@@ -8,6 +8,7 @@ const (
 	AgentBuiltinToolKindWriteFile
 	AgentBuiltinToolKindEditFile
 	AgentBuiltinToolKindListDirectory
+	AgentBuiltinToolKindDirectoryCreate
 	AgentBuiltinToolKindRunCx
 	AgentBuiltinToolKindTaskCheck
 	AgentBuiltinToolKindDesktop

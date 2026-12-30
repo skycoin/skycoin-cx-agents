@@ -90,6 +90,14 @@ func TapeEventsRead(r io.Reader, agent string) ([]Event, error) {
 				}
 				events = append(events, event)
 			}
+		case "dir-create":
+			if len(fields) == 3 {
+				event := Event{Kind: KindFile, Source: SourceTape, Operation: FileOperationMkdir, Path: fields[1]}
+				if fields[2] != "ok" {
+					event.Code = 1
+				}
+				events = append(events, event)
+			}
 		}
 	}
 	events = append(events, tracer.ExchangeFinish()...)

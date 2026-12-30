@@ -26,6 +26,7 @@ func (hostCallLog *AgentHostCallLog) Init(runState run.State) {
 	hostCallLog.kindNames[AgentHostCallKindNetRetryAfter].AgentHostCallKindNameStr = "net-retry-after"
 	hostCallLog.kindNames[AgentHostCallKindNetRequestRepeat].AgentHostCallKindNameStr = "net-request-repeat"
 	hostCallLog.kindNames[AgentHostCallKindChatTurnFailureEvent].AgentHostCallKindNameStr = "chat-turn-failure-event"
+	hostCallLog.kindNames[AgentHostCallKindDirectoryCreate].AgentHostCallKindNameStr = "dir-create"
 	hostCallLog.kindNames[AgentHostCallKindUnknown].AgentHostCallKindNameStr = "unknown"
 }
 

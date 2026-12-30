@@ -1,0 +1,15 @@
+package main
+
+import "texts"
+import "sys/string"
+
+// agentFileSystemOutcomeLogFieldParse reads the field that
+// agentFileSystemOutcomeLogFieldFormat writes. Older logs hold failed without
+// a reason, which leaves reason empty.
+func agentFileSystemOutcomeLogFieldParse(hostCallLog *AgentHostCallLog, field AgentHostCallLogEscapedText) (succeeded bool, reason AgentFileSystemFailureReasonText) {
+	succeeded = string.EqualityByByteValue(field.AgentHostCallLogEscapedTextStr, "ok")
+	reason.AgentFileSystemFailureReasonTextStr = ""
+	if texts.StartsWith(field.AgentHostCallLogEscapedTextStr, "failed: ") {
+		reason.AgentFileSystemFailureReasonTextStr = hostCallLog.FieldUnescape(string.SubstringByByteRange(field.AgentHostCallLogEscapedTextStr, 8, string.ByteLength(field.AgentHostCallLogEscapedTextStr)))
+	}
+}

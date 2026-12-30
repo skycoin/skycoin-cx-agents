@@ -324,7 +324,7 @@ func (s *server) turnEnd(r *run, n int, end turnProgramEnd, stdout, stderr []byt
 	os.RemoveAll(liveDir)
 	os.Remove(filepath.Join(folder, "net-request.json"))
 	os.Remove(filepath.Join(folder, "tool-input.json"))
-	os.Remove(filepath.Join(folder, "folder-path.txt"))
+	os.Remove(filepath.Join(folder, "directory-path.txt"))
 	t.RecordHead = recordHeadRead(filepath.Join(dir, fmt.Sprintf("turn-%d%s.cxrecord", n, suffix)))
 	t.StartSnapshot = live.startSnapshot
 	foldersErr := s.turnFoldersEnd(runRecord, n)

@@ -1,0 +1,31 @@
+package main
+
+import "texts"
+import "sys/string"
+import "sys/os"
+
+// agentHostCallLiveDirectoryCreate makes the one directory at path, spiffs/
+// and a name. A phone cannot start the run client, so the app build looks at
+// the path first: os.DirectoryCreate would make the missing parents too.
+func agentHostCallLiveDirectoryCreate(textState *texts.State, hostClientCommand AgentHostCallCommandLineText, path AgentFileSystemPathHostText) (created bool, reason AgentFileSystemFailureReasonText) {
+	created = false
+	var directory str = path.AgentFileSystemPathHostTextStr
+	var size i32 = string.ByteLength(directory)
+	for size > 0 && string.EqualityByByteValue(string.SubstringByByteRange(directory, size - 1, size), "/") {
+		size--
+	}
+	directory = string.SubstringByByteRange(directory, 0, size)
+	names, listed := os.DirectoryList(directory)
+	var handle i32 = os.Open(directory)
+	if handle >= 0 {
+		var closed bool = os.Close(handle)
+	}
+	if listed || handle >= 0 {
+		reason.AgentFileSystemFailureReasonTextStr = "File exists"
+		return
+	}
+	reason = agentFileSystemFileWriteFailureReasonFind(AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: directory})
+	if string.ByteLength(reason.AgentFileSystemFailureReasonTextStr) == 0 {
+		created = os.DirectoryCreate(directory)
+	}
+}

@@ -48,6 +48,12 @@ server runs the agent, or inside the folder you run cx-agent from. The
 tools refuse paths that leave it. The agent itself runs as a cx process
 with your user's rights, so treat its folder as yours.
 
+write_file of cx-agent and femtoclaw does not make a missing directory.
+The mkdir tool makes one directory, and its parent must exist. Both
+answer with the reason that Linux gives, for example:
+
+    Error: cannot open file for writing: /spiffs/new/a.txt: No such file or directory
+
 agent-server runs agents for you. It keeps each agent in its own folder,
 called a sandbox. It records everything the agent does, so you can see
 each change, undo it, and run it again. You use it through a web page
@@ -198,7 +204,7 @@ Click Send.
 
 The agent's answer appears in the chat:
 
-    Stub cae57dcd4d3a: the tools returned 1 result(s):
+    Stub d89dde5869d1: the tools returned 1 result(s):
     OK: wrote 2 bytes to /spiffs/hello.txt
 
 The Activity list on the right fills in as the agent works. Each line is
@@ -430,7 +436,7 @@ cx-agent with one message:
 
 It prints the answer and makes spiffs/hello.txt:
 
-    Stub cae57dcd4d3a: the tools returned 1 result(s):
+    Stub d89dde5869d1: the tools returned 1 result(s):
     OK: wrote 2 bytes to /spiffs/hello.txt
 
 Lines that start with "warning: object model ... grew" are harmless. Add
@@ -456,7 +462,7 @@ then the answer:
         tool write_file {"path":"/spiffs/hello.txt","content":"hi"}
       . model round 2: status 200, end_turn
     --- outbound channel=cli chat_id=1 bytes=89
-    Stub cae57dcd4d3a: the tools returned 1 result(s):
+    Stub d89dde5869d1: the tools returned 1 result(s):
     OK: wrote 2 bytes to /spiffs/hello.txt
     turn 1 done after 2 model rounds
 
@@ -578,7 +584,7 @@ shows how much the cache saved.
 
 These are the problems we hit while writing this guide.
 
-The agent says "Error: cannot open file for writing: /spiffs/hello.txt".
+cx-agent says "Error: cannot open file for writing: /spiffs/hello.txt: No such file or directory".
   You ran cx-agent on the command line in a folder with no spiffs
   folder. Make spiffs inside the folder you run cx-agent from and try
   again. The server and the terminal UI make it for you.

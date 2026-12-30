@@ -10,7 +10,7 @@ import "run"
 // State of the run module its operations stop the run with. Its operations
 // are in the file after the nouns.
 type AgentBuiltinToolDefinitionMgn struct {
-	objects [8]AgentBuiltinToolDefinitionDef
+	objects [9]AgentBuiltinToolDefinitionDef
 	count i32
 	runState run.State
 }

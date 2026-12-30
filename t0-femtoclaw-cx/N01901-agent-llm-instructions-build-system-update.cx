@@ -27,7 +27,7 @@ func agentLlmInstructionsBuildSystemUpdate(state *AgentState) { global AgentHost
 	var hostCallLog *AgentHostCallLog = &state.hostCallLog
 	var lines *AgentHostCallLogLineMgn = &state.hostCallLogLineMgn
 	var userRequest *AgentChatUserRequestDef = state.chatUserRequestMgn.Get(turn.userRequestGid)
-	var prompt AgentModelSystemPromptText = agentModelSystemPromptHeadFormat(state.codeToolRunCx, state.codeToolCheck)
+	var prompt AgentModelSystemPromptText = agentModelSystemPromptHeadFormat(state.codeToolRunCx, state.codeToolCheck, state.directoryCreateEnabled)
 	var promptPaths []AgentFileSystemPathSandboxText = []AgentFileSystemPathSandboxText{FemtoSoulFilePath, FemtoUserFilePath, FemtoMemoryLongTermFilePath}
 	var promptHeaders []str = []str{"Personality", "User Info", ""}
 	for promptIndex := 0; promptIndex < 3; promptIndex++ {

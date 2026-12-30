@@ -36,3 +36,12 @@ GOOS and GOARCH suffixes and the `_unix` and `_other` build-tag suffixes stay
 after the name. `make check-file-names` fails on any other Go file name outside
 the CX agent folders, unless `go-file-name-allowlist.txt` lists it. That list
 only shrinks.
+
+## Writing
+
+Name the program. Never write "the agent" or "the tool" when a reader cannot
+tell which one is meant. Write cx-agent, femtoclaw, zclaw, the agent server or
+the name of the person. The same holds for messages, reports and pull requests.
+
+File tools behave like their POSIX counterparts. They do nothing the caller did
+not ask for, such as making a missing directory.

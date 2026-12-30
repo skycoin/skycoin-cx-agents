@@ -59,7 +59,7 @@ record and stops with exit code 3 when the port asks for something else: a
 different kind of operation, another file, or a model request that is not
 byte for byte the recorded one. A file write or append in replay is
 checked against the host call log instead of written. With `++replay-file-writes=1` a replay also
-applies them, which rebuilds the files of the logged run, for the coding
+applies them and makes the directories of `mkdir`, which rebuilds the files of the logged run, for the coding
 benchmark. The ports use no random numbers. Each agent README lists the
 records its port adds.
 
@@ -75,6 +75,8 @@ net-reply	200	{"id":"msg_stub_...",...}
 file-append	/spiffs/sessions/tg_1001.jsonl	{"role":"user",...}\n
 file-write	/spiffs/todo.md	- buy milk\n	ok
 dir-list	/spiffs	ok	config/SOUL.md\nnotes.md\n
+dir-create	/spiffs/a	ok
+file-write	/spiffs/b/c.txt	text	failed: No such file or directory
 inbound-end
 ```
 
@@ -183,9 +185,9 @@ harnesses use, since the CX tcp package cannot read or write a connection,
 and `backendstore head` prints the Date header of a HEAD request for the
 clock. `backendstore listdir` lists the files below a folder as
 the flat SPIFFS namespace, for the `dir-list` host call and the harness.
-`backendstore mkdir` makes the missing folders above a file that `write_file`
-could not open. It makes none for a path that leaves the root or passes a
-file or a symlink. `backendstore import` fills a store from the model records
+`backendstore mkdir` makes one directory for the `mkdir` tool, as mkdir(2) does:
+the parent must exist and the path must not. A path that leaves the root, or
+passes a symlink out of it, answers `Permission denied`. `backendstore import` fills a store from the model records
 of a host call log.
 
 ## Trace of a run

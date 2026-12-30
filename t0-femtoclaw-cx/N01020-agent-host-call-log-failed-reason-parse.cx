@@ -1,0 +1,13 @@
+package main
+
+import "sys/string"
+
+// agentHostCallLogFailedReasonParse returns the reason that
+// agentHostCallLogFailedReasonAppend wrote, empty for a line without one, as
+// older host call logs hold.
+func agentHostCallLogFailedReasonParse(word str) (reason AgentFileSystemFailureReasonText) {
+	reason.AgentFileSystemFailureReasonTextStr = ""
+	if string.ByteIndexOfFirstSubstring(word, "failed: ") == 0 {
+		reason.AgentFileSystemFailureReasonTextStr = string.SubstringByByteRange(word, 8, string.ByteLength(word))
+	}
+}

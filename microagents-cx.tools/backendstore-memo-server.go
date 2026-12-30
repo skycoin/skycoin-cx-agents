@@ -71,7 +71,7 @@ func backendstoreMain() {
 	case "listdir":
 		err = runListDirectory(os.Args[2:])
 	case "mkdir":
-		err = runParentFolderMake(os.Args[2:])
+		err = runDirectoryCreate(os.Args[2:])
 	case "import":
 		err = runImport(os.Args[2:])
 	case "tool":
@@ -693,12 +693,12 @@ func runImport(args []string) error {
 // answers from when it exists, instead of sending the request.
 const headReplyFile = "head-reply.txt"
 
-// runParentFolderMake makes the missing folders above the file that the file
-// of -path-file names, for a write_file into a new folder.
-func runParentFolderMake(args []string) error {
+// runDirectoryCreate makes the one directory that the file of -path-file names,
+// for the mkdir tool of cx-agent and femtoclaw.
+func runDirectoryCreate(args []string) error {
 	flags := flag.NewFlagSet("mkdir", flag.ExitOnError)
-	root := flags.String("root", "spiffs", "folder to make folders below")
-	pathFile := flags.String("path-file", "", "file holding the path of the file to write")
+	root := flags.String("root", "spiffs", "directory to make it below")
+	pathFile := flags.String("path-file", "", "file holding the path of the directory to make")
 	flags.Parse(args)
-	return api.RunClientParentFolderMake(*root, *pathFile)
+	return api.RunClientDirectoryCreate(*root, *pathFile)
 }

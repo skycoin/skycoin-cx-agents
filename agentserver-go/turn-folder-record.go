@@ -1,6 +1,7 @@
 package agentserver
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -10,9 +11,9 @@ import (
 	api "github.com/skycoin/skycoin-cx-agents/agent-server-api-go"
 )
 
-// A snapshot holds files only, so the folders a turn made are kept beside it,
-// one path below spiffs/ a line, parents first. Until the turn ends the file
-// of the turn's start lists every folder there was.
+// A snapshot holds files only, so the folders at the start of a turn and those
+// the turn made are kept beside it, one path below spiffs/ a line, parents
+// first. A replay makes the first ones, a revert removes the second ones.
 
 func (s *server) turnFoldersStartPath(runIdentifier string, n int) string {
 	return filepath.Join(s.runDir(runIdentifier), fmt.Sprintf("turn-%d.folders-start.txt", n))
@@ -45,6 +46,29 @@ func (s *server) turnFoldersStart(runRecord api.Run, n int) error {
 	return fileWriteAtomic(s.turnFoldersStartPath(runRecord.Identifier, n), []byte(strings.Join(folders, "\n")))
 }
 
+// turnFoldersStartMake makes the folders there were before turn n below
+// spiffs. A turn without a start list has none that are known.
+func (s *server) turnFoldersStartMake(runRecord api.Run, n int, spiffs string) error {
+	start, err := os.ReadFile(s.turnFoldersStartPath(runRecord.Identifier, n))
+	if errors.Is(err, fs.ErrNotExist) || (err == nil && len(start) == 0) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(spiffs)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	for _, folder := range strings.Split(string(start), "\n") {
+		if err := root.MkdirAll(filepath.FromSlash(folder), 0o700); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // turnFoldersEnd keeps the folders turn n made. A turn without a start list
 // made none that are known.
 func (s *server) turnFoldersEnd(runRecord api.Run, n int) error {
@@ -71,7 +95,7 @@ func (s *server) turnFoldersEnd(runRecord api.Run, n int) error {
 			return err
 		}
 	}
-	return os.Remove(s.turnFoldersStartPath(runRecord.Identifier, n))
+	return nil
 }
 
 // turnFoldersMadeRemove removes the folders that turn n and the turns after it

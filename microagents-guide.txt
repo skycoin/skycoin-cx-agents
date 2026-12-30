@@ -29,7 +29,9 @@ femtoclaw
   tools, loops until it has an answer. Ported tools: get_current_time,
   read_file, write_file, edit_file, list_dir, send_message. Not ported
   (answer "not available in the host build"): web_search, three cron
-  tools, gpio_control.
+  tools, gpio_control. The port adds mkdir, which makes one directory.
+  write_file does not make a missing directory. The comparisons with
+  the C version run with ++mkdir-tool-enabled=0.
 
 zclaw
   Port of tnm/zclaw, an ESP32 hardware and home assistant. It is a

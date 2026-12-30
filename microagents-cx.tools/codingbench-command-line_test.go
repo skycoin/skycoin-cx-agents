@@ -819,9 +819,13 @@ func TestIntegrationCodingbenchRejudgePortTape(t *testing.T) {
 			"file-write\t/spiffs/sub/b.cx\tline\\none\\n\tok",
 			"file-write\t/spiffs/a.cx\tsecond\tok",
 			"file-write\t/spiffs/c.cx\tnever\tfailed",
+			"dir-create\t/spiffs/made\tok",
+			"file-write\t/spiffs/made/d.cx\tthird\tok",
+			"dir-create\t/spiffs/made\tfailed: File exists",
+			"file-write\t/spiffs/no/e.cx\tnever\tfailed: No such file or directory",
 			"file-write\t/spiffs/sessions/tg_1.jsonl\t{}\tok",
 			"file-read\t/spiffs/a.cx\tfound\tsecond",
-		}, "\n"), map[string]string{"a.cx": "second", "sub/b.cx": "line\none\n"}, false},
+		}, "\n"), map[string]string{"a.cx": "second", "sub/b.cx": "line\none\n", "made/d.cx": "third"}, false},
 		{"a write outside spiffs", "file-write\t/spiffs/../x\tx\tok", nil, true},
 	} {
 		root, runs, keep := t.TempDir(), t.TempDir(), t.TempDir()
@@ -871,7 +875,8 @@ func TestIntegrationSolutionJudge(t *testing.T) {
 		solved                bool
 		err                   bool
 	}{
-		{"edit write and say", `[[{"tool":"list_dir","input":{}}],[{"tool":"edit_file","input":{"path":"/spiffs/a.cx","old_string":"two","new_string":"2"}},{"tool":"write_file","input":{"path":"/spiffs/lib/b.cx","content":"b"}}],[{"tool":"say","input":"done"}]]`, "", true, false},
+		{"edit write and say", `[[{"tool":"list_dir","input":{}}],[{"tool":"edit_file","input":{"path":"/spiffs/a.cx","old_string":"two","new_string":"2"}},{"tool":"mkdir","input":{"path":"/spiffs/lib"}},{"tool":"write_file","input":{"path":"/spiffs/lib/b.cx","content":"b"}}],[{"tool":"say","input":"done"}]]`, "", true, false},
+		{"a write into a missing directory", `[[{"tool":"write_file","input":{"path":"/spiffs/lib/b.cx","content":"b"}}]]`, "", false, true},
 		{"a run_cx step is a test run", `[[{"tool":"run_cx","input":{"files":["/spiffs/a.cx"]}}],[{"tool":"say","input":"CHANGED: none\nTESTS: ran\nRESULT: pass"}]]`, "report\t\t\n", true, false},
 		{"a text that is not there", `[[{"tool":"edit_file","input":{"path":"/spiffs/a.cx","old_string":"three","new_string":"3"}}]]`, "", false, true},
 		{"a write outside spiffs", `[[{"tool":"write_file","input":{"path":"/spiffs/../x","content":"x"}}]]`, "", false, true},

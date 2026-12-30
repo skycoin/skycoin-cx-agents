@@ -17,6 +17,8 @@ func agentBuiltinToolKindResolve(identifierName AgentBuiltinToolIdentifierName) 
 		kind = AgentBuiltinToolKindEditFile
 	} else if string.EqualityByByteValue(word, "list_dir") {
 		kind = AgentBuiltinToolKindListDirectory
+	} else if string.EqualityByByteValue(word, "mkdir") {
+		kind = AgentBuiltinToolKindDirectoryCreate
 	} else if string.EqualityByByteValue(word, "send_message") {
 		kind = AgentBuiltinToolKindChatReplySend
 	} else if string.EqualityByByteValue(word, "run_cx") {

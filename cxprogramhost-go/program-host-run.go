@@ -213,7 +213,7 @@ func (answerer hostClientAnswerer) hostClientOutput(ctx context.Context, directo
 	requestURL := flags.String("url", "", "URL to post to or send HEAD to")
 	body := flags.String("body", "", "file holding the request body")
 	root := flags.String("root", "", "folder to list, or holding the spiffs/ folder of the image references")
-	pathFile := flags.String("path-file", "", "file holding the path of the file to write")
+	pathFile := flags.String("path-file", "", "file holding the path of the directory to make")
 	if err := flags.Parse(operationWords[1:]); err != nil {
 		return nil, err
 	}
@@ -238,7 +238,7 @@ func (answerer hostClientAnswerer) hostClientOutput(ctx context.Context, directo
 		if *root == "" {
 			*root = "spiffs"
 		}
-		return nil, api.RunClientParentFolderMake(path(*root), path(*pathFile))
+		return nil, api.RunClientDirectoryCreate(path(*root), path(*pathFile))
 	}
 	return nil, fmt.Errorf("the client operation %q is not post, head, listdir or mkdir", operation)
 }

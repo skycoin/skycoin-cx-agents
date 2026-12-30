@@ -30,7 +30,7 @@ func agentRunStageSetup(state *AgentState) {
 	definition = definitions.AgentBuiltinToolDefinitionGet(definitions.AgentBuiltinToolDefinitionAllocate())
 	definition.kindCode = AgentBuiltinToolKindWriteFile
 	definition.name = AgentBuiltinToolIdentifierName{AgentBuiltinToolIdentifierNameStr: "write_file"}
-	definition.description = AgentBuiltinToolDescriptionText{AgentBuiltinToolDescriptionTextStr: "Write or overwrite a file on SPIFFS storage. Path must start with /spiffs/."}
+	definition.description = AgentBuiltinToolDescriptionText{AgentBuiltinToolDescriptionTextStr: "Write or overwrite a file on SPIFFS storage. Path must start with /spiffs/. The directory of the file must exist: write_file does not make directories, mkdir does."}
 	definition.inputSchemaJson = AgentBuiltinToolInputSchemaJsonText{AgentBuiltinToolInputSchemaJsonTextStr: "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\",\"description\":\"Absolute path starting with /spiffs/\"},\"content\":{\"type\":\"string\",\"description\":\"File content to write\"}},\"required\":[\"path\",\"content\"]}"}
 	definition.enabled = state.settings.fileToolsEnabled
 	definition = definitions.AgentBuiltinToolDefinitionGet(definitions.AgentBuiltinToolDefinitionAllocate())
@@ -44,6 +44,12 @@ func agentRunStageSetup(state *AgentState) {
 	definition.name = AgentBuiltinToolIdentifierName{AgentBuiltinToolIdentifierNameStr: "list_dir"}
 	definition.description = AgentBuiltinToolDescriptionText{AgentBuiltinToolDescriptionTextStr: "List files on SPIFFS storage, optionally filtered by path prefix."}
 	definition.inputSchemaJson = AgentBuiltinToolInputSchemaJsonText{AgentBuiltinToolInputSchemaJsonTextStr: "{\"type\":\"object\",\"properties\":{\"prefix\":{\"type\":\"string\",\"description\":\"Optional path prefix filter, e.g. /spiffs/memory/\"}},\"required\":[]}"}
+	definition.enabled = state.settings.fileToolsEnabled
+	definition = definitions.AgentBuiltinToolDefinitionGet(definitions.AgentBuiltinToolDefinitionAllocate())
+	definition.kindCode = AgentBuiltinToolKindDirectoryCreate
+	definition.name = AgentBuiltinToolIdentifierName{AgentBuiltinToolIdentifierNameStr: "mkdir"}
+	definition.description = AgentBuiltinToolDescriptionText{AgentBuiltinToolDescriptionTextStr: "Make one directory on SPIFFS storage. Path must start with /spiffs/. The parent directory must exist, so make a deeper path one directory at a time. write_file does not make directories."}
+	definition.inputSchemaJson = AgentBuiltinToolInputSchemaJsonText{AgentBuiltinToolInputSchemaJsonTextStr: "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\",\"description\":\"Absolute path starting with /spiffs/\"}},\"required\":[\"path\"]}"}
 	definition.enabled = state.settings.fileToolsEnabled
 	definition = definitions.AgentBuiltinToolDefinitionGet(definitions.AgentBuiltinToolDefinitionAllocate())
 	definition.kindCode = AgentBuiltinToolKindRunCx

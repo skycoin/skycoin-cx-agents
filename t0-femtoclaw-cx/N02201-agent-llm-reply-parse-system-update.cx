@@ -170,7 +170,7 @@ func agentLlmReplyParseSystemUpdate(state *AgentState) { global FemtoAgentBuilti
 		}
 		var argumentText str
 		var argumentFound bool
-		if registered && (kind == AgentBuiltinToolKindReadFile || kind == AgentBuiltinToolKindWriteFile || kind == AgentBuiltinToolKindEditFile) {
+		if registered && (kind == AgentBuiltinToolKindReadFile || kind == AgentBuiltinToolKindWriteFile || kind == AgentBuiltinToolKindEditFile || kind == AgentBuiltinToolKindDirectoryCreate) {
 			argumentText, argumentFound = texts.JsonMemberStringFind(textState, inputTree, inputNode, "path", true)
 			argumentCall.path.AgentFileSystemPathSandboxTextStr = argumentText
 			argumentCall.pathPresent = argumentFound

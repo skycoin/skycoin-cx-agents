@@ -1,0 +1,32 @@
+package main
+
+import "sys/string"
+import "sys/osproc"
+
+// agentFileSystemDirectoryCreate makes the one directory at path, spiffs/ and
+// a name, with the run client, as mkdir(2) does. os.DirectoryCreate makes the
+// missing parents too and gives no reason.
+func agentFileSystemDirectoryCreate(hostClientCommand AgentHostCallCommandLineText, path AgentFileSystemPathHostText) (created bool, reason AgentFileSystemFailureReasonText) {
+	created = false
+	reason.AgentFileSystemFailureReasonTextStr = ""
+	var below str = string.SubstringByByteRange(path.AgentFileSystemPathHostTextStr, 7, string.ByteLength(path.AgentFileSystemPathHostTextStr))
+	if !agentFileSystemFileContentWrite(AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: "directory-path.txt"}, AgentFileSystemFileContentText{AgentFileSystemFileContentTextStr: below}) {
+		return
+	}
+	runError, exitCode, output := osproc.Run(string.Concatenation(hostClientCommand.AgentHostCallCommandLineTextStr, " mkdir -root spiffs -path-file directory-path.txt"), 0, 300000, ".")
+	created = runError == 0 && exitCode == 0
+	if runError == 0 && !created {
+		// The reason follows the last colon and space of the message.
+		var rest str = output
+		var separator i32 = string.ByteIndexOfFirstSubstring(rest, ": ")
+		for separator >= 0 {
+			rest = string.SubstringByByteRange(rest, separator + 2, string.ByteLength(rest))
+			reason.AgentFileSystemFailureReasonTextStr = rest
+			separator = string.ByteIndexOfFirstSubstring(rest, ": ")
+		}
+		var lineEnd i32 = string.ByteIndexOfFirstSubstring(rest, "\n")
+		if lineEnd >= 0 && string.ByteLength(reason.AgentFileSystemFailureReasonTextStr) > 0 {
+			reason.AgentFileSystemFailureReasonTextStr = string.SubstringByByteRange(rest, 0, lineEnd)
+		}
+	}
+}

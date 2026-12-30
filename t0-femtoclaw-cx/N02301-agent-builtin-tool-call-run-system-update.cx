@@ -118,8 +118,49 @@ func agentBuiltinToolCallRunSystemUpdate(state *AgentState) { global AgentHostCa
 				writeContent = texts.Join([]str{string.SubstringByByteRange(fileContent, 0, position), call.editReplacement.AgentFileSystemEditReplacementTextStr, string.SubstringByByteRange(fileContent, position + searchLength, size)})
 			}
 		}
+		if registered && kind == AgentBuiltinToolKindDirectoryCreate {
+			var created bool = false
+			var createReason AgentFileSystemFailureReasonText
+			var directoryPath AgentFileSystemPathHostText
+			if !pathValid {
+				output = pathError
+			} else {
+				directoryPath.AgentFileSystemPathHostTextStr = string.SubstringByByteRange(path, 1, string.ByteLength(path))
+				if hostCallLog.Replaying(lines) {
+					var createFields []str = hostCallLog.Take(lines, AgentHostCallKindDirectoryCreate, 3)
+					if !string.EqualityByByteValue(createFields[1], path) {
+						agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"dir-create of '", path, "', the host call log has '", createFields[1], "'"})})
+					}
+					created = string.EqualityByByteValue(createFields[2], agentHostCallLogOutcomeWordFormat(AgentHostCallLogOutcomeOk).AgentHostCallLogEscapedTextStr)
+					createReason = agentHostCallLogFailedReasonParse(createFields[2])
+					if created && hostCallLog.replayFileWrites {
+						// The log tells that the parent was there, and a replay
+						// starts no run client.
+						created = os.DirectoryCreate(directoryPath.AgentFileSystemPathHostTextStr)
+					}
+				} else {
+					created, createReason = agentHostCallLiveDirectoryCreate(textState, hostCallLog.hostClientCommand, directoryPath)
+					if hostCallLog.mode == AgentHostCallModeRecord {
+						var createWord AgentHostCallLogEscapedText = agentHostCallLogOutcomeWordFormat(AgentHostCallLogOutcomeOk)
+						if !created {
+							createWord = agentHostCallLogFailedReasonAppend(createReason)
+						}
+						hostCallLog.Append(textState, []str{"dir-create", path, createWord.AgentHostCallLogEscapedTextStr})
+					}
+				}
+				if created {
+					output = texts.Join([]str{"OK: created directory ", path})
+				} else {
+					output = texts.Join([]str{"Error: cannot create directory: ", path})
+					if string.ByteLength(createReason.AgentFileSystemFailureReasonTextStr) > 0 {
+						output = texts.Join([]str{output, ": ", createReason.AgentFileSystemFailureReasonTextStr})
+					}
+				}
+			}
+		}
 		if writeNeeded {
 			var written bool = false
+			var writeReason AgentFileSystemFailureReasonText
 			var local AgentFileSystemPathHostText = AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: string.SubstringByByteRange(path, 1, string.ByteLength(path))}
 			if hostCallLog.Replaying(lines) {
 				var writeFields []str = hostCallLog.Take(lines, AgentHostCallKindFileWrite, 4)
@@ -130,27 +171,28 @@ func agentBuiltinToolCallRunSystemUpdate(state *AgentState) { global AgentHostCa
 					agentExecutionFatalStop(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"file-write to '", path, "' differs from the host call log"})})
 				}
 				written = string.EqualityByByteValue(writeFields[3], agentHostCallLogOutcomeWordFormat(AgentHostCallLogOutcomeOk).AgentHostCallLogEscapedTextStr)
+				writeReason = agentHostCallLogFailedReasonParse(writeFields[3])
 				if written && hostCallLog.replayFileWrites {
 					written = agentFileSystemHostFileWrite(textState, local, writeContent)
-					if !written && agentHostCallLiveParentFolderMake(textState, hostCallLog.hostClientCommand, local) {
-						written = agentFileSystemHostFileWrite(textState, local, writeContent)
-					}
 				}
 			} else {
 				written = agentFileSystemPathFileNameCheck(local) && agentFileSystemHostFileWrite(textState, local, writeContent)
-				if !written && agentHostCallLiveParentFolderMake(textState, hostCallLog.hostClientCommand, local) {
-					written = agentFileSystemHostFileWrite(textState, local, writeContent)
+				if !written && state.directoryCreateEnabled {
+					writeReason = agentFileSystemFileWriteFailureReasonFind(local)
 				}
 				if hostCallLog.mode == AgentHostCallModeRecord {
-					var writeOutcome i32 = AgentHostCallLogOutcomeFailed
-					if written {
-						writeOutcome = AgentHostCallLogOutcomeOk
+					var writeWord AgentHostCallLogEscapedText = agentHostCallLogOutcomeWordFormat(AgentHostCallLogOutcomeOk)
+					if !written {
+						writeWord = agentHostCallLogFailedReasonAppend(writeReason)
 					}
-					hostCallLog.Append(textState, []str{"file-write", path, writeContent, agentHostCallLogOutcomeWordFormat(writeOutcome).AgentHostCallLogEscapedTextStr})
+					hostCallLog.Append(textState, []str{"file-write", path, writeContent, writeWord.AgentHostCallLogEscapedTextStr})
 				}
 			}
 			if !written {
 				output = texts.Join([]str{"Error: cannot open file for writing: ", path})
+				if string.ByteLength(writeReason.AgentFileSystemFailureReasonTextStr) > 0 {
+					output = texts.Join([]str{output, ": ", writeReason.AgentFileSystemFailureReasonTextStr})
+				}
 			} else if kind == AgentBuiltinToolKindWriteFile {
 				output = texts.Join([]str{"OK: wrote ", i32.str(string.ByteLength(writeContent)), " bytes to ", path})
 			} else {

@@ -30,5 +30,7 @@ func agentSettingsArgumentWordFormat(argument i32) (argumentWord str) {
 		argumentWord = "round-timings-file"
 	} else if argument == AgentSettingsArgumentReplayFileWrites {
 		argumentWord = "replay-file-writes"
+	} else if argument == AgentSettingsArgumentDirectoryCreateEnabled {
+		argumentWord = "mkdir-tool-enabled"
 	}
 }

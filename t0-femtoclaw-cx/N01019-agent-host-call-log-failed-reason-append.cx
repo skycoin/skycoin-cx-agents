@@ -1,0 +1,12 @@
+package main
+
+import "sys/string"
+
+// agentHostCallLogFailedReasonAppend returns the outcome word failed of a host
+// call log line, followed by a colon and the reason when it is known.
+func agentHostCallLogFailedReasonAppend(reason AgentFileSystemFailureReasonText) (word AgentHostCallLogEscapedText) {
+	word = agentHostCallLogOutcomeWordFormat(AgentHostCallLogOutcomeFailed)
+	if string.ByteLength(reason.AgentFileSystemFailureReasonTextStr) > 0 {
+		word.AgentHostCallLogEscapedTextStr = string.Concatenation(string.Concatenation(word.AgentHostCallLogEscapedTextStr, ": "), reason.AgentFileSystemFailureReasonTextStr)
+	}
+}

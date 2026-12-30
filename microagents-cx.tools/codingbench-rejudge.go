@@ -130,12 +130,14 @@ func rejudgeOne(c *config, t task, agent string, repeat int, keep string) (taskR
 }
 
 // tapeFileWritesApply rebuilds the files a CX port wrote below spiffs from
-// the file-write records of its tape that succeeded. Every write of a tool,
-// edit_file included, is such a record holding the whole file.
+// the file-write records of its tape that succeeded, and the directories of
+// its dir-create records. Every write of a tool, edit_file included, is such
+// a record holding the whole file.
 func tapeFileWritesApply(tape []byte, spiffs string) error {
 	for _, line := range strings.Split(string(tape), "\n") {
 		fields := strings.Split(line, "\t")
-		if len(fields) != 4 || fields[0] != "file-write" || fields[3] != "ok" {
+		created := len(fields) == 3 && fields[0] == "dir-create" && fields[2] == "ok"
+		if !created && (len(fields) != 4 || fields[0] != "file-write" || fields[3] != "ok") {
 			continue
 		}
 		rel, found := strings.CutPrefix(agenttrace.TapeUnescape(fields[1]), "/spiffs/")
@@ -144,7 +146,13 @@ func tapeFileWritesApply(tape []byte, spiffs string) error {
 		}
 		path := filepath.Join(spiffs, filepath.FromSlash(rel))
 		if !strings.HasPrefix(path, spiffs+string(filepath.Separator)) {
-			return fmt.Errorf("file-write %s is outside /spiffs", fields[1])
+			return fmt.Errorf("%s %s is outside /spiffs", fields[0], fields[1])
+		}
+		if created {
+			if err := os.MkdirAll(path, 0o755); err != nil {
+				return err
+			}
+			continue
 		}
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return err

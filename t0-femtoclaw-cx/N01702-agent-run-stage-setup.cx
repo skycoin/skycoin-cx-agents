@@ -3,9 +3,8 @@ package main
 import "sys/string"
 import "sys/time"
 
-// agentRunStageSetup reads the command line once, chooses how host calls
-// are served and fills the tool registry once, as tool_registry_init of
-// tools/tool_registry.c does. agentRunStageLoad reads the files it names:
+// agentRunStageSetup reads the command line once and chooses how host calls
+// are served. agentRunStageLoad reads the files it names:
 //
 //	++host-calls=MODE           live, record, replay or resume (replay by default)
 //	++recording-file=FILE       the host call log (tape.txt)
@@ -21,6 +20,7 @@ import "sys/time"
 //	++code-tool-command=CMD     runs a code tool with -name NAME -input FILE
 //	++round-timings-file=FILE   the finish stage writes the time of each round
 //	++replay-file-writes=1      a replay also writes the recorded files
+//	++mkdir-tool-enabled=0      leaves out mkdir, for the tools and texts of the C agent
 //
 // The clock values are read in turn and the last one again when used up, so
 // a test can set the clock. In one-shot mode only the final reply is printed
@@ -56,14 +56,7 @@ func agentRunStageSetup(state *AgentState) { global AgentHostCallModeResume
 	state.codeToolRunCx = agentSettingsCommaListContains(codeToolList, "run_cx")
 	state.codeToolCheck = agentSettingsCommaListContains(codeToolList, "check")
 	hostCallLog.codeToolCommand.AgentHostCallCommandLineTextStr = agentSettingsArgumentValueRead(agentSettingsArgumentWordFormat(AgentSettingsArgumentCodeToolCommand), "")
-	var definitions []AgentBuiltinToolDefinitionDef = agentBuiltinToolDefinitionsBuild(state.codeToolRunCx, state.codeToolCheck)
-	for definitionIndex := 0; definitionIndex < len(definitions); definitionIndex++ {
-		var definitionGid AgentBuiltinToolDefinitionGid = state.builtinToolDefinitionMgn.Alloc()
-		var definition *AgentBuiltinToolDefinitionDef = state.builtinToolDefinitionMgn.Get(definitionGid)
-		definition.identifierName = definitions[definitionIndex].identifierName
-		definition.description = definitions[definitionIndex].description
-		definition.inputSchemaJson = definitions[definitionIndex].inputSchemaJson
-	}
+	state.directoryCreateEnabled = string.EqualityByByteValue(agentSettingsArgumentValueRead(agentSettingsArgumentWordFormat(AgentSettingsArgumentDirectoryCreateEnabled), "1"), "1")
 	var defaultModeWord str = "replay"
 	if state.oneShot {
 		defaultModeWord = "live"

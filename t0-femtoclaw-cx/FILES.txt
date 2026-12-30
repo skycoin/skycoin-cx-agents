@@ -26,8 +26,10 @@ N00203-agent-file-system-file-content-text.cx  This file holds the type AgentFil
 N00204-agent-file-system-path-host-text.cx  This file holds the type AgentFileSystemPathHostText, a path relative to the working folder of the host.
 N00205-agent-file-system-path-sandbox-text.cx  This file holds the type AgentFileSystemPathSandboxText, a path as the agent sees it, below /spiffs.
 N00206-agent-file-system-configuration-values.cx  This file holds the variables FemtoMemoryDirectoryPath, FemtoSessionDirectoryPath and 4 more, the paths of femto_config.h and the size of mem_buf of agent/context_builder.c.
-N00207-agent-file-system-host-file-write.cx  This file holds the function agentFileSystemHostFileWrite, which writes a file as raw bytes.
-N00208-agent-file-system-path-file-name-check.cx  This file holds the function agentFileSystemPathFileNameCheck, which tells if a path ends in the name of a file.
+N00207-agent-file-system-failure-reason-text.cx  This file holds the type AgentFileSystemFailureReasonText, why a file or directory operation failed, such as No such file or directory.
+N00208-agent-file-system-host-file-write.cx  This file holds the function agentFileSystemHostFileWrite, which writes a file as raw bytes.
+N00209-agent-file-system-path-file-name-check.cx  This file holds the function agentFileSystemPathFileNameCheck, which tells if a path ends in the name of a file.
+N00210-agent-file-system-file-write-failure-reason-find.cx  This file holds the function agentFileSystemFileWriteFailureReasonFind, which tells why a file could not be opened for writing.
 N00301-agent-device-target-name.cx  This file holds the type AgentDeviceTargetName, the chip the build targets.
 N00302-agent-device-target-configuration-values.cx  This file holds the variable FemtoDeviceTargetName, the chip of femto_config.h the host harness models.
 N00401-agent-chat-channel-name.cx  This file holds the type AgentChatChannelName, the channel a request came from or a reply goes to, such as telegram.
@@ -66,7 +68,7 @@ N00803-agent-builtin-tool-call-output-text.cx  This file holds the type AgentBui
 N00804-agent-builtin-tool-description-text.cx  This file holds the type AgentBuiltinToolDescriptionText, the description of a tool as the model sees it.
 N00805-agent-builtin-tool-identifier-name.cx  This file holds the type AgentBuiltinToolIdentifierName, the name of a tool on the wire, such as read_file.
 N00806-agent-builtin-tool-input-schema-json-text.cx  This file holds the type AgentBuiltinToolInputSchemaJsonText, the JSON schema of the input of a tool.
-N00807-agent-builtin-tool-kind-values.cx  This file holds the constants AgentBuiltinToolKindGetCurrentTime, AgentBuiltinToolKindReadFile and 7 more, the tools the port runs.
+N00807-agent-builtin-tool-kind-values.cx  This file holds the constants AgentBuiltinToolKindGetCurrentTime, AgentBuiltinToolKindReadFile and 8 more, the tools the port runs.
 N00808-agent-builtin-tool-configuration-values.cx  This file holds the variables FemtoAgentBuiltinToolIterationMaximumCount, FemtoAgentBuiltinToolCallMaximumCount and 3 more, the tool limits of femto_config.h, tools/tool_files.c and llm_tool_call_t.
 N00809-agent-builtin-tool-definition-gid.cx  This file holds the type AgentBuiltinToolDefinitionGid, which names one tool of the registry. Generated.
 N00810-agent-builtin-tool-definition-def.cx  This file holds the type AgentBuiltinToolDefinitionDef, the port of femto_tool_t of tools/tool_registry.h, without the execute pointer.
@@ -99,7 +101,7 @@ N01001-agent-host-call-command-line-text.cx  This file holds the type AgentHostC
 N01002-agent-host-call-kind-name.cx  This file holds the type AgentHostCallKindName, the word that starts a host call log line, such as file-read.
 N01003-agent-host-call-log-escaped-text.cx  This file holds the type AgentHostCallLogEscapedText, host call log text whose fields are escaped and separated by tabs.
 N01004-agent-host-call-log-outcome-code-values.cx  This file holds the constants AgentHostCallLogOutcomeFound, AgentHostCallLogOutcomeMissing, AgentHostCallLogOutcomeOk and AgentHostCallLogOutcomeFailed, the outcome of a file host call.
-N01005-agent-host-call-kind-values.cx  This file holds the constants AgentHostCallKindInbound, AgentHostCallKindInboundEnd and 9 more, the kind of host call a host call log line holds.
+N01005-agent-host-call-kind-values.cx  This file holds the constants AgentHostCallKindInbound, AgentHostCallKindInboundEnd and 10 more, the kind of host call a host call log line holds.
 N01006-agent-host-call-mode-values.cx  This file holds the variables AgentHostCallModeLive, AgentHostCallModeRecord, AgentHostCallModeReplay, AgentHostCallModeResume and AgentHostCallModeUnknown, how every file, network, clock and inbound operation is served, chosen at start by ++host-calls=live|record|replay|resume.
 N01007-agent-host-call-log-line-gid.cx  This file holds the type AgentHostCallLogLineGid, which names one host call log line in its manager. Generated.
 N01008-agent-host-call-log-line-def.cx  This file holds the type AgentHostCallLogLineDef, one line of the host call log a replay or a resume reads.
@@ -112,12 +114,14 @@ N01014-agent-host-call-mode-resolve.cx  This file holds the function agentHostCa
 N01015-agent-host-call-live-directory-list.cx  This file holds the function agentHostCallLiveDirectoryList, the live listing of /spiffs through backendstore listdir.
 N01016-agent-host-call-live-model-request-post.cx  This file holds the function agentHostCallLiveModelRequestPost, the live post of one LLM request through backendstore.
 N01017-agent-host-call-live-code-tool-run.cx  This file holds the function agentHostCallLiveCodeToolRun, the live run of a code tool through ++code-tool-command.
-N01018-agent-host-call-live-parent-folder-make.cx  This file holds the function agentHostCallLiveParentFolderMake, which makes the missing folders above a file through the run client.
+N01018-agent-host-call-live-directory-create.cx  This file holds the function agentHostCallLiveDirectoryCreate, which makes one directory through the run client, as mkdir(2) does.
+N01019-agent-host-call-log-failed-reason-append.cx  This file holds the function agentHostCallLogFailedReasonAppend, which returns the outcome word failed of a host call log line with the reason.
+N01020-agent-host-call-log-failed-reason-parse.cx  This file holds the function agentHostCallLogFailedReasonParse, which returns the reason of a failed outcome of a host call log line.
 N01101-agent-clock-override-gid.cx  This file holds the type AgentClockOverrideGid, which names one clock value in its manager. Generated.
 N01102-agent-clock-override-def.cx  This file holds the type AgentClockOverrideDef, one value of ++clock-override-file.
 N01103-agent-clock-override-mgn.cx  This file holds the type AgentClockOverrideMgn, the append-only manager of the clock values, 256 at most. Generated.
 N01104-agent-clock-override-mgn-operations.cx  This file holds the methods of AgentClockOverrideMgn: Init, Alloc, Get, GidOfSlot, Len, Cap and Full. Generated.
-N01201-agent-settings-argument-code-values.cx  This file holds the constants AgentSettingsArgumentTask, AgentSettingsArgumentHostCalls and 12 more, the ++name arguments the port reads.
+N01201-agent-settings-argument-code-values.cx  This file holds the constants AgentSettingsArgumentTask, AgentSettingsArgumentHostCalls and 13 more, the ++name arguments the port reads.
 N01202-agent-settings-argument-word-format.cx  This file holds the function agentSettingsArgumentWordFormat, which returns the name of a ++name=value argument.
 N01203-agent-settings-argument-value-read.cx  This file holds the function agentSettingsArgumentValueRead, the value of one ++name=value argument.
 N01204-agent-settings-comma-list-contains.cx  This file holds the function agentSettingsCommaListContains, the port of code_tool_enabled of harness.c: whether word is one whole entry of a comma separated list.
@@ -133,8 +137,8 @@ N01501-agent-state.cx  This file holds the type AgentState, the one state of fem
 N01502-agent-state-global.cx  This file holds gAgentState, the one AgentState of the run.
 N01601-agent-chat-reply-push.cx  This file holds the function agentChatReplyPush, message_bus_push_outbound as the host harness implements it.
 N01701-agent-run-stage-init.cx  This file holds the function agentRunStageInit, which empties the managers and sets up the module states.
-N01702-agent-run-stage-setup.cx  This file holds the function agentRunStageSetup, which reads the command line once, chooses the host call mode and fills the tool registry.
-N01703-agent-run-stage-load.cx  This file holds the function agentRunStageLoad, which reads the host call log of a replay or resume, opens a streamed host call log, and reads the clock values and the user requests of live and record mode.
+N01702-agent-run-stage-setup.cx  This file holds the function agentRunStageSetup, which reads the command line once and chooses the host call mode.
+N01703-agent-run-stage-load.cx  This file holds the function agentRunStageLoad, which reads the host call log of a replay or resume, opens a streamed host call log, fills the tool registry and reads the clock values and the user requests of live and record mode.
 N01704-agent-run-stage-finish.cx  This file holds the function agentRunStageFinish, which writes the host call log, the round timings and the transcript.
 N01801-agent-chat-user-request-take-system-update.cx  This file holds the function agentChatUserRequestTakeSystemUpdate, the tick system that takes a user request and starts a turn.
 N01901-agent-llm-instructions-build-system-update.cx  This file holds the function agentLlmInstructionsBuildSystemUpdate, the tick system that builds the system prompt and the conversation.

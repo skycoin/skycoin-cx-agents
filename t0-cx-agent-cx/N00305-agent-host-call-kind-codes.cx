@@ -23,5 +23,6 @@ const (
 	AgentHostCallKindNetRetryAfter
 	AgentHostCallKindNetRequestRepeat
 	AgentHostCallKindChatTurnFailureEvent
+	AgentHostCallKindDirectoryCreate
 	AgentHostCallKindUnknown
 )

@@ -17,7 +17,7 @@ func (hostCallLog *AgentHostCallLog) Replaying(lines *AgentHostCallLogLineMgn) (
 // net-image line is skipped: the client that attached the image wrote it, and
 // the host checks it against the file before a replay starts.
 func (hostCallLog *AgentHostCallLog) KindPeek(lines *AgentHostCallLogLineMgn) (kind i32, kindName AgentHostCallKindName) {
-	var kindNames []str = []str{"inbound", "inbound-end", "file-read", "file-write", "file-append", "dir-list", "clock", "net-request", "net-reply", "tool-run"}
+	var kindNames []str = []str{"inbound", "inbound-end", "file-read", "file-write", "file-append", "dir-list", "clock", "net-request", "net-reply", "tool-run", "dir-create"}
 	kind = AgentHostCallKindUnknown
 	kindName.AgentHostCallKindNameStr = ""
 	var skipping bool = true
@@ -53,7 +53,7 @@ func (hostCallLog *AgentHostCallLog) KindPeek(lines *AgentHostCallLogLineMgn) (k
 // Anything else means the replay left the host call log, and the run stops
 // with FATAL.
 func (hostCallLog *AgentHostCallLog) Take(lines *AgentHostCallLogLineMgn, kind i32, fieldCount i32) (fields []str) {
-	var kindNames []str = []str{"inbound", "inbound-end", "file-read", "file-write", "file-append", "dir-list", "clock", "net-request", "net-reply", "tool-run", ""}
+	var kindNames []str = []str{"inbound", "inbound-end", "file-read", "file-write", "file-append", "dir-list", "clock", "net-request", "net-reply", "tool-run", "dir-create", ""}
 	var skipping bool = true
 	for skipping {
 		skipping = false

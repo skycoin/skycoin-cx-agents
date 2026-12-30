@@ -43,7 +43,7 @@ func solutionApply(steps [][]toolCall, spiffs string) (report string, ran bool, 
 			case "list_dir":
 				continue
 			case "read_file":
-			case "write_file", "edit_file":
+			case "write_file", "edit_file", "mkdir":
 			default:
 				return "", false, fmt.Errorf("unknown tool %s", call.ToolName)
 			}
@@ -54,6 +54,12 @@ func solutionApply(steps [][]toolCall, spiffs string) (report string, ran bool, 
 			path := filepath.Join(spiffs, filepath.FromSlash(rel))
 			if !found || !strings.HasPrefix(path, spiffs+string(filepath.Separator)) {
 				return "", false, fmt.Errorf("%s %s is not below /spiffs", call.ToolName, fields.Path)
+			}
+			if call.ToolName == "mkdir" {
+				if err := os.Mkdir(path, 0o755); err != nil {
+					return "", false, err
+				}
+				continue
 			}
 			if call.ToolName == "read_file" {
 				fileBytes, _ := os.ReadFile(path)
@@ -73,9 +79,6 @@ func solutionApply(steps [][]toolCall, spiffs string) (report string, ran bool, 
 					return "", false, fmt.Errorf("edit_file %s: the old text is there %d times", fields.Path, n)
 				}
 				fields.Content = strings.Replace(string(fileBytes), fields.OldString, fields.NewString, 1)
-			}
-			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-				return "", false, err
 			}
 			if err := os.WriteFile(path, []byte(fields.Content), 0o644); err != nil {
 				return "", false, err

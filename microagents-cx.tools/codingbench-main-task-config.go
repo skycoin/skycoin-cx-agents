@@ -841,7 +841,6 @@ func replayOne(c *config, t task, agent string, repeat int) (taskRunResult, erro
 	}
 	// A run recorded one-shot kept its report, and replays one-shot too.
 	report, reportErr := os.ReadFile(c.runFile(agent, t.taskName, repeat, "report.txt"))
-	modelbackend.FileWriteTapeFoldersMake(tape, filepath.Join(work, "spiffs"))
 	if err := modelbackend.ImageTapeCheck(tape, work); err != nil {
 		return r, fmt.Errorf("the images of the task differ from the host call log: %w", err)
 	}

@@ -42,6 +42,13 @@ reference one, and return
 `Error: tool '<name>' is not available in the host build` in both the port
 and the harness.
 
+The port has one tool the C agent does not have. `mkdir` makes one directory
+whose parent exists, and `write_file` answers with the reason of Linux when the
+directory is missing. `++mkdir-tool-enabled=0` leaves both out, which the
+comparisons with the C agent use. The host call log of a run with `mkdir`
+begins with the line `recording-format`, tab, `2`. A log without that line
+replays with the tools and texts of the C agent.
+
 The port cuts where C cuts, and reports each cut in `port-report.txt`: the
 channel and chat id of `femto_msg_t`, the id and name of a tool call in
 `llm_tool_call_t`, MEMORY.md and the recent notes at the 4 KB of `mem_buf`

@@ -1,0 +1,8 @@
+package main
+
+// AgentFileSystemFailureReasonText is why a file or directory operation
+// failed, in the words of Linux, such as No such file or directory. It is
+// empty when the reason is not known.
+type AgentFileSystemFailureReasonText struct {
+	AgentFileSystemFailureReasonTextStr str
+}

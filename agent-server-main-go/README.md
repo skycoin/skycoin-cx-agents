@@ -102,7 +102,7 @@ because the turn calling a code tool holds the built in cx until it ends.
   operations, cap 256 MiB): content addressed versions, a snapshot before
   and after each turn, and the content after each write of the `cx --trace`.
   `revert` goes back to before a run, a turn, a single file op, or any
-  snapshot, and removes the empty folders that the agent made since. History
+  snapshot, and removes the empty folders that the `mkdir` tool made since. History
   off does no work at all.
 - Model cache: the 200 replies under the SHA-256 of provider, endpoint,
   model, reply limit, reasoning and the exact request. `-cache use` (default),

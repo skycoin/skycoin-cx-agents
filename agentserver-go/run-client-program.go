@@ -40,12 +40,12 @@ func ClientRun(args []string) error {
 	operation, operationArgs := rest[0], rest[1:]
 	if operation == "mkdir" {
 		mkdirFlags := flag.NewFlagSet(operation, flag.ContinueOnError)
-		root := mkdirFlags.String("root", "spiffs", "folder to make folders below")
-		pathFile := mkdirFlags.String("path-file", "", "file holding the path of the file to write")
+		root := mkdirFlags.String("root", "spiffs", "directory to make it below")
+		pathFile := mkdirFlags.String("path-file", "", "file holding the path of the directory to make")
 		if err := mkdirFlags.Parse(operationArgs); err != nil {
 			return err
 		}
-		return api.RunClientParentFolderMake(*root, *pathFile)
+		return api.RunClientDirectoryCreate(*root, *pathFile)
 	}
 	if operation == "listdir" {
 		return clientListDir(operationArgs)

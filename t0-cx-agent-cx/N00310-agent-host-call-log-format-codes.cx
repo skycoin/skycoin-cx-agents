@@ -8,5 +8,6 @@ const (
 	AgentHostCallLogFormatTokenCounts = 3
 	AgentHostCallLogFormatRequestRepeats = 4
 	AgentHostCallLogFormatTurnFailureEvents = 5
-	AgentHostCallLogFormatCurrent = 5
+	AgentHostCallLogFormatDirectoryCreate = 6
+	AgentHostCallLogFormatCurrent = 6
 )

@@ -771,7 +771,12 @@ func portRecord(agent str, stubFlags str, serveFlags str) (passed bool) { global
 	if clockFound {
 		clockOption = " ++clock-override-file=clock.txt"
 	}
-	var command str = portCommand(agent, joinStrings([]str{"++host-calls=record ++recording-file=tape.txt ++inbound-file=inbound.txt ++host-client-command=", tool("backendstore"), " ++model-backend-url={url}", clockOption}))
+	// The C reference of femtoclaw has no mkdir, and must send the same requests.
+	var toolOption str = ""
+	if string.EqualityByByteValue(agent, "femtoclaw") {
+		toolOption = " ++mkdir-tool-enabled=0"
+	}
+	var command str = portCommand(agent, joinStrings([]str{"++host-calls=record ++recording-file=tape.txt ++inbound-file=inbound.txt ++host-client-command=", tool("backendstore"), " ++model-backend-url={url}", clockOption, toolOption}))
 	ok, code, storeCode, misses := commandRun(gRun, "recorded.txt", "record-stderr.txt", stubFlags, serveFlags, "store-stderr.txt", command)
 	passed = ok
 	if !passed {

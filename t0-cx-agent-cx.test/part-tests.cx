@@ -316,60 +316,100 @@ func testHostClientPresent(state *AgentState) (present bool) {
 	present = string.ByteLength(state.settings.hostClientCommand.AgentHostCallCommandLineTextStr) > 0
 }
 
-func testWorkspaceNestedWrite() (failed bool) {
-	var state *AgentState = testStateStart(AgentHostCallModeRecord)
-	if !testHostClientPresent(state) {
-		failed = testReport("workspace-nested-write", "not run, ++host-client-command is empty")
-		return
-	}
-	testExpectText(testNestedWriteReply(state, "/spiffs/nested/sub/new.txt"), "OK: wrote 6 bytes to /spiffs/nested/sub/new.txt", "nested write")
-	testExpectText(testNestedWriteReply(state, "/spiffs/nested/b c.txt"), "OK: wrote 6 bytes to /spiffs/nested/b c.txt", "write into an existing folder")
-	testNestedFileExpect("spiffs/nested/sub/new.txt", "nested host file written")
-	var nestedLine *AgentHostCallLogLineDef = state.hostCallLogLineMgn.AgentHostCallLogLineGet(state.hostCallLogLineMgn.AgentHostCallLogLineGidCompose(0))
-	testExpectText(nestedLine.lineEscapedText.AgentHostCallLogEscapedTextStr, "file-write\t/spiffs/nested/sub/new.txt\thello\\n\tok", "nested write record")
+// testDirectoryCreateReply runs mkdir of path and gives the answer of the tool.
+func testDirectoryCreateReply(state *AgentState, path str) (output str) {
 	var reply *AgentLlmReplyDef = testToolTurnStart(state)
-	var read *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindReadFile, "read_file")
-	read.path.AgentFileSystemPathSandboxTextStr = "/spiffs/nested/sub/new.txt"
-	read.pathPresent = true
+	var create *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindDirectoryCreate, "mkdir")
+	create.path.AgentFileSystemPathSandboxTextStr = path
+	create.pathPresent = true
 	agentBuiltinToolCallRunSystemUpdate(state)
-	testExpectText(read.outputText.AgentBuiltinToolCallOutputTextStr, "hello\n", "nested read")
+	output = create.outputText.AgentBuiltinToolCallOutputTextStr
 	testToolTurnFinish(state)
-	failed = testReport("workspace-nested-write", "write_file makes the missing parent folders, read_file and the host call log have the content")
 }
 
+func testDirectoryAbsentExpect(path str) {
+	names, listed := os.DirectoryList(path)
+	testExpect(!listed, string.Concatenation("made ", path))
+}
+
+// The reasons are the ones open(2) of Linux gives with O_CREAT for these paths.
 func testWorkspaceRefusedWrite() (failed bool) {
 	var state *AgentState = testStateStart(AgentHostCallModeRecord)
 	testExpectText(testNestedWriteReply(state, "/spiffs/file.txt"), "OK: wrote 6 bytes to /spiffs/file.txt", "plain write")
-	var paths []str = []str{"/spiffs/../outside/x.txt", "/spiffs/gone/../../outside/x.txt", "/spiffs/refused/", "/spiffs/refused/.", "/spiffs/file.txt/x/child.txt"}
-	var starts []str = []str{"Error: path must start with", "Error: path must start with", "Error: cannot open file for writing: /spiffs/refused/", "Error: cannot open file for writing: /spiffs/refused/.", "Error: cannot open file for writing: /spiffs/file.txt/x/child.txt"}
+	testExpect(os.DirectoryCreate("spiffs/there"), "directory for the test")
+	var paths []str = []str{"new/a.txt", "new/sub/a.txt", "new/", "new/.", "there", "there/", "there/.", "there/new/a.txt", "file.txt/", "file.txt/a.txt", "file.txt/a/b.txt"}
+	var reasons []str = []str{"No such file or directory", "No such file or directory", "Is a directory", "No such file or directory", "Is a directory", "Is a directory", "Is a directory", "No such file or directory", "Is a directory", "Not a directory", "Not a directory"}
 	for pathIndex := 0; pathIndex < len(paths); pathIndex++ {
-		var output str = testNestedWriteReply(state, paths[pathIndex])
-		testExpect(texts.StartsWith(output, starts[pathIndex]), texts.Join([]str{paths[pathIndex], " gives '", output, "'"}))
+		var path str = string.Concatenation("/spiffs/", paths[pathIndex])
+		testExpectText(testNestedWriteReply(state, path), texts.Join([]str{"Error: cannot open file for writing: ", path, ": ", reasons[pathIndex]}), paths[pathIndex])
 	}
+	testExpectText(testNestedWriteReply(state, "/spiffs/../outside/x.txt"), "Error: path must start with /spiffs/ and must not contain '..'", "path that leaves /spiffs")
+	var refusedLine *AgentHostCallLogLineDef = state.hostCallLogLineMgn.AgentHostCallLogLineGet(state.hostCallLogLineMgn.AgentHostCallLogLineGidCompose(1))
+	testExpectText(refusedLine.lineEscapedText.AgentHostCallLogEscapedTextStr, "file-write\t/spiffs/new/a.txt\thello\\n\tfailed: No such file or directory", "refused write record")
 	testNestedFileExpect("spiffs/file.txt", "the file in the way is kept")
-	var folders []str = []str{"outside", "spiffs/gone", "spiffs/refused"}
-	for folderIndex := 0; folderIndex < len(folders); folderIndex++ {
-		var content AgentFileSystemFileContentText
-		var found bool
-		content, found = agentFileSystemFileContentRead(AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: folders[folderIndex]})
-		testExpect(!found && !agentFileSystemFileContentWrite(AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: string.Concatenation(folders[folderIndex], "/x")}, content), string.Concatenation("made ", folders[folderIndex]))
-	}
-	failed = testReport("workspace-refused-write", "paths with .., without a file name and below a file make nothing")
+	testDirectoryAbsentExpect("spiffs/new")
+	testDirectoryAbsentExpect("spiffs/there/new")
+	testDirectoryAbsentExpect("outside")
+	state.settings.hostCallMode = AgentHostCallModeReplay
+	testExpectText(testNestedWriteReply(state, "/spiffs/file.txt"), "OK: wrote 6 bytes to /spiffs/file.txt", "replay of the plain write")
+	testExpectText(testNestedWriteReply(state, "/spiffs/new/a.txt"), "Error: cannot open file for writing: /spiffs/new/a.txt: No such file or directory", "replay of the refused write")
+	failed = testReport("workspace-refused-write", "write_file makes no directory and gives the reasons of Linux, live and in a replay")
 }
 
-func testWorkspaceNestedReplay() (failed bool) {
+// Logs written before the reason was kept hold failed alone.
+func testWorkspaceOutcomeWithoutReason() (failed bool) {
 	var state *AgentState = testStateStart(AgentHostCallModeRecord)
+	succeeded, reason := agentFileSystemOutcomeLogFieldParse(&state.hostCallLog, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: "failed"})
+	testExpect(!succeeded, "failed")
+	testExpectText(reason.AgentFileSystemFailureReasonTextStr, "", "reason of an older log")
+	testExpectText(agentFileSystemOutcomeLogFieldFormat(&state.hostCallLog, false, reason).AgentHostCallLogEscapedTextStr, "failed", "unknown reason")
+	failed = testReport("workspace-outcome-without-reason", "a failed outcome of an older host call log is read without a reason")
+}
+
+func testWorkspaceDirectoryCreate() (failed bool) {
+	var state *AgentState = testStateStart(AgentHostCallModeRecord)
+	testExpectText(testDirectoryCreateReply(state, "/spiffs/../outside"), "Error: path must start with /spiffs/ and must not contain '..'", "path that leaves /spiffs")
 	if !testHostClientPresent(state) {
-		failed = testReport("workspace-nested-replay", "not run, ++host-client-command is empty")
+		failed = testReport("workspace-directory-create", "not run, ++host-client-command is empty")
 		return
 	}
-	state.settings.replayFileWrites = true
-	testExpectText(testNestedWriteReply(state, "/spiffs/nested/sub/new.txt"), "OK: wrote 6 bytes to /spiffs/nested/sub/new.txt", "nested write to replay")
-	testExpect(os.DirectoryRemove("spiffs/nested"), "remove the nested folder before the replay")
+	testExpectText(testNestedWriteReply(state, "/spiffs/file.txt"), "OK: wrote 6 bytes to /spiffs/file.txt", "plain write")
+	testExpectText(testDirectoryCreateReply(state, "/spiffs/made/sub"), "Error: cannot create directory: /spiffs/made/sub: No such file or directory", "parent missing")
+	testDirectoryAbsentExpect("spiffs/made")
+	testExpectText(testDirectoryCreateReply(state, "/spiffs/made"), "OK: created directory /spiffs/made", "one directory")
+	testExpectText(testDirectoryCreateReply(state, "/spiffs/made/b c"), "OK: created directory /spiffs/made/b c", "directory with a space")
+	testExpectText(testDirectoryCreateReply(state, "/spiffs/made"), "Error: cannot create directory: /spiffs/made: File exists", "directory exists")
+	testExpectText(testDirectoryCreateReply(state, "/spiffs/file.txt"), "Error: cannot create directory: /spiffs/file.txt: File exists", "file exists")
+	testExpectText(testDirectoryCreateReply(state, "/spiffs/file.txt/sub"), "Error: cannot create directory: /spiffs/file.txt/sub: Not a directory", "parent is a file")
+	testExpectText(testDirectoryCreateReply(state, "/spiffs/"), "Error: cannot create directory: /spiffs/: File exists", "/spiffs itself")
+	testExpectText(testNestedWriteReply(state, "/spiffs/made/b c/new.txt"), "OK: wrote 6 bytes to /spiffs/made/b c/new.txt", "write into the directory")
+	testNestedFileExpect("spiffs/made/b c/new.txt", "host file in the directory")
+	var refusedLine *AgentHostCallLogLineDef = state.hostCallLogLineMgn.AgentHostCallLogLineGet(state.hostCallLogLineMgn.AgentHostCallLogLineGidCompose(1))
+	testExpectText(refusedLine.lineEscapedText.AgentHostCallLogEscapedTextStr, "dir-create\t/spiffs/made/sub\tfailed: No such file or directory", "refused mkdir record")
+	var madeLine *AgentHostCallLogLineDef = state.hostCallLogLineMgn.AgentHostCallLogLineGet(state.hostCallLogLineMgn.AgentHostCallLogLineGidCompose(2))
+	testExpectText(madeLine.lineEscapedText.AgentHostCallLogEscapedTextStr, "dir-create\t/spiffs/made\tok", "mkdir record")
+	failed = testReport("workspace-directory-create", "mkdir makes one directory and gives the reasons of Linux")
+}
+
+func testWorkspaceDirectoryCreateReplay() (failed bool) {
+	var state *AgentState = testStateStart(AgentHostCallModeRecord)
+	if !testHostClientPresent(state) {
+		failed = testReport("workspace-directory-create-replay", "not run, ++host-client-command is empty")
+		return
+	}
+	var createdReply str = testDirectoryCreateReply(state, "/spiffs/again")
+	var existsReply str = testDirectoryCreateReply(state, "/spiffs/again")
+	testExpectText(createdReply, "OK: created directory /spiffs/again", "mkdir to replay")
+	testExpectText(testNestedWriteReply(state, "/spiffs/again/new.txt"), "OK: wrote 6 bytes to /spiffs/again/new.txt", "write to replay")
+	testExpect(os.DirectoryRemove("spiffs/again"), "remove the directory before the replay")
 	state.settings.hostCallMode = AgentHostCallModeReplay
-	testExpectText(testNestedWriteReply(state, "/spiffs/nested/sub/new.txt"), "OK: wrote 6 bytes to /spiffs/nested/sub/new.txt", "replay of the nested write")
-	testNestedFileExpect("spiffs/nested/sub/new.txt", "the replay makes the nested host file again")
-	failed = testReport("workspace-nested-replay", "a replay that writes files makes the missing folders again")
+	state.settings.replayFileWrites = true
+	state.settings.hostClientCommand.AgentHostCallCommandLineTextStr = "no-such-host-client"
+	testExpectText(testDirectoryCreateReply(state, "/spiffs/again"), createdReply, "replay of mkdir")
+	testExpectText(testDirectoryCreateReply(state, "/spiffs/again"), existsReply, "replay of the failed mkdir")
+	testExpectText(testNestedWriteReply(state, "/spiffs/again/new.txt"), "OK: wrote 6 bytes to /spiffs/again/new.txt", "replay of the write")
+	testNestedFileExpect("spiffs/again/new.txt", "the replay makes the directory and the file again")
+	failed = testReport("workspace-directory-create-replay", "a replay that writes files makes the directories of mkdir without the host client")
 }
 
 func testBuiltinTools() (failed bool) {
@@ -511,9 +551,9 @@ func testLlmRequestJsonEncode() (failed bool) {
 	var body str = testRequestBodyWrite(state)
 	var messagesAt i32 = string.ByteIndexOfFirstSubstring(body, ",\"messages\":[")
 	testExpectText(string.SubstringByByteRange(body, 0, 80), "{\042model\042:\042m\134t\134\042x\134\042\042,\042max_tokens\042:4096,\042system\042:\042You are cx-agent, a coding assis", "head")
-	testExpectNumber(string.ByteIndexOfFirstSubstring(body, ",\"tools\":["), 720, "tools at")
-	testExpectNumber(messagesAt, 2437, "messages at")
-	testExpectNumber(string.ByteLength(body), 2926, "body bytes")
+	testExpectNumber(string.ByteIndexOfFirstSubstring(body, ",\"tools\":["), 804, "tools at")
+	testExpectNumber(messagesAt, 2975, "messages at")
+	testExpectNumber(string.ByteLength(body), 3464, "body bytes")
 	testExpectText(string.SubstringByByteRange(body, messagesAt, string.ByteLength(body)), ",\042messages\042:[{\042role\042:\042user\042,\042content\042:\042tab\134there\134nnew \134u0001ctl \134\042q\134\042 back\134\134slash caf\303\251\134r\134u001f\042},{\042role\042:\042assistant\042,\042content\042:[{\042type\042:\042text\042,\042text\042:\042hi \134u00e9\042},{\042type\042:\042tool_use\042,\042id\042:\042toolu_1\042,\042name\042:\042read_file\042,\042input\042:{\042path\042:\042/spiffs/a\042}}]},{\042role\042:\042user\042,\042content\042:[{\042type\042:\042tool_result\042,\042tool_use_id\042:\042toolu_1\042,\042content\042:\042line1\134nline2\134t\134u0002 \134\134 \134\042q\134\042\042},{\042type\042:\042tool_result\042,\042tool_use_id\042:\042toolu_2\042,\042content\042:\042\303\251\342\202\254\360\237\230\200\042}]},{\042role\042:\042assistant\042,\042content\042:\042done \134u001f \134\042x\134\042 \177\042}]}", "messages of every entry kind")
 	state.settings.imagePaths = append(state.settings.imagePaths, AgentFileSystemPathSandboxText{AgentFileSystemPathSandboxTextStr: "/spiffs/a.png"})
 	state.settings.imagePaths = append(state.settings.imagePaths, AgentFileSystemPathSandboxText{AgentFileSystemPathSandboxTextStr: "/spiffs/b \"c\".png"})
@@ -1120,7 +1160,7 @@ func testChatTurnFailureEventReplay() (failed bool) {
 
 func main() {
 	var failures i32 = 0
-	var groups []bool = []bool{testManagers(), testSettings(), testText(), testRecording(), testClockAndLoad(), testWorkspace(), testWorkspaceNestedWrite(), testWorkspaceRefusedWrite(), testWorkspaceNestedReplay(), testBuiltinTools(), testConversationFull(), testConversationFirstFormat(), testConversationAppendOnly(), testTokenCounts(), testLlmReplyJsonStringDecode(), testLlmRequestJsonEncode(), testTickSystems(), testLlmRequestRepeats(), testLlmFailureTexts(), testLlmOutputLimit(), testChatTurnFailureEvents(), testLlmRequestFailedRepeat(), testChatTurnFailureEventReplay()}
+	var groups []bool = []bool{testManagers(), testSettings(), testText(), testRecording(), testClockAndLoad(), testWorkspace(), testWorkspaceRefusedWrite(), testWorkspaceOutcomeWithoutReason(), testWorkspaceDirectoryCreate(), testWorkspaceDirectoryCreateReplay(), testBuiltinTools(), testConversationFull(), testConversationFirstFormat(), testConversationAppendOnly(), testTokenCounts(), testLlmReplyJsonStringDecode(), testLlmRequestJsonEncode(), testTickSystems(), testLlmRequestRepeats(), testLlmFailureTexts(), testLlmOutputLimit(), testChatTurnFailureEvents(), testLlmRequestFailedRepeat(), testChatTurnFailureEventReplay()}
 	for groupIndex := 0; groupIndex < len(groups); groupIndex++ {
 		if groups[groupIndex] {
 			failures++

@@ -13,7 +13,7 @@ func (mgn *AgentBuiltinToolDefinitionMgn) AgentBuiltinToolDefinitionMgnInitializ
 
 // AgentBuiltinToolDefinitionAllocate takes the next slot, zeroed, and returns its Gid.
 func (mgn *AgentBuiltinToolDefinitionMgn) AgentBuiltinToolDefinitionAllocate() (gid AgentBuiltinToolDefinitionGid) {
-	if mgn.count >= 8 {
+	if mgn.count >= 9 {
 		run.Abort(&mgn.runState, "AgentBuiltinToolDefinitionMgn is full")
 	}
 	var slot i32 = mgn.count

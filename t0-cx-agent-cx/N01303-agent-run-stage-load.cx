@@ -74,6 +74,14 @@ func agentRunStageLoad(state *AgentState) {
 		if logContinued && state.hostCallLog.formatCode < AgentHostCallLogFormatTurnFailureEvents {
 			run.Abort(&state.runState, texts.Join([]str{"the host call log has format ", i32.str(state.hostCallLog.formatCode), ", and /llm-request-failed-repeat needs format ", i32.str(AgentHostCallLogFormatTurnFailureEvents), " or later"}))
 		}
+		// The LLM of an older run had no mkdir, and the replay sends its requests.
+		if state.hostCallLog.formatCode < AgentHostCallLogFormatDirectoryCreate {
+			var definitions *AgentBuiltinToolDefinitionMgn = &state.builtinToolDefinitionMgn
+			var directoryCreate *AgentBuiltinToolDefinitionDef = definitions.AgentBuiltinToolDefinitionGet(definitions.AgentBuiltinToolDefinitionGidCompose(AgentBuiltinToolKindDirectoryCreate))
+			directoryCreate.enabled = false
+			var fileWrite *AgentBuiltinToolDefinitionDef = definitions.AgentBuiltinToolDefinitionGet(definitions.AgentBuiltinToolDefinitionGidCompose(AgentBuiltinToolKindWriteFile))
+			fileWrite.description.AgentBuiltinToolDescriptionTextStr = "Write or overwrite a file on SPIFFS storage. Path must start with /spiffs/."
+		}
 		var lineCount i32 = state.hostCallLogLineMgn.AgentHostCallLogLineMgnCountRead()
 		for lineIndex := 0; lineIndex < lineCount; lineIndex++ {
 			var loadedLine *AgentHostCallLogLineDef = state.hostCallLogLineMgn.AgentHostCallLogLineGet(state.hostCallLogLineMgn.AgentHostCallLogLineGidCompose(lineIndex))

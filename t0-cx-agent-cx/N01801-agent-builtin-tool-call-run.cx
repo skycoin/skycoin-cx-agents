@@ -3,6 +3,7 @@ package main
 import "run"
 import "texts"
 import "sys/string"
+import "sys/os"
 import "sys/osproc"
 import "sys/time"
 
@@ -16,7 +17,8 @@ import "sys/time"
 // validate_path of femtoclaw checks, and is the folder spiffs/ below the
 // working folder on the host, as the CX file sandbox opens only relative
 // paths. A host call log line holds the outcome of a file or listing host call
-// as found, missing, ok or failed. A replay writes a file only with
+// as found, missing, ok or failed, and failed with a colon and the reason
+// when it is known. A replay writes a file or makes a directory only with
 // ++replay-file-writes=1. Dispatch is a chain of compares on the integer
 // kind, as CX has no switch. The calls of a reply that was cut off at the
 // output limit do not run, and their outputs say so to the LLM.
@@ -107,37 +109,72 @@ func agentBuiltinToolCallRunSystemUpdate(state *AgentState) {
 				}
 			}
 		}
+		if kind == AgentBuiltinToolKindDirectoryCreate {
+			if !pathValid {
+				output = "Error: path must start with /spiffs/ and must not contain '..'"
+			} else {
+				hostPath.AgentFileSystemPathHostTextStr = string.SubstringByByteRange(call.path.AgentFileSystemPathSandboxTextStr, 1, string.ByteLength(call.path.AgentFileSystemPathSandboxTextStr))
+				var created bool = false
+				var createReason AgentFileSystemFailureReasonText = AgentFileSystemFailureReasonText{AgentFileSystemFailureReasonTextStr: ""}
+				var createExpected AgentHostCallLogEscapedText = AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: ""}
+				if mode != AgentHostCallModeLive {
+					createExpected.AgentHostCallLogEscapedTextStr = texts.Join([]str{state.hostCallLog.kindNames[AgentHostCallKindDirectoryCreate].AgentHostCallKindNameStr, "\t", state.hostCallLog.FieldEscape(call.path.AgentFileSystemPathSandboxTextStr), "\t"})
+				}
+				if mode == AgentHostCallModeReplay {
+					state.hostCallLog.AgentHostCallLogReplayLineRemainingCheck(lines.AgentHostCallLogLineMgnCountRead(), AgentHostCallKindDirectoryCreate)
+					var createRest AgentHostCallLogEscapedText = state.hostCallLog.AgentHostCallLogReplayLineTake(lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineGidCompose(state.hostCallLog.replayPosition)), AgentHostCallKindDirectoryCreate, createExpected)
+					created, createReason = agentFileSystemOutcomeLogFieldParse(&state.hostCallLog, createRest)
+					if created && state.settings.replayFileWrites && (!state.settings.oneShot || state.hostCallLog.replayPosition > state.inboundLineLastIndex) {
+						// The log tells that the parent was there, and a replay
+						// starts no run client.
+						created = os.DirectoryCreate(hostPath.AgentFileSystemPathHostTextStr)
+					}
+				} else {
+					created, createReason = agentFileSystemDirectoryCreate(state.settings.hostClientCommand, hostPath)
+					if mode == AgentHostCallModeRecord {
+						state.hostCallLog.AppendFullCheck(lines.AgentHostCallLogLineMgnFullRead())
+						state.hostCallLog.LineWrite(lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineAllocate()), AgentHostCallKindDirectoryCreate, createExpected, agentFileSystemOutcomeLogFieldFormat(&state.hostCallLog, created, createReason))
+					}
+				}
+				if created {
+					output = string.Concatenation("OK: created directory ", call.path.AgentFileSystemPathSandboxTextStr)
+				} else {
+					output = string.Concatenation("Error: cannot create directory: ", call.path.AgentFileSystemPathSandboxTextStr)
+					if string.ByteLength(createReason.AgentFileSystemFailureReasonTextStr) > 0 {
+						output = texts.Join([]str{output, ": ", createReason.AgentFileSystemFailureReasonTextStr})
+					}
+				}
+			}
+		}
 		if fileWriteWanted {
 			var written bool = false
+			var writeReason AgentFileSystemFailureReasonText = AgentFileSystemFailureReasonText{AgentFileSystemFailureReasonTextStr: ""}
 			var writeExpected AgentHostCallLogEscapedText = AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: ""}
 			if mode != AgentHostCallModeLive {
 				writeExpected.AgentHostCallLogEscapedTextStr = texts.Join([]str{string.Concatenation(state.hostCallLog.kindNames[AgentHostCallKindFileWrite].AgentHostCallKindNameStr, "\t"), state.hostCallLog.FieldEscape(call.path.AgentFileSystemPathSandboxTextStr), "\t", state.hostCallLog.FieldEscape(fileWriteContent.AgentFileSystemFileContentTextStr), "\t"})
 			}
 			if mode == AgentHostCallModeReplay {
 				state.hostCallLog.AgentHostCallLogReplayLineRemainingCheck(lines.AgentHostCallLogLineMgnCountRead(), AgentHostCallKindFileWrite)
-				written = string.EqualityByByteValue(state.hostCallLog.AgentHostCallLogReplayLineTake(lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineGidCompose(state.hostCallLog.replayPosition)), AgentHostCallKindFileWrite, writeExpected).AgentHostCallLogEscapedTextStr, "ok")
+				var writeRest AgentHostCallLogEscapedText = state.hostCallLog.AgentHostCallLogReplayLineTake(lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineGidCompose(state.hostCallLog.replayPosition)), AgentHostCallKindFileWrite, writeExpected)
+				written, writeReason = agentFileSystemOutcomeLogFieldParse(&state.hostCallLog, writeRest)
 				if written && state.settings.replayFileWrites && (!state.settings.oneShot || state.hostCallLog.replayPosition > state.inboundLineLastIndex) {
 					written = agentFileSystemFileContentWrite(hostPath, fileWriteContent)
-					if !written && agentFileSystemParentFolderMake(state.settings.hostClientCommand, hostPath) {
-						written = agentFileSystemFileContentWrite(hostPath, fileWriteContent)
-					}
 				}
 			} else {
 				written = agentFileSystemPathFileNameCheck(hostPath) && agentFileSystemFileContentWrite(hostPath, fileWriteContent)
-				if !written && agentFileSystemParentFolderMake(state.settings.hostClientCommand, hostPath) {
-					written = agentFileSystemFileContentWrite(hostPath, fileWriteContent)
+				if !written {
+					writeReason = agentFileSystemFileWriteFailureReasonFind(hostPath)
 				}
 				if mode == AgentHostCallModeRecord {
-					var writeOutcome AgentHostCallLogEscapedText = AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: "failed"}
-					if written {
-						writeOutcome.AgentHostCallLogEscapedTextStr = "ok"
-					}
 					state.hostCallLog.AppendFullCheck(lines.AgentHostCallLogLineMgnFullRead())
-					state.hostCallLog.LineWrite(lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineAllocate()), AgentHostCallKindFileWrite, writeExpected, writeOutcome)
+					state.hostCallLog.LineWrite(lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineAllocate()), AgentHostCallKindFileWrite, writeExpected, agentFileSystemOutcomeLogFieldFormat(&state.hostCallLog, written, writeReason))
 				}
 			}
 			if !written {
 				output = string.Concatenation("Error: cannot open file for writing: ", call.path.AgentFileSystemPathSandboxTextStr)
+				if string.ByteLength(writeReason.AgentFileSystemFailureReasonTextStr) > 0 {
+					output = texts.Join([]str{output, ": ", writeReason.AgentFileSystemFailureReasonTextStr})
+				}
 			} else if kind == AgentBuiltinToolKindWriteFile {
 				output = texts.Join([]str{"OK: wrote ", i32.str(string.ByteLength(call.fileContent.AgentFileSystemFileContentTextStr)), " bytes to ", call.path.AgentFileSystemPathSandboxTextStr})
 			} else {
@@ -249,7 +286,7 @@ func agentBuiltinToolCallRunSystemUpdate(state *AgentState) {
 					state.hostCallLog.LineWrite(lines.AgentHostCallLogLineGet(lines.AgentHostCallLogLineAllocate()), AgentHostCallKindToolRun, toolExpected, AgentHostCallLogEscapedText{AgentHostCallLogEscapedTextStr: state.hostCallLog.FieldEscape(output)})
 				}
 			}
-		} else if kind != AgentBuiltinToolKindReadFile && kind != AgentBuiltinToolKindWriteFile && kind != AgentBuiltinToolKindEditFile {
+		} else if kind != AgentBuiltinToolKindReadFile && kind != AgentBuiltinToolKindWriteFile && kind != AgentBuiltinToolKindEditFile && kind != AgentBuiltinToolKindDirectoryCreate {
 			output = texts.Join([]str{"Error: unknown tool '", call.name.AgentBuiltinToolIdentifierNameStr, "'"})
 		}
 		call.outputText.AgentBuiltinToolCallOutputTextStr = output

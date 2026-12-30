@@ -178,6 +178,23 @@ func TestFunctionalTapeEventsReadCountsEveryTape(t *testing.T) {
 	}
 }
 
+// A dir-create line gives a mkdir event, which failed when it has a reason.
+func TestFunctionalTapeEventsReadDirectoryCreate(t *testing.T) {
+	events, err := TapeEventsRead(strings.NewReader("dir-create\t/spiffs/a\tok\ndir-create\t/spiffs/a\tfailed: File exists\n"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var codes []int
+	for _, event := range events {
+		if event.Kind == KindFile && event.Operation == FileOperationMkdir && event.Path == "/spiffs/a" {
+			codes = append(codes, int(event.Code))
+		}
+	}
+	if len(codes) != 2 || codes[0] != 0 || codes[1] != 1 {
+		t.Errorf("mkdir events have the codes %v", codes)
+	}
+}
+
 func TestFunctionalTextEventsReadKeepsWriteContent(t *testing.T) {
 	file, err := os.Open(filepath.Join("testdata", "cx-trace.txt"))
 	if err != nil {

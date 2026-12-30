@@ -1,0 +1,68 @@
+package main
+
+import "sys/string"
+import "sys/os"
+
+// agentFileSystemFileWriteFailureReasonFind tells why the file at path, spiffs/
+// and a name, could not be opened for writing, as open(2) of Linux does. cx
+// itself gives no reason, so this walks the directories of the path.
+func agentFileSystemFileWriteFailureReasonFind(path AgentFileSystemPathHostText) (reason AgentFileSystemFailureReasonText) {
+	var text str = path.AgentFileSystemPathHostTextStr
+	var size i32 = string.ByteLength(text)
+	var directory str = "spiffs"
+	var start i32 = 7
+	reason.AgentFileSystemFailureReasonTextStr = ""
+	for start <= size {
+		var end i32 = start
+		for end < size && !string.EqualityByByteValue(string.SubstringByByteRange(text, end, end + 1), "/") {
+			end++
+		}
+		var name str = string.SubstringByByteRange(text, start, end)
+		var last bool = end == size
+		// The path names a file only when something other than / follows.
+		var slashesOnly bool = true
+		for rest := end; rest < size; rest++ {
+			if !string.EqualityByByteValue(string.SubstringByByteRange(text, rest, rest + 1), "/") {
+				slashesOnly = false
+			}
+		}
+		start = end + 1
+		if string.ByteLength(name) == 0 || string.EqualityByByteValue(name, ".") {
+			if last {
+				reason.AgentFileSystemFailureReasonTextStr = "Is a directory"
+				return
+			}
+			continue
+		}
+		if !last && slashesOnly {
+			reason.AgentFileSystemFailureReasonTextStr = "Is a directory"
+			return
+		}
+		var child str = string.Concatenation(string.Concatenation(directory, "/"), name)
+		childNames, childListed := os.DirectoryList(child)
+		if childListed {
+			directory = child
+			if last {
+				reason.AgentFileSystemFailureReasonTextStr = "Is a directory"
+				return
+			}
+			continue
+		}
+		var handle i32 = os.Open(child)
+		var opened bool = handle >= 0
+		if opened {
+			var closed bool = os.Close(handle)
+		}
+		siblingNames, siblingsListed := os.DirectoryList(directory)
+		var siblings str = string.Concatenation(string.Concatenation("\n", siblingNames), "\n")
+		var present bool = string.ByteIndexOfFirstSubstring(siblings, string.Concatenation(string.Concatenation("\n", name), "\n")) >= 0 || string.ByteIndexOfFirstSubstring(siblings, string.Concatenation(string.Concatenation("\n", name), "/\n")) >= 0
+		if opened && !last {
+			reason.AgentFileSystemFailureReasonTextStr = "Not a directory"
+		} else if opened || present {
+			reason.AgentFileSystemFailureReasonTextStr = "Permission denied"
+		} else if !last || !siblingsListed {
+			reason.AgentFileSystemFailureReasonTextStr = "No such file or directory"
+		}
+		return
+	}
+}
