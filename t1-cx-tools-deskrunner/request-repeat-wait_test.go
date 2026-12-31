@@ -31,7 +31,7 @@ func TestFunctionalRequestRepeatWait(t *testing.T) {
 		first: func() { tickCountFirst = tickCount.Load() },
 	}}
 	var stdout, stderr bytes.Buffer
-	code := programRun([]string{"--enable=file,net,osproc,clock", "cx-agent", "++task=[[status 529 retry-after 1]] [[next attempt]] [[say done]]"}, &stdout, &stderr, client)
+	code := programRun([]string{"--enable=file,net,osproc,clock", "cx-agent", "++task=[[status 529 retry-after 1]] [[next attempt]] [[say done]]"}, nil, &stdout, &stderr, client)
 	if code != 0 || !strings.Contains(stdout.String(), "done") {
 		t.Fatalf("exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout.String(), stderr.String())
 	}

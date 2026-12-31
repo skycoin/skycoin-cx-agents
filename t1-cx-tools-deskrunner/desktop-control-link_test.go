@@ -45,7 +45,7 @@ func TestIntegrationDesktopControlLink(t *testing.T) {
 		}
 	}()
 	var stdout, stderr bytes.Buffer
-	code := programRun([]string{"--desktop-folder=" + folder, "--model-stand-in", "--enable=file,net,osproc,clock", "cx-agent", "++task=" + task, "++transcript-file=transcript.txt"}, &stdout, &stderr, nil)
+	code := programRun([]string{"--desktop-folder=" + folder, "--model-stand-in", "--enable=file,net,osproc,clock", "cx-agent", "++task=" + task, "++transcript-file=transcript.txt"}, nil, &stdout, &stderr, nil)
 	close(finished)
 	received := <-inputs
 	if code != 0 {

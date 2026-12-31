@@ -41,6 +41,9 @@ const hostClientCommandDefault = "backendstore"
 type RunOptions struct {
 	RunOptionsStdoutWriter io.Writer
 	RunOptionsStderrWriter io.Writer
+	// RunOptionsStdinReader is what the program reads as its terminal input,
+	// such as the lines typed to cx-tui. Nil reads as the end of input.
+	RunOptionsStdinReader io.Reader
 	// RunOptionsHTTPClient sends the posts and heads of the run client.
 	RunOptionsHTTPClient *http.Client
 	// RunOptionsStopContext stops the program when it is done. Nil runs the
@@ -91,6 +94,7 @@ func Run(arguments []string, options RunOptions) (code int) {
 	return cx.ProgramRun(append([]string{"--file-system=os"}, arguments...), cx.ProgramRunOptions{
 		ProgramRunOptionsStdoutWriter:     options.RunOptionsStdoutWriter,
 		ProgramRunOptionsStderrWriter:     stderr,
+		ProgramRunOptionsStdinReader:      options.RunOptionsStdinReader,
 		ProgramRunOptionsOsprocCommandRun: answerer.osprocAnswer,
 		ProgramRunOptionsStopContext:      options.RunOptionsStopContext,
 		ProgramRunOptionsDecodeExecutor:   options.RunOptionsDecodeExecutor,

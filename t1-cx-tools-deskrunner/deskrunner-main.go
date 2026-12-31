@@ -9,9 +9,11 @@
 // so the desktop decides what it does. --model-stand-in answers the posts
 // with modelstub-go, with no network.
 //
-// FOLDER cx-agent runs the cx-agent sources built into deskrunner. A post
-// goes through the proxy that HTTP_PROXY, HTTPS_PROXY or ALL_PROXY names,
-// dialed on bottle's vnet, which is the desk's loopback.
+// FOLDER cx-agent runs the cx-agent sources built into deskrunner. The
+// program reads the terminal input of deskrunner, so a folder that
+// t0-cxtui-cx.tools/compose.sh made runs cx-tui. A post goes through the
+// proxy that HTTP_PROXY, HTTPS_PROXY or ALL_PROXY names, dialed on bottle's
+// vnet, which is the desk's loopback.
 package main
 
 import (
@@ -40,12 +42,13 @@ func main() {
 		fmt.Fprintln(os.Stderr, "usage: deskrunner [--desktop-folder=DIR] [--model-stand-in] [cx flags] FOLDER ++name=value ..., FOLDER cx-agent is built in")
 		os.Exit(2)
 	}
-	os.Exit(programRun(os.Args[1:], os.Stdout, os.Stderr, httpClientMake(os.Getenv)))
+	os.Exit(programRun(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, httpClientMake(os.Getenv)))
 }
 
 // programRun runs the cx program of arguments and returns its exit code.
-func programRun(arguments []string, stdout, stderr io.Writer, client *http.Client) int {
+func programRun(arguments []string, stdin io.Reader, stdout, stderr io.Writer, client *http.Client) int {
 	options := cxprogramhost.RunOptions{
+		RunOptionsStdinReader:  stdin,
 		RunOptionsStdoutWriter: stdout,
 		RunOptionsStderrWriter: stderr,
 		RunOptionsHTTPClient:   client,
